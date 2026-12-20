@@ -62,7 +62,7 @@ object PersistentLog {
      */
     fun start(context: Context, minPriority: LogPriority) {
         this.minPriority = minPriority
-        if (context.devLogPreferences.keepLog.get()) enable(context)
+        if (context.devLogPreferences.keepLog.get()) enable(context, since = null)
     }
 
     /**
@@ -70,11 +70,16 @@ object PersistentLog {
      * every file, which only [clear] deletes.
      */
     fun setEnabled(context: Context, enabled: Boolean) {
-        if (enabled) enable(context) else disable()
+        if (enabled) enable(context, since = System.currentTimeMillis()) else disable()
     }
 
+    /**
+     * [since] is when the switch was turned on mid-session: Android's log
+     * from before it is skipped, or the new `logcat` child would write again
+     * what the last one wrote, plus what was logged while the log was off.
+     */
     @Synchronized
-    private fun enable(context: Context) {
+    private fun enable(context: Context, since: Long?) {
         if (writer != null) return
         val app = context.applicationContext
         val created = DailyLogWriter(directory(app), "mangalens")
@@ -84,7 +89,7 @@ object PersistentLog {
         created.background { append -> recordPreviousExits(app, append) }
         val system = DailyLogWriter(directory(app), "system")
         systemWriter = system
-        systemCapture = captureSystemLog(system)
+        systemCapture = captureSystemLog(system, since)
     }
 
     @Synchronized
@@ -108,19 +113,15 @@ object PersistentLog {
      * message — is gone within minutes. Lines the app logs itself at WARN
      * and up appear in both files.
      */
-    private fun captureSystemLog(writer: DailyLogWriter): SystemLogCapture {
+    private fun captureSystemLog(writer: DailyLogWriter, since: Long?): SystemLogCapture {
         val capture = SystemLogCapture()
         val pid = android.os.Process.myPid()
+        // Without it, the whole of this process's log still in the buffer
+        val from = since?.let { listOf("-T", "${it / 1000}.${(it % 1000).toString().padStart(3, '0')}") }.orEmpty()
         thread(name = "PersistentLog-system", isDaemon = true) {
             try {
                 val process = ProcessBuilder(
-                    "logcat",
-                    "--pid=$pid",
-                    "-v",
-                    "threadtime",
-                    "-v",
-                    "year",
-                    "*:W",
+                    listOf("logcat", "--pid=$pid", "-v", "threadtime", "-v", "year") + from + "*:W",
                 ).redirectErrorStream(true).start()
                 if (!capture.attach(process)) return@thread
                 process.inputStream.bufferedReader().forEachLine { writer.write(Redactor.redact(it)) }
