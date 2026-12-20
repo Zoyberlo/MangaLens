@@ -82,7 +82,7 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 - **What:** the class both page holders delegate all translation work to was
   named in no `.agent` doc, so an agent reading the docs went looking for
   translation code inside `PagerPageHolder` / `WebtoonPageHolder`.
-- **Status:** fixed 2026-12-20 by the agent-docs rework: it is described in
+- **Status:** fixed (`f0b109b92`): it is described in
   [`mihon/feature/translate/CLAUDE.md`](../../app/src/main/java/mihon/feature/translate/CLAUDE.md).
   Delete this entry on the next pass.
 
@@ -103,7 +103,8 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 - **Evidence:** the merge commit's message ("The reader is drawn by Compose");
   `ls app/src/main/res/layout` fails; `ReadingMode.toViewer`.
 - **Files a fix would touch:** the four above.
-- **Status:** open.
+- **Status:** fixed (uncommitted, 2026-12-20): the four describe the Compose
+  reader, and `reader.md` lists the WebGPU viewers.
 
 ### DEF-4 — Docs say the translation preferences live in `ReaderPreferences` (2026-12-20)
 
@@ -121,7 +122,9 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
     → "Add a `Preference<String>` in `ReaderPreferences.kt`".
 - **Evidence:** `git diff upstream/main HEAD -- app/src/main/java/eu/kanade/tachiyomi/ui/reader/setting/ReaderPreferences.kt`
   (11 lines, tap zones only); the KDoc of `TranslationPreferences`.
-- **Status:** open.
+- **Status:** fixed (uncommitted, 2026-12-20). `add-translation-provider.md` also
+  named `SettingsReaderScreen.kt` for the provider list; it is
+  `SettingsTranslationScreen.kt`.
 
 ### DEF-5 — "Fork-only code" misses the fork's files under `eu/kanade/` (2026-12-20)
 
@@ -137,7 +140,7 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
   `more/settings/screen/about/WhatsNewScreen.kt`,
   `reader/settings/ReaderBarActionsSetting.kt`.
 - **Evidence:** `git diff --diff-filter=A --name-only upstream/main HEAD -- app/src/main/java/eu`.
-- **Status:** open.
+- **Status:** fixed (uncommitted, 2026-12-20).
 
 ### DEF-6 — Stale lines in the translation docs (2026-12-20)
 
@@ -157,21 +160,25 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
   - `features/translate.md` → "Recognition engines" says `ocrEngine` defaults
     to `ON_DEVICE`; `TranslationPreferences.ocrEngine` defaults to
     `ON_DEVICE_PADDLE` (the same doc's engine table has it right).
-  - Three KDocs describe removed designs: `PageTranslator` ("the page
-    auto-translate pipeline: decode (downsampled) bitmap"), `TextTranslator`
-    ("Lingva instances first, MyMemory as fallback"; Auto now starts with
-    Google, and DeepL exists) and `OcrEngine` ("[ON_DEVICE] is … the default
-    everywhere").
-- **Evidence:** `grep -rn "MIN_PASS_AGREEMENT\|textQuality\|startTranslateSelection" app/src/main/java`
+  - Found while fixing the above: [`decisions.md`](./decisions.md) and
+    `features/translate.md` described `enhanceForOcr` (grayscale + contrast) as
+    still running on the ML Kit path; `fa9802724` deleted it and kept only the
+    upscale. `triage-bug.md` said force-stop clears the translation cache (the
+    disk layer survives it), that a webtoon selection over two images translates
+    only one (`translateRegionAt` translates each), and that there are no
+    automated tests, as did both `templates/`.
+- **Evidence:** `grep -rn "MIN_PASS_AGREEMENT\|textQuality\|startTranslateSelection\|enhanceForOcr" app/src/main/java`
   finds nothing.
-- **Files a fix would touch:** the three docs above; the three KDocs are code
-  comments, in `mihon/feature/translate/`.
-- **Status:** open.
+- **Status:** fixed (uncommitted, 2026-12-20). The stale code comments are
+  DEF-11.
 
 ### DEF-7 — [`stack.md`](./stack.md) says Kotlin 2.4 (2026-12-20)
 
-- **What:** `gradle/libs.versions.toml` has `kotlin-gradle = "2.5.0"`.
-- **Status:** open.
+- **What:** `gradle/libs.versions.toml` has `kotlin-gradle = "2.5.0"`. The same
+  table also had Gradle 9.6 / AGP 9.3 (the wrapper is 9.9.4, AGP 9.5.3), compile
+  SDK 37 (37.2), an OCR row naming ML Kit only, and a test list missing
+  `RedactorTest` and `ExtensionReplacementTest`.
+- **Status:** fixed (uncommitted, 2026-12-20).
 
 ### DEF-8 — With the high-quality (WebGPU) renderer, the translate buttons do nothing (2026-12-20)
 
@@ -207,4 +214,26 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 - **Evidence:** `ls app/src/main/res/drawable/ic_mihon*` finds nothing;
   `upstream/main` still has `ic_mihon.xml`.
 - **Files a fix would touch:** [`fork-vs-upstream.md`](./fork-vs-upstream.md).
-- **Status:** open.
+- **Status:** fixed (uncommitted, 2026-12-20).
+
+### DEF-11 — Code comments in the translation package describe removed designs (2026-12-20)
+
+- **What:** comments an agent reads before the docs, all in
+  `app/src/main/java/mihon/feature/translate/`:
+  - `PageTranslator`'s class KDoc: "the page auto-translate pipeline: decode
+    (downsampled) bitmap" (the feature is manual, region-based, full resolution);
+  - in `PageTranslator`: the comment before the upscale ("enlarging and
+    hardening the contrast"), the `recognizeWithPaddle` KDoc ("contrast-boosted
+    bitmap", "the grayscale-and-contrast pass"), the `retryBlockWithCloud` KDoc
+    ("the contrast/upscale treatment"), and the comment above `checkWord` about
+    skipping "refinement" (the second pass is gone);
+  - `TextTranslator`'s class KDoc: "Lingva instances first, MyMemory as
+    fallback" (Auto starts with Google; DeepL exists);
+  - `OcrEngine`'s KDoc in `TranslationModels.kt`: "[ON_DEVICE] is … the
+    default everywhere" (the default is `ON_DEVICE_PADDLE`).
+- **Evidence:** `fa9802724` removed the contrast pass and the second pass;
+  `TranslationPreferences.ocrEngine`; `TextTranslator.translate`.
+- **Files a fix would touch:** `PageTranslator.kt`, `TextTranslator.kt`,
+  `TranslationModels.kt`. Comments only, but `.kt` files: run the gate
+  ([`verify.md`](../processes/verify.md)).
+- **Status:** open. Left out of the 2026-12-20 doc pass, which touched no code.

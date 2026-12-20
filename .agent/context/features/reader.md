@@ -5,14 +5,18 @@ is the truth, and this file should stay a map, not a copy.
 
 ## Entry point
 
-`ui/reader/ReaderActivity.kt` — the only reader Activity. Layout
-`res/layout/reader_activity.xml`:
+`ui/reader/ReaderActivity.kt` — the only reader Activity. Since the 2026-12 merge
+of Mihon `main` it has no layout XML: `setContent` builds the whole screen in
+Compose.
 
-- `reader_container` (root)
-  - `viewer_container` — FrameLayout that holds the current View-based viewer
-  - `ReaderNavigationOverlayView` — tap-zone hints
-  - `compose_overlay` — full-screen `ComposeView` for app bars, dialogs, brightness
-    and color-filter overlays
+- `ReaderViewer()` draws the current viewer's `Content(modifier)`, padded by the
+  window insets (system bars or the display cutout, by the fullscreen settings).
+  The activity holds the viewer itself (`viewerFlow`).
+- On top, as composables: `ReaderContentOverlay` (brightness and colour
+  overlays), the page indicator, `ReaderNavigationOverlay` (tap-zone hints), the
+  app bars and the dialogs.
+- The fork's area selector and bottom panel are Views in `android.R.id.content`,
+  above the whole Compose tree (`mihon/feature/translate/ReaderTranslationController.kt`).
 
 `ReaderViewModel` owns state and chapter loading; `ReaderSettingsViewModel` backs
 the settings dialog.
@@ -21,10 +25,14 @@ the settings dialog.
 
 | Reading mode | Class | Notes |
 |--------------|-------|-------|
-| Paged (L2R / R2L / vertical) | `viewer/pager/PagerViewer.kt` (+ `PagerViewers.kt`) | `DirectionalViewPager`, one `PagerPageHolder` per page |
-| Webtoon / continuous vertical | `viewer/webtoon/WebtoonViewer.kt` | `WebtoonRecyclerView` (zoomable RecyclerView) with `WebtoonPageHolder`s |
+| Paged (L2R / R2L / vertical) | `viewer/pager/PagerViewer.kt` (+ `PagerViewers.kt`) | `DirectionalViewPager` in an `AndroidView`, one `PagerPageHolder` per page |
+| Webtoon / continuous vertical | `viewer/webtoon/WebtoonViewer.kt` | `WebtoonRecyclerView` (zoomable RecyclerView) in an `AndroidView`, with `WebtoonPageHolder`s |
+| Any mode, with the high-quality renderer | `viewer/webgpu/WebGpuViewer.kt`, `WebGpuViewerContinuous.kt` | Compose `ImageViewer` from the `ca.mpreg:webgpuviewer` library, rendered with WebGPU. No page holders and no `ReaderPageImageView`, so the fork's translation does not reach it (`context/defects.md` → DEF-8) |
 
-`ReadingMode.isPagerType(flag)` distinguishes them. The per-manga mode is stored as
+`ReadingMode.toViewer` picks the class: the WebGPU ones when Settings → Advanced →
+"Use high quality renderer" (`basePreferences.highQualityRenderer`, off by default)
+is on, the classic ones otherwise. `ReadingMode.isPagerType(flag)` distinguishes
+paged from continuous. The per-manga mode is stored as
 a viewer flag on the manga (`ReaderViewModel.getMangaReadingMode()` /
 `setMangaReadingMode()`); `ReadingMode.DEFAULT` means "use the global default".
 
@@ -40,7 +48,8 @@ Both holders follow the same shape:
 1. `loadPageAndProcessStatus()` collects `page.statusFlow`
    (`Queue → LoadPage → DownloadImage → Ready`).
 2. On `Ready`, `setImage()` reads `page.stream!!` on IO, passes the bytes through
-   `process(...)` (dual-page split / rotate-to-fit via `ImageUtil`), and hands a
+   `processPagedImage` / `processStripImage` (`viewer/PageImageProcessing.kt`:
+   dual-page split / rotate-to-fit via `ImageUtil`), and hands a
    `BufferedSource` to `ReaderPageImageView.setImage(...)`.
 3. `ReaderPageImageView` picks `SubsamplingScaleImageView` (static, paged),
    `WebtoonStripImageView` (static, long strip — since Mihon 0.21) or

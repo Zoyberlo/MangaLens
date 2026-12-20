@@ -45,14 +45,27 @@ found. Changing it again would orphan installs the same way — avoid.
 
 ## Fork-only code (safe to edit freely)
 
-`app/src/main/java/mihon/feature/translate/` — the whole feature:
-`PageTextRecognizer`, `TextTranslator`, `PageTranslator`, `TranslationModels`,
-`TranslationOverlayView`, `TranslateSelectionView`. See
-`context/features/translate.md`.
+`app/src/main/java/mihon/feature/translate/` — the whole feature; its files are
+listed in that folder's `CLAUDE.md`. See `context/features/translate.md`.
 
-Plus fork-only files outside that package:
+Plus fork-only files outside that package. Under
+`app/src/main/java/eu/kanade/presentation/` (the fork's screens that sit beside
+upstream's):
 
-- `app/src/main/java/eu/kanade/presentation/reader/settings/TranslationSettingsPage.kt`
+- `reader/settings/TranslationSettingsPage.kt` — the reader dialog's
+  Translation tab
+- `reader/settings/ReaderBarActionsSetting.kt` — which bottom-bar buttons show
+- `more/settings/screen/SettingsTranslationScreen.kt`,
+  `SettingsRecognitionScreen.kt`, `ApiKeyGuideDialog.kt`,
+  `EngineReportDialog.kt` — Settings → Translation and → Text recognition
+- `more/onboarding/TranslationStep.kt` — the first-run language-pair step
+- `more/AppUpdateCheck.kt` — the update check shared by About and More
+- `more/settings/screen/about/WhatsNewScreen.kt` — the bundled changelog
+- `components/UpstreamDocsNotice.kt` — the warning before a link to Mihon's docs
+
+`git diff --diff-filter=A --name-only upstream/main HEAD -- app/src/main/java/eu`
+lists them; keep this list in step with it. Elsewhere:
+
 - `app/src/main/java/mihon/feature/devlog/` — the dev build's persistent log and
   its two Settings → Advanced entries
 - `app/src/main/java/mihon/feature/reader/LongStripFlash.kt` — the e-ink page
@@ -111,12 +124,12 @@ conflict when syncing with upstream.
 | `presentation/more/MoreScreen.kt`, `ui/more/MoreTab.kt` | Migrate from another app row |
 | `ui/reader/viewer/ViewerNavigation.kt` | per-axis tap-zone scaling (`navigationTapZoneWidth` 65%, `navigationTapZoneHeight` 50%) |
 | `data/updater/AppUpdateChecker.kt` | `GITHUB_REPO` points at this fork; upstream builds are signed with another key and cannot install over ours |
-| `res/drawable/ic_mihon.xml`, `ic_mihon_splash.xml`, `ic_launcher_*` | our mark and launcher artwork; the `ic_mihon` file names are kept so the many references stay untouched |
+| `res/drawable/ic_mangalens.xml`, `ic_mangalens_splash.xml`, `ic_launcher_*` | our mark and launcher artwork; they replace upstream's `ic_mihon.xml` / `ic_mihon_splash.xml`, which the fork deleted, so every reference reads `ic_mangalens` (see the "Rebrand in passing" row) |
 | `presentation/more/onboarding/OnboardingScreen.kt` | adds `TranslationStep` (fork-only file) to first-run setup |
 | `res/values/colors.xml`, `res/drawable/ic_launcher_*.xml` | the debug-flavor icon palette applied to all build types |
 | `gradle/libs.versions.toml` | `mlkit-text` version, 4 libraries, `mlkit-text` bundle; `onnxruntime`; `disklrucache` (the translation disk cache — upstream dropped it in favour of `TtlDiskCache`, which is bounded by age, not size, and would orphan the cache users already have) |
 | `i18n/.../moko-resources/base/strings.xml` | `app_name` + translation strings |
-| `ui/reader/setting/ReaderPreferences.kt` | translation preferences block |
+| `ui/reader/setting/ReaderPreferences.kt` | the two tap-zone preferences (`navigationTapZoneWidth`, `navigationTapZoneHeight`); the translation preferences moved out to `mihon/feature/translate/TranslationPreferences.kt` |
 | `ui/reader/ReaderActivity.kt` | `translation.start()`, selection overlay, translate button wiring; `PageChanged` flash gated by `shouldFlashOnPageChange` |
 | `ui/reader/ReaderViewModel.kt` | webtoon auto-detection (`maybeAutoDetectWebtoon`) |
 | `ui/reader/viewer/ReaderPageImageView.kt` | hosts the overlay; `viewToSourceRect`, `sourceWidth`, `setTranslation` (mapping itself lives in `PageCoordinates`) |

@@ -122,9 +122,11 @@ used for.
 **What:** `TranslationOverlayView` is added as a child of `ReaderPageImageView`,
 next to the image view.
 **Why:** Boxes must be pinned to *image* coordinates through pan and zoom, which
-requires `SubsamplingScaleImageView.sourceToViewCoord()` and its state-changed
-callback. The Compose overlay (`compose_overlay`) is screen-space and sits above the
-whole viewer — fine for dialogs, useless for per-page geometry.
+takes the page view's own mapping (`PageCoordinates`: SSIV's
+`sourceToViewCoord()` and its state-changed callback, or the strip view's place
+inside the zooming recycler). The Compose layers drawn over the reader are
+screen-space and sit above the whole viewer — fine for dialogs and the app bars,
+useless for per-page geometry.
 **Don't:** Move it to Compose without solving the coordinate mapping.
 
 ## The overlay declines touches it does not use
@@ -162,9 +164,9 @@ skipped for 5 minutes.
 **Why:** The shared `NetworkHelper` client allows 2 minutes per call. With several
 blocks per selection, one dead public instance made the whole feature feel broken.
 
-## `enhanceForOcr` is unproven, and measured harmful for neural recognizers
+## The grayscale and contrast pass was removed: unproven, and measured harmful
 
-The grayscale + 1.6 contrast + upscale pass was credited with turning "swolos
+The grayscale + 1.6 contrast + upscale pass (`enhanceForOcr`) was credited with turning "swolos
 manshe" into "swordsmanship". That credit is unsafe: the same change shipped
 alongside the script-mismatch fallback (a CJK model reading Latin lettering),
 and nobody isolated which one did the work.
@@ -179,9 +181,12 @@ sometimes hurts:
 | jpeg q20 | 1.000 | 1.000 |
 | all three | 0.968 | 0.925 |
 
-So it is bypassed for every cloud engine and for PaddleOCR, which see the crop
-as drawn. It survives on the ML Kit path only, where it remains **unmeasured** —
-ML Kit cannot be run off-device, so the question stays open there.
+So the grayscale and contrast went (`fa9802724`, 2026-08). Only the
+enlargement stays, as `upscaleForOcr` in `PageTranslator`: more pixels per glyph
+is the one part with a mechanism behind it. PaddleOCR and the cloud engines read
+crops of the image as drawn.
+
+**Don't:** bring the contrast back without measuring it on real pages first.
 
 The wider lesson, raised by the repo's owner and worth keeping: this feature has
 accumulated compensating machinery — a second recognition pass, a quality

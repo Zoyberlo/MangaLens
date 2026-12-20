@@ -20,9 +20,11 @@ One or two sentences: what changed and why.
 
 ## Testing
 
-How this was verified (manual — the fork's feature has no automated tests):
+How this was verified (`.agent/processes/verify.md`; the unit tests cover only
+the pure rules, so the device checks are what count):
 
-- [ ] `./gradlew spotlessApply :app:assembleDebug`
+- [ ] The gate: `spotlessApply :app:assembleDebug`, the fork's unit tests,
+      `ReleaseAssetSelectionTest`
 - [ ] Installed on a device
 - [ ] Paged mode: <what was checked>
 - [ ] Webtoon mode: <what was checked>

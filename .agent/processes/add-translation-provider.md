@@ -69,10 +69,11 @@ Order the chain fastest/most-reliable first.
 
 ## 4. If it needs a key or other config
 
-1. Add a `Preference<String>` in `ReaderPreferences.kt`.
+1. Add a `Preference<String>` in `mihon/feature/translate/TranslationPreferences.kt`.
+   Its key is persisted: pick it once.
 2. Read it inside the provider method; return `null` and log when it is missing.
 3. Gate the UI: disable the chip in `TranslationSettingsPage.kt` and filter the
-   entry out of the list in `SettingsReaderScreen.kt` — copy the DeepL pattern.
+   entry out of the list in `SettingsTranslationScreen.kt` — copy the DeepL pattern.
 4. Add the fallback in `translate()` so a stale selection degrades to `AUTO`
    instead of failing every request.
 5. New strings go in `i18n/.../base/strings.xml`.

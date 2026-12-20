@@ -64,7 +64,7 @@ more than a line.
 - Rubber-band area selection; a tap or tiny drag cancels — `TranslateSelectionView.kt`, `ReaderTranslationController.kt` (`startSelection`)
 - A selection is moved from the content frame into the page view before OCR — `ReaderTranslationController.kt` (`relativeTo`)
 - Paged mode translates on the current page — `PagerViewer.kt` (`currentPageHolder`)
-- Webtoon mode routes a selection to the strip image under it — `WebtoonViewer.kt` (`translateRegionAt`)
+- Webtoon mode splits a selection across every strip image it covers — `WebtoonViewer.kt` (`translateRegionAt`)
 - Long-press the translate button to translate the whole screen — `ReaderTranslationController.kt` (`translateFullPage`)
 - A page holder's translation work (region, block actions, restore) — `PageTranslationBinder.kt`, `PagerPageHolder.kt`, `WebtoonPageHolder.kt`
 - View ↔ image coordinates for paged and long-strip pages — `PageCoordinates.kt`, `ReaderPageImageView.kt` (`viewToSourceRect`, `sourceWidth`)

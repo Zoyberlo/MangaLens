@@ -114,9 +114,11 @@ Two fixes shipped for this:
   remaining awkwardness comes from the backend itself: Google gtx translates short
   context-free lines literally. DeepL is noticeably better and is wired up — it only
   needs a user API key.
-- **Overlay is per-page state.** Translations persist on disk (`TextTranslator`'s
-  DiskLruCache), so re-translating is instant — but the boxes themselves are not
-  restored when re-entering a page; the user re-selects.
+- **The boxes live in memory only.** Re-entering a page restores its boxes from
+  `PageTranslator`'s overlay cache, but that holds 30 pages in memory: older
+  pages, or any page after the app process dies, come back without boxes and the
+  user re-selects. The translations themselves persist on disk
+  (`TextTranslator`'s DiskLruCache), so re-selecting is instant.
 - **Test coverage stops at the device boundary.** `OcrText` and `OcrLayout`
   are covered (53 cases in `app/src/test`). What is not, and cannot be without
   Robolectric or an instrumented run: the coordinate rescaling in
