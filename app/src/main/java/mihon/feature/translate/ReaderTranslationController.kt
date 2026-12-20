@@ -8,6 +8,7 @@ import android.widget.FrameLayout
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerViewer
+import eu.kanade.tachiyomi.ui.reader.viewer.webgpu.WebGpuViewer
 import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonViewer
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
+import mihon.feature.translate.webgpu.WebGpuPanelTranslation
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
 import kotlin.math.abs
@@ -57,6 +59,8 @@ class ReaderTranslationController(
     private val textTranslator by lazy { activity.translationGraph.textTranslator }
     private val pageTranslator by lazy { activity.translationGraph.pageTranslator }
     private val quotaNotifier by lazy { activity.translationGraph.quotaNotifier }
+
+    private val webGpu by lazy { WebGpuPanelTranslation(activity, container, scope, ::showTranslationResult) }
 
     private var panel: WordInspectorView? = null
     private var selector: TranslateSelectionView? = null
@@ -294,6 +298,8 @@ class ReaderTranslationController(
         closeMenu()
         showHint(MR.strings.translate_in_progress)
         when (val viewer = currentViewer()) {
+            // One surface for every page: what is on it, cut to the pages
+            is WebGpuViewer -> webGpu.translate(viewer, null)
             is PagerViewer -> viewer.currentPageHolder()?.let { holder ->
                 holder.translateRegion(RectF(0f, 0f, holder.width.toFloat(), holder.height.toFloat()))
             }
@@ -308,6 +314,9 @@ class ReaderTranslationController(
     /** [rect] is in [container]'s coordinates, which is where the selector draws. */
     private fun translate(rect: RectF) {
         when (val viewer = currentViewer()) {
+            // Draws every page into one GPU surface, so no holder to hand this
+            // to: the result goes to the panel (see decisions.md)
+            is WebGpuViewer -> webGpu.translate(viewer, rect)
             is PagerViewer -> viewer.currentPageHolder()?.let { holder ->
                 holder.translateRegion(rect.relativeTo(holder))
             }

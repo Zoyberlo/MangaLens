@@ -189,3 +189,36 @@ heuristic to choose between passes, digit repair, dictionary repair — much of 
 built to work around one weak recognizer. If a stronger recognizer proves out on
 real pages, the right move is to **switch that machinery off for it**, not to
 keep stacking. Removing an unmeasured step is as legitimate as adding one.
+
+## The WebGPU reader shows translations in the panel only
+
+**What:** In the WebGPU reader (Settings → Advanced → the high-quality
+renderer) a selection's result always goes to the bottom panel, whatever
+"Translation display" says, and original-first does not apply there.
+`ReaderTranslationController` routes `WebGpuViewer` to
+`webgpu/WebGpuPanelTranslation`; a hint under the display setting says so while
+that renderer is on.
+**Why:** The GPU draws every page into one surface, so there is no page view to
+hang `TranslationOverlayView` on, and boxes would have to be re-placed every
+frame from the library's state. The owner chose a panel-only Part 1 now and the
+overlay (Part 2 of `specs/webgpu-translation.md`) only once Mihon ships the
+WebGPU renderer in a release: until then the library's internals may still move
+under us.
+**Don't:** Route WebGPU results to the overlay, or remove the hint, without
+Part 2. When Part 2 ships, remove the hint in the same change.
+
+## WebGPU OCR reads the page through the reader's own decoder
+
+**What:** For the WebGPU reader, `PageTranslator` reads pixels through
+`GpuDecoderPageImage` (`ca.mpreg.imagedecoder`), from the page's raw stream.
+The classic readers keep `BitmapRegionPageImage` (`BitmapRegionDecoder`) on the
+bytes their holders process.
+**Why:** The selection is mapped into the image the GPU shows, and only the same
+decoder guarantees the same pixel space: it applies EXIF orientation, which
+`BitmapRegionDecoder` does not, and it reads AVIF and JPEG XL, which the system
+decoder cannot. Mihon decodes WebGPU pages from the unprocessed stream (no split,
+no rotate), so the holders' processed bytes would be the wrong image.
+**Don't:** Feed WebGPU selections to the byte-array `translateRegion`, or read
+the bytes from anywhere but `ReaderPage.stream`. Whether the classic readers
+should move to imagedecoder too is an open follow-up
+(`specs/webgpu-translation.md`, Part 1 question 7), not an accident.

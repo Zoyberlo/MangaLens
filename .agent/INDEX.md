@@ -69,10 +69,13 @@ more than a line.
 - A page holder's translation work (region, block actions, restore) — `PageTranslationBinder.kt`, `PagerPageHolder.kt`, `WebtoonPageHolder.kt`
 - View ↔ image coordinates for paged and long-strip pages — `PageCoordinates.kt`, `ReaderPageImageView.kt` (`viewToSourceRect`, `sourceWidth`)
 - A selection rescaled to the original file's pixels (downsampled strips) — `PageTranslator.kt` (`translateRegion`)
+- WebGPU reader (high-quality renderer): a selection cut by page, results in the panel only — `webgpu/WebGpuPanelTranslation.kt`, `ReaderTranslationController.kt`
+- WebGPU reader: pages on the GPU surface, read from the live viewer — `webgpu/WebGpuLayout.kt`; the pure mapping — `webgpu/WebGpuGeometry.kt`
 
 ### Translation: recognizing text
 
 - Region padded, decoded at full resolution, tall regions split into overlapping bands — `PageTranslator.kt` (`translateRegion`), `OcrLayout.kt` (`splitIntoBands`, `dedupeOverlapping`)
+- Which decoder supplies the pixels: `BitmapRegionDecoder` (classic) or the WebGPU reader's own — `PageImage.kt`
 - Per-line boxes merged into one bubble, in reading order — `OcrLayout.kt` (`merge`, `orderForReading`)
 - On-device OCR with ML Kit; a wrong-script reading retried with another model — `PageTextRecognizer.kt`, `OcrText.kt` (`fallbackLanguageFor`)
 - PaddleOCR English recognition, the default engine, and its self-test — `PaddleTextRecognizer.kt`, `PaddleSelfTest.kt`
@@ -96,6 +99,7 @@ more than a line.
 - Taps outside the boxes reach the page — `TranslationOverlayView.kt` (`onTouchEvent`)
 - Boxes restored when returning to a page — `PageTranslator.kt` (`cachedOverlay`, `storeOverlay`), `PageTranslationBinder.kt` (`restoreCached`)
 - The result in the bottom panel instead of boxes — `TranslationModels.kt` (`TranslateResultDisplay`), `PageTranslationBinder.kt`
+- One INFO line and the same toasts for every selection, classic or WebGPU — `RegionResultText.kt`
 - Bottom panel: variants for a picked word, the text editor — `WordInspectorView.kt`, `ReaderTranslationController.kt`
 - Panel hides on page change and after webtoon scrolling — `ReaderTranslationController.kt` (`hidePanel`, `onReaderScrolled`)
 - Dictation into the editor — `ReaderDictation.kt`
@@ -104,6 +108,7 @@ more than a line.
 
 - Every translation preference — `TranslationPreferences.kt`
 - Settings → Translation — `SettingsTranslationScreen.kt`
+- Hint that the WebGPU reader shows the panel only (remove with its overlay) — `SettingsTranslationScreen.kt`, `TranslationSettingsPage.kt`
 - Settings → Translation → Text recognition, and a service's verbatim reply — `SettingsRecognitionScreen.kt`, `EngineReportDialog.kt`
 - The **?** guide to getting an API key — `ApiKeyGuideDialog.kt`, `Preference.kt` (`onHelpClick`)
 - The reader dialog's Translation tab — `TranslationSettingsPage.kt`, `ReaderSettingsDialog.kt`

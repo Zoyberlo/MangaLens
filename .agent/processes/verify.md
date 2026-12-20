@@ -59,9 +59,8 @@ Every reader change in **paged and webtoon** mode, at least:
   transitions; on an e-ink setting, no flash at seams unless "flash in long
   strip" is on.
 - **WebGPU** (Settings → Advanced → the high-quality renderer): both of the
-  above open and read in it. The fork's translation does not work there yet
-  ([`context/defects.md`](../context/defects.md) → DEF-8); check that your change
-  did not make that worse.
+  above open and read in it, and translation works there (panel only, see
+  "Translation" below).
 
 ### Translation
 
@@ -80,6 +79,13 @@ Run it in **both** paged and webtoon mode:
   or page change hides it; webtoon scrolling hides it, except while editing.
 - **Full page:** long-press on the translate button translates what is on
   screen.
+- **WebGPU reader** (the high-quality renderer on): results always go to the
+  panel, even with display set to "On the page" and original-first on. In the
+  strip, paged and a two-page spread: a bubble at home zoom and zoomed in reads
+  right; a selection across two pages (or across a spread's seam) reads both,
+  in reading order; long-press reads what is on screen; a loading page does
+  nothing. The full per-mode list, for a change in `webgpu/` or a library bump:
+  `specs/webgpu-translation.md` → "Acceptance criteria — Part 1".
 - **Translation tab** in the reader's settings dialog: language pair, provider
   and display mode change and take effect.
 - **Webtoon auto-detection:** a series with no reading mode set, whose first page

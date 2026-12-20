@@ -49,6 +49,8 @@ Upstream call-outs are listed in `context/fork-vs-upstream.md`.
    - webtoon: `WebtoonViewer.translateRegionAt(rect)`, in the recycler's parent's
      coordinates, maps the rect through the recycler's zoom matrix, finds the
      children under it, and converts to each holder's coordinates.
+   - WebGPU reader: `webgpu/WebGpuPanelTranslation`, with no holder; see
+     "WebGPU reader" below. Steps 4 and 8 do not apply there.
 4. **Coordinates** — the holder converts view → *displayed source* coordinates with
    `ReaderPageImageView.viewToSourceRect()` (through `PageCoordinates`, which
    covers both page views — see `features/reader.md`), and passes
@@ -75,6 +77,55 @@ Upstream call-outs are listed in `context/fork-vs-upstream.md`.
    (`Semaphore`).
 8. **Draw** — `ReaderPageImageView.setTranslation()` attaches/updates a
    `TranslationOverlayView`, invalidated on every scale/center change.
+
+## WebGPU reader (panel only)
+
+With the high-quality renderer on (Settings → Advanced), Mihon's
+`WebGpuViewer` / `WebGpuViewerContinuous` draw every page into one GPU
+`SurfaceView`. There is no page view for the overlay, so in Part 1 of
+[`specs/webgpu-translation.md`](../../specs/webgpu-translation.md) the result
+**always goes to the bottom panel**, whatever "Translation display" says, and
+original-first does not apply. A hint under that setting (Settings →
+Translation, and the reader's Translation tab) says so while the renderer is on;
+it goes when Part 2 brings the overlay. Why: `decisions.md`.
+
+All three WebGPU modes work: the strip (webtoon and continuous vertical), one
+page (L2R, R2L, vertical) and a two-page spread.
+
+1. **Capture** — `WebGpuLayout.capture` reads the viewer once, on the main
+   thread: the surface's origin in the content frame (a `SurfaceView` of the
+   viewer's size), then the pages on screen. Paged: `currentPage`, or the
+   spread it anchors (both sides, the shorter scaled to the taller). Strip: a
+   walk of `.next` from `currentPage` that stops before asking for a page below
+   the surface, with `currentPage` read before and after `scrollY` so both
+   describe one position. A page turn still running, a scroll between the two
+   reads, or no surface yet → try again next frame, for up to 0.5 s.
+2. **Geometry** — `WebGpuGeometry` (pure, `WebGpuGeometryTest`) maps each page's
+   image onto the surface: crop borders, "crop instead of zoom", the strip's
+   gap, zoom and pan are all in it. Only real, fully decoded pages count:
+   progress, error and transition pages and a streaming preview are skipped.
+3. **Regions** — the selection (or, on long-press, the whole surface) is cut by
+   page; a part under 24 dp is ignored, as in the webtoon reader. The order is
+   reading order: top to bottom, a spread left to right (right to left when the
+   reader is).
+4. **OCR** — each page is read on IO from its raw `ReaderPage.stream` through
+   `GpuDecoderPageImage` (`ca.mpreg.imagedecoder`, the decoder that reader draws
+   with: same size, EXIF orientation and formats), then
+   `PageTranslator.translateRegion(image, region, imageWidth, PANEL)`. Animated
+   pages are skipped, as in the classic readers.
+5. **Show** — every page's blocks go into one panel. One page's failure does not
+   hide another's text; "no text" or "failed" is toasted only when nothing was
+   read, the engine-fallback toast at most once. Each page writes the usual
+   INFO `Translate area: …` line, with the mode, the GPU image size and the
+   decoded size.
+
+The panel hides on page change only (the strip has no `onReaderScrolled`).
+Nothing is cached: panel mode never writes the overlay cache. Per-block ✕, +
+and ↻ live on overlay boxes and so are not available here.
+
+On every bump of `webgpuviewer` or `imagedecoder`, or a Mihon merge that touches
+`ui/reader/viewer/webgpu/`, re-check the mapping:
+[`processes/sync-with-upstream.md`](../../processes/sync-with-upstream.md).
 
 ## Providers (`TranslationProvider`)
 

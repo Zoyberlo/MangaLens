@@ -28,6 +28,27 @@ the settings dialog.
 a viewer flag on the manga (`ReaderViewModel.getMangaReadingMode()` /
 `setMangaReadingMode()`); `ReadingMode.DEFAULT` means "use the global default".
 
+With **Settings → Advanced → the high-quality renderer** on
+(`BasePreferences.highQualityRenderer`), `ReadingMode.toViewer` builds the
+WebGPU viewers instead (`viewer/webgpu/`, library `ca.mpreg:webgpuviewer`):
+`WebGpuViewer` for L2R, R2L and vertical (one page, or a two-page spread in
+dual-page mode) and `WebGpuViewerContinuous` for webtoon and continuous
+vertical. Every page is drawn into one GPU `SurfaceView` in Compose, so there
+are no page holders or page views. What the fork reads from them:
+
+- `currentPage` (`@Volatile`): in paged mode the shown page, a spread's anchor;
+  in the strip, the page at the top of the viewport. Its `.next` / `.prev` walk
+  the pages as the library fetches them, and create a page that is not cached.
+- `viewerState` (`ImageViewerState`, or `ImageViewerContinuousState` in the
+  strip): surface size, `pageOffset` during a page turn, and in the strip
+  `scale`, `offsetX`, `scrollY` and the page heights.
+- Pages are decoded from the raw `ReaderPage.stream` with
+  `ca.mpreg.imagedecoder`: no split, no rotate.
+
+The translation that uses this is in `features/translate.md` → "WebGPU
+reader"; the placement formulas are in `specs/webgpu-translation.md` →
+"Coordinates".
+
 **Fork addition:** `ReaderViewModel.maybeAutoDetectWebtoon()` bounds-decodes the
 first ready page after a chapter loads and switches the series to webtoon mode when
 it is ≥3× taller than wide — but only when the manga has no explicit per-series

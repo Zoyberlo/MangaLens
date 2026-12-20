@@ -1,6 +1,5 @@
 package mihon.feature.translate
 
-import android.content.Context
 import android.graphics.Rect
 import android.graphics.RectF
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
@@ -11,7 +10,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
-import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
 
@@ -96,56 +94,25 @@ class PageTranslationBinder(
                 RegionTranslateResult.Failed
             }
             logcat(LogPriority.INFO) {
-                "Translate area: ${describe(result)}, ${System.currentTimeMillis() - started} ms; " +
+                "Translate area: ${result.describe()}, ${System.currentTimeMillis() - started} ms; " +
                     "$where, selection ${sourceRect.toShortString()} of $sourceWidth px wide"
             }
             withContext(Dispatchers.Main) { showRegionResult(key, result) }
         }
     }
 
-    /**
-     * "Manga - Chapter 12, page 5": enough to open the same page again and
-     * reproduce a reported moment, rather than guess from a screenshot.
-     * Read on the main thread, where the reader's state lives.
-     */
+    /** Read on the main thread, where the reader's state lives. */
     private fun describePlace(key: String): String = try {
-        val viewModel = activity().viewModel
-        val chapterId = key.substringBefore(':').toLongOrNull()
-        val pageIndex = key.substringAfter(':').toIntOrNull()
-        val chapters = viewModel.state.value.viewerChapters
-        val chapter = listOfNotNull(chapters?.currChapter, chapters?.prevChapter, chapters?.nextChapter)
-            .firstOrNull { it.chapter.id == chapterId }
-        val page = pageIndex?.let { "page ${it + 1}" } ?: "page ?"
-        "${viewModel.manga?.title} - ${chapter?.chapter?.name ?: "chapter $chapterId"}, $page"
+        activity().describePage(key.substringBefore(':').toLongOrNull(), key.substringAfter(':').toIntOrNull())
     } catch (_: Exception) {
         "page $key"
-    }
-
-    private fun describe(result: RegionTranslateResult): String = when (result) {
-        is RegionTranslateResult.Success -> buildString {
-            append(result.translation.blocks.size).append(" blocks, read by ").append(result.usedEngine.displayName)
-            if (result.fellBack) append(" (").append(result.requestedEngine.displayName).append(" unavailable)")
-        }
-        RegionTranslateResult.NoText -> "no text recognized"
-        RegionTranslateResult.Failed -> "translation failed"
     }
 
     private fun showRegionResult(key: String, result: RegionTranslateResult) {
         val activity = activity()
         when (result) {
             is RegionTranslateResult.Success -> {
-                // Which engine actually read the page. Silent fallback to ML Kit
-                // is why "I see no difference" was impossible to tell apart from
-                // "the engine never ran".
-                if (result.fellBack) {
-                    activity.toast(
-                        activity.stringResource(
-                            MR.strings.translate_engine_fallback,
-                            result.requestedEngine.displayName,
-                            result.usedEngine.displayName,
-                        ),
-                    )
-                }
+                activity.toastEngineFallback(result)
                 if (translationPreferences.translateResultDisplay.get() == TranslateResultDisplay.PANEL) {
                     activity.showTranslationResult(result.translation)
                 } else {

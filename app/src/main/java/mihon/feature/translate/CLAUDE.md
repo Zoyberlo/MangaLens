@@ -12,11 +12,14 @@ listed there under "Files".
 | File | Main pieces | Responsibility |
 |------|-------------|----------------|
 | **Reader glue** | | |
-| `ReaderTranslationController.kt` | `start`, `startSelection`, `translateFullPage`, `startManualTranslate`, `onPhraseSelected`, `showTranslationResult`, `openTextEditor`, `onReaderScrolled`, `hidePanel`, `quotaMessage` | The reader's half, kept out of `ReaderActivity` (which holds one and forwards to it). `start` runs `PageTranslator.warmUp` and turns quota events into toasts. Adds the selector and the bottom panel to `android.R.id.content`, over the Compose reader, and routes a finished selection to the current viewer: `relativeTo` moves the rect from the content frame into the inset-padded viewer. Knows `PagerViewer` and `WebtoonViewer` only. |
+| `ReaderTranslationController.kt` | `start`, `startSelection`, `translateFullPage`, `startManualTranslate`, `onPhraseSelected`, `showTranslationResult`, `openTextEditor`, `onReaderScrolled`, `hidePanel`, `quotaMessage` | The reader's half, kept out of `ReaderActivity` (which holds one and forwards to it). `start` runs `PageTranslator.warmUp` and turns quota events into toasts. Adds the selector and the bottom panel to `android.R.id.content`, over the Compose reader, and routes a finished selection to the current viewer: `relativeTo` moves the rect from the content frame into the inset-padded viewer. Knows `PagerViewer` and `WebtoonViewer`, and hands `WebGpuViewer` to `webgpu/WebGpuPanelTranslation`. |
 | `PageTranslationBinder.kt` | `bind`, `recycle`, `restoreCached`, `translateRegion` | Everything a page holder does for translation; `PagerPageHolder` and `WebtoonPageHolder` each own one and supply the image view, the page key (`chapterId:pageIndex`) and the processed page bytes. Wires the overlay's callbacks, runs a selection through `PageTranslator` on IO, shows the result (overlay, or panel in panel mode; toasts for no text, failure and engine fallback), translates / edits / cloud-retries a single block, and restores the cached overlay once the image is on screen. Writes the one INFO `Translate area: …` line per selection. |
+| `RegionResultText.kt` | `describe`, `describePage`, `toastEngineFallback` | What a selection's result says: the INFO line's wording, the "Manga - Chapter, page" place, the engine-fallback toast. Shared by the binder and the WebGPU path so both report alike. |
 | `PageCoordinates.kt` | `PageCoordinates.of(view)`, `viewToSource`, `sourceToView`, `sourceWidth` | The only place that knows how a page view maps to its image: `SubsamplingScaleImageView` (paged) or `WebtoonStripImageView` (long strip, top-left aligned, zoomed by the recycler). Null for animated images and unlaid views. Used by `ReaderPageImageView.viewToSourceRect` / `sourceWidth` and by the overlay. |
 | `TranslationGraph.kt` | `Context.translationGraph` | Metro `@ContributesTo(AppScope::class)` interface: how code outside the graph (reader, holders, settings screens) reaches the feature's singletons without a line in `AppGraph`. |
 | **WebGPU reader** (`webgpu/`) | | |
+| `webgpu/WebGpuPanelTranslation.kt` | `translate(viewer, rect)` | A selection in the WebGPU reader: captures the layout (retrying next frame for up to 0.5 s), cuts the selection by page (24 dp minimum), reads each page's raw stream through `GpuDecoderPageImage`, translates with display PANEL, joins the pages into one panel in reading order. Toasts only when no page read anything. |
+| `webgpu/WebGpuLayout.kt` | `WebGpuLayout.capture`, `VisiblePage` | Reads the live viewer once: the `SurfaceView`'s origin in the content frame, then the pages on screen (paged, spread sides, or the strip walk with a consistent `currentPage`/`scrollY` read). Skips what is not a real decoded page. Mihon's state only, never `getPage()`. |
 | `webgpu/WebGpuGeometry.kt` | `WebGpuGeometry.single` / `spreadSide` / `strip`, `PageMapping`, `SurfaceBox`, `ImageBox`, `ShownImage`, `StripSlot` | Pure math: where the WebGPU reader draws a page on its surface, and surface ↔ image pixels. The formulas are the spec's "Coordinates" (`.agent/specs/webgpu-translation.md`); covered by `WebGpuGeometryTest`. |
 | **Pipeline** | | |
 | `PageTranslator.kt` | `translateRegion` (bytes, or a `PageImage` + `display`), `warmUp`, `requestedEngineFor` / `primaryEngineFor` / `retryEngineFor`, `isRetryEngineUsable`, `retryBlockWithCloud`, `translateSingle`, `cachedOverlay` / `storeOverlay` / `replaceOverlay` / `updateOverlayBlock` | Orchestration: rescale the selection to full-image pixels, pad it, decode just that region through a `PageImage`, split it into bands, recognize, repair, merge and filter the blocks, translate them. The byte-array overloads are the classic readers' and wrap `BitmapRegionPageImage`. Chooses the engine and falls back to on-device when the chosen one cannot run. Owns the per-page overlay cache. |
@@ -58,6 +61,12 @@ listed there under "Files".
   ([`glossary.md`](../../../../../../../.agent/context/glossary.md)). Map a page
   view only through `PageCoordinates`; code that assumes SSIV silently does
   nothing in long-strip mode.
+- **`webgpu/` copies the library's placement arithmetic.** Change it only against
+  the spec's "Coordinates" (`.agent/specs/webgpu-translation.md`), and re-check it
+  on every `webgpuviewer` / `imagedecoder` bump
+  ([`sync-with-upstream.md`](../../../../../../../.agent/processes/sync-with-upstream.md)):
+  nothing fails to compile when the library moves a page, the panel just reads
+  the wrong place.
 - **Persisted ids never change.** A key in `TranslationPreferences` or an `id` in
   `ReaderBarAction` is what users' settings are stored under; renaming one
   silently resets the setting or hides the button.

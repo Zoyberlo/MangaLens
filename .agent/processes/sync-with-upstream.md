@@ -123,6 +123,22 @@ Expect them only in the files listed in `context/fork-vs-upstream.md`. For each:
 Upstream churns `gradle/libs.versions.toml` constantly (Renovate). Keep both sides:
 their version bumps **and** our `mlkit-text` entries plus the `mlkit-text` bundle.
 
+### When `webgpuviewer` or `imagedecoder` moves
+
+Translation in the WebGPU reader maps a selection onto pages with arithmetic
+copied from the library (`mihon/feature/translate/webgpu/`), and nothing fails
+to compile when the library changes its layout: the panel just reads the wrong
+place. On any bump of either library in `gradle/libs.versions.toml`, or a Mihon
+merge that touches `ui/reader/viewer/webgpu/`:
+
+- go through the re-check list at the end of
+  [`specs/webgpu-translation.md`](../specs/webgpu-translation.md) ("What to
+  re-check on every webgpuviewer or imagedecoder bump"): public API with `javap`
+  on the new AAR, the placement semantics, the `SurfaceView`, Mihon's spread and
+  page-walk rules, imagedecoder's orientation;
+- run `WebGpuGeometryTest`, then the WebGPU translation checklist in
+  [`verify.md`](./verify.md).
+
 ## 5. Verify
 
 ```bash
