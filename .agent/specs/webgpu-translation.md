@@ -1,6 +1,6 @@
 # Spec: Translation in the WebGPU reader
 
-**Status:** draft. Part 1 is to be built now; Part 2 is deferred.
+**Status:** in progress (Part 1); Part 2 is deferred.
 **Date:** 2026-12-20
 **Related context:** `context/features/translate.md`, `context/features/reader.md`,
 `context/fork-vs-upstream.md`, `processes/sync-with-upstream.md`
@@ -526,37 +526,23 @@ Common:
 - [ ] A zoomed and panned spread: right text.
 - [ ] Long-press: both sides, in reading order.
 
-## Open questions — Part 1
+## Open questions — Part 1 (all decided 2026-12-20)
 
-1. **OCR decoder (option D).**
-   - **D1 (recommended):** use `ca.mpreg.imagedecoder` in WebGPU (`PageImage`).
-     It is the GPU's own decoder, so it covers orientation and AVIF/JXL by
-     construction. It needs the small `PageImage` refactor of `PageTranslator`,
-     which classic shares, with no change in classic behaviour.
-   - **D2:** `BitmapRegionDecoder`, as classic. Wrong text on EXIF-rotated pages,
-     and nothing on AVIF/JXL.
+The owner answered these in the coordinating session.
 
-   **Blocks building.**
-2. **Spread selection that crosses the seam.**
-   - Translate both sides (recommended: the same rule as the strip).
-   - Or only the side with the larger overlap.
-3. **Settings hint**, presented as an option only. A one-line note in Settings →
-   Translation (and/or the reader's Translation tab) saying "In the WebGPU reader
-   results always appear in the panel".
-   - For: a user with the overlay setting is not surprised.
-   - Against: one string to translate, and a line that becomes wrong once
-     Part 2 ships and has to be removed then.
-4. **Panel dismissal on scroll in the strip.** Classic hides the panel after about
-   a third of a screen of scrolling. Part 1 has no per-frame tracking, so it hides
-   only on page change.
-   - Accept that for the basic version (recommended).
-   - Or poll `documentY` every 200 ms while the panel is visible.
-5. **Ship the three modes together, or one by one?**
-   - Together, as decided ("одразу для всіх трьох"); recommended.
-   - If they ship separately, a mode not done yet shows a
-     `translate_webgpu_unsupported` toast instead of silence.
-6. **Land the `PageImage` refactor as its own commit** first, checked on classic
-   paged and webtoon before any WebGPU code? Recommended; not blocking.
+1. **OCR decoder (option D): decided, D1.** `ca.mpreg.imagedecoder` through
+   `PageImage`. The refactor of `PageTranslator` lands first, with classic
+   behaviour unchanged.
+2. **Spread selection across the seam: decided, translate both sides**, in
+   reading order (the same rule as the strip).
+3. **Settings hint: decided, add it.** A one-line note, through `MR.strings`,
+   in Settings → Translation, and in the reader's Translation tab if it fits
+   there without clutter. It must be removed when Part 2 ships (see Part 2).
+4. **Panel dismissal in the strip: decided, on page change only.** No polling.
+5. **Ship together: decided.** All three modes ship together, so no
+   `translate_webgpu_unsupported` toast is needed.
+6. **`PageImage` refactor as its own commit first: decided, yes.** Classic paged
+   and webtoon behaviour stays unchanged.
 7. **Follow-up, not this spec:** switch the classic readers' OCR to `PageImage`
    on imagedecoder as well. Whether classic is wrong on EXIF-rotated or AVIF/JXL
    pages was **not** checked.
@@ -575,6 +561,9 @@ When it is picked up:
   writing, and 61 already exists. Start with the re-check list at the end.
 - Part 1's `WebGpuGeometry`, `WebGpuLayout` and `PageImage` are the base. Part 2
   adds tracking and drawing on top of them.
+- **Remove Part 1's settings hint** ("in the WebGPU reader results always
+  appear in the panel") in the same change that ships the overlay: once the
+  display setting is honoured again, the hint is false.
 
 ## Scope (Part 2)
 

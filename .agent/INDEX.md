@@ -170,7 +170,7 @@ The upstream sync is also a Claude Code skill, `.claude/skills/sync-upstream/`
 
 | Spec | Status |
 |------|--------|
-| `specs/webgpu-translation.md` — translation in the WebGPU reader: Part 1 panel-only (all modes), Part 2 overlay (deferred until WebGPU is in a Mihon release) | draft |
+| `specs/webgpu-translation.md` — translation in the WebGPU reader: Part 1 panel-only (all modes), Part 2 overlay (deferred until WebGPU is in a Mihon release) | in progress |
 
 New work goes in `specs/<feature-name>.md` (structure: `specs/README.md`,
 scaffold: `templates/spec.md`). Add a row here when you start one, flip it when

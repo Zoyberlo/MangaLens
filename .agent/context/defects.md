@@ -47,6 +47,7 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 
 | Since | Who | Task | Files |
 |---|---|---|---|
+| 2026-12-20 | side session of `local_6030509f` ("WebGPU translation") | DEF-8: WebGPU translation, Part 1 (panel-only) of `.agent/specs/webgpu-translation.md` | `app/src/main/java/mihon/feature/translate/` (`PageImage.kt`, `PageTranslator.kt`, `PageTranslationBinder.kt`, `ReaderTranslationController.kt`, `CLAUDE.md`, new `webgpu/`); `app/src/test/java/mihon/feature/translate/webgpu/`; `TranslationSettingsPage.kt`, `SettingsTranslationScreen.kt`; `i18n/.../base/strings.xml`; `.agent/specs/webgpu-translation.md`, `.agent/INDEX.md`, `.agent/context/defects.md`, `.agent/context/features/translate.md`, `.agent/context/fork-vs-upstream.md` |
 
 ## Known defects
 
@@ -185,7 +186,8 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 - **Evidence:** reading the code, not seen on a device.
 - **Note:** another session is writing a spec for translation in the WebGPU
   viewer; check «In progress» and `.agent/specs/` before starting on this.
-- **Status:** open.
+- **Status:** taken 2026-12-20 by the "WebGPU translation" side session
+  (Part 1 of `.agent/specs/webgpu-translation.md`).
 
 ### DEF-9 — The WebGPU long strip may still flash on e-ink (2026-12-20)
 
