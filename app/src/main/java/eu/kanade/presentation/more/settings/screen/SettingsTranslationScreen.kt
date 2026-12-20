@@ -8,8 +8,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.tachiyomi.util.system.LocaleHelper
+import mihon.app.di.appGraph
 import mihon.core.navigation.LocalNavigator
 import mihon.feature.translate.PageTranslator
 import mihon.feature.translate.ScaledIntPreference
@@ -129,6 +131,8 @@ object SettingsTranslationScreen : SearchableSettings {
     @Composable
     private fun getDisplayGroup(translationPreferences: TranslationPreferences): Preference.PreferenceGroup {
         val resultDisplay by translationPreferences.translateResultDisplay.collectAsState()
+        val context = LocalContext.current
+        val webGpuReader by remember { context.appGraph.basePreferences.highQualityRenderer }.collectAsState()
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_category_display),
             preferenceItems = listOfNotNull(
@@ -144,6 +148,15 @@ object SettingsTranslationScreen : SearchableSettings {
                     },
                     title = stringResource(MR.strings.pref_translate_result_display),
                 ),
+                // The WebGPU reader has no page views to put boxes on, so it
+                // shows the panel whatever is set above. Remove this when it
+                // gets the overlay (specs/webgpu-translation.md, Part 2)
+                Preference.PreferenceItem.InfoPreference(
+                    stringResource(
+                        MR.strings.translate_webgpu_panel_only,
+                        stringResource(MR.strings.pref_high_quality_renderer),
+                    ),
+                ).takeIf { webGpuReader },
                 // Only overlay mode can show an untranslated block, so the
                 // option is meaningless in panel mode
                 Preference.PreferenceItem.SwitchPreference(

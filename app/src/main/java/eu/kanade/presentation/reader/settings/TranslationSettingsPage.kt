@@ -8,9 +8,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import eu.kanade.presentation.more.settings.widget.InfoWidget
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
 import eu.kanade.tachiyomi.util.system.LocaleHelper
+import mihon.app.di.appGraph
 import mihon.feature.translate.PageTranslator
 import mihon.feature.translate.TARGET_LANGUAGES
 import mihon.feature.translate.TranslateResultDisplay
@@ -85,6 +87,19 @@ internal fun ColumnScope.TranslationSettingsPage(viewModel: ReaderSettingsViewMo
                 },
             )
         }
+    }
+
+    // The WebGPU reader shows the panel whatever is chosen above. Remove this
+    // when it gets the overlay (specs/webgpu-translation.md, Part 2)
+    val context = LocalContext.current
+    val webGpuReader by remember { context.appGraph.basePreferences.highQualityRenderer }.collectAsState()
+    if (webGpuReader) {
+        InfoWidget(
+            text = stringResource(
+                MR.strings.translate_webgpu_panel_only,
+                stringResource(MR.strings.pref_high_quality_renderer),
+            ),
+        )
     }
 
     if (resultDisplay == TranslateResultDisplay.OVERLAY) {
