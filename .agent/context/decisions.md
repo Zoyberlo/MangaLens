@@ -183,8 +183,9 @@ sometimes hurts:
 
 So the grayscale and contrast went (`fa9802724`, 2026-08). Only the
 enlargement stays, as `upscaleForOcr` in `PageTranslator`: more pixels per glyph
-is the one part with a mechanism behind it. PaddleOCR and the cloud engines read
-crops of the image as drawn.
+is the one part with a mechanism behind it. It applies to every engine in the
+automatic pass; PaddleOCR then crops its lines from the unenlarged region, and a
+cloud re-read of one block gets that block at the original resolution.
 
 **Don't:** bring the contrast back without measuring it on real pages first.
 

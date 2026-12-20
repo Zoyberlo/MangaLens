@@ -287,8 +287,8 @@ Two settings decide who runs, each with a per-source-language override stored as
 - **`ocrRetryEngine`** — the purple ↻ button on a selected block. Default
   `GEMINI`. `retryBlockWithCloud()` crops that one block from the original
   image, re-reads it, re-translates and writes **both** back. The crop is sent
-  **unmodified**: the upscale `translateRegion` applies (`upscaleForOcr`) is for
-  ML Kit's small glyphs, and the cloud engines read the crop as drawn. Gemini requests set
+  **unmodified**, at the original resolution, without the enlargement
+  (`upscaleForOcr`) the automatic pass gives small regions. Gemini requests set
   `thinkingConfig.thinkingBudget = 0`: flash models reason before answering by
   default, which costs seconds on a request the user is watching, and there is
   nothing to reason about in "copy out this text". Models predating the field

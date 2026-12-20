@@ -236,4 +236,6 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 - **Files a fix would touch:** `PageTranslator.kt`, `TextTranslator.kt`,
   `TranslationModels.kt`. Comments only, but `.kt` files: run the gate
   ([`verify.md`](../processes/verify.md)).
-- **Status:** open. Left out of the 2026-12-20 doc pass, which touched no code.
+- **Status:** fixed (uncommitted, 2026-12-20). The same pass corrected one
+  claim the doc fix had made: in the automatic pass the cloud engines do get
+  the enlarged region; only a cloud re-read of one block is sent unenlarged.
