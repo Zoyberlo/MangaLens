@@ -1,0 +1,78 @@
+# Pitfalls: traps in the work itself
+
+Traps that catch an agent working in this repo even when it does everything
+"right": the tools on this Windows machine, git, Gradle, upstream's history.
+Each says what happens and how to avoid it. Started 2026-12-20.
+
+What goes where:
+
+| Kind | File |
+|---|---|
+| Why something is built the way it is (a "don't" that comes with its reason) | [`decisions.md`](./decisions.md) |
+| Deliberately not done | [`deferred-work.md`](./deferred-work.md) |
+| Wrong right now (a bug, a false line in a doc) | [`defects.md`](./defects.md) |
+| A trap of one feature's code (a coordinate space, a cache) | that feature's doc in [`features/`](./features/), or the folder's `CLAUDE.md` |
+| A trap in doing the work, across the repo | here |
+
+**Hit a trap that cost you time and isn't obvious?** Add it here, dated: what
+happened, then how to avoid it.
+
+## Shell and git on Windows
+
+1. **Git Bash rewrites arguments that look like paths** (2026-12-20). MSYS turns
+   `upstream/main:app/build.gradle.kts` into something git cannot read, and
+   `adb shell run-as … ls files/devlog` or `/sdcard/...` into a Windows path.
+   **Avoid:** prefix the command with `MSYS_NO_PATHCONV=1`, as in
+   `MSYS_NO_PATHCONV=1 git show upstream/main:CLAUDE.md`. PowerShell does not do
+   this.
+2. **"Permission denied" writing a file git has just checked out** (2026-12-20).
+   Right after a checkout or a merge writes many files, writing one of them can
+   fail although nothing is wrong with its permissions: another process still
+   holds it for a moment. **Avoid:** wait a few seconds and retry the same write.
+   Don't change permissions, delete the file or re-checkout over it.
+3. **`core.autocrlf` is `true`** (set in Git for Windows' system config). Files
+   git checks out have CRLF; files an agent's tool writes often have LF; git
+   stores LF either way. A patch script that matches a "\n"-joined block misses
+   in a CRLF file with no visible difference. "LF will be replaced by CRLF"
+   warnings are harmless. **Avoid:** in a script, detect the file's line ending
+   and match with it. The Edit tool copes on its own.
+
+## Gradle and the JDK
+
+4. **The system `java` is 17; the build needs JDK 21** (2026-12-20). Since
+   Mihon 0.21 the Metro plugin refuses 17, so a Gradle run that falls back to
+   `java` on the `PATH` fails at configuration. **Avoid:** set `JAVA_HOME` (and
+   `ANDROID_HOME`) first, exactly as [`stack.md`](./stack.md) → "Local
+   toolchain (Windows)" shows, in the same shell as the Gradle command.
+5. **Two Gradle runs in one folder collide** (2026-12-20). They share `build/`
+   and the project's `.gradle/` locks: the second waits on a lock or times out,
+   or one deletes outputs the other is packaging. **Avoid:** before a Gradle run,
+   check «In progress» in [`defects.md`](./defects.md) for another agent in the
+   same folder, and run one build at a time. A separate git worktree is a
+   separate folder and does not collide.
+
+## Upstream
+
+6. **Mihon's 0.21.x release tags are not on `main`** (2026-12-20). 0.20.x was
+   tagged on `main`; 0.21.x lives on a release branch (`upstream/0.21.0`) with
+   cherry-picks. Merging such a tag and then `main` conflicts in files the fork
+   never touched. **Avoid:** the fork follows `upstream/main` since `e142e1e2d`;
+   before merging any tag, `git merge-base --is-ancestor <tag> upstream/main`.
+   The procedure is [`processes/sync-with-upstream.md`](../processes/sync-with-upstream.md).
+7. **`Injekt.get<X>()` compiles for any type and crashes at runtime** (2026-12-20).
+   Injekt survives only as a read-only bridge for extensions:
+   `app/src/main/java/mihon/app/di/injekt/MetroInjektRegistrar.kt` binds
+   Application, Context, Json, ProtoBuf, XML, NetworkHelper and JavaScriptEngine,
+   nothing else. Older fork code and upstream examples still use
+   `Injekt.get<…>()` / `injectLazy()`, so copying them looks right and builds.
+   **Avoid:** reach fork classes through Metro: a `@ContributesTo(AppScope::class)`
+   graph interface such as `TranslationGraph` (`context.translationGraph`), or
+   `Injekt.get<Context>().appGraph` where no Context is at hand. See
+   [`architecture.md`](./architecture.md) → "Dependency injection — Metro".
+8. **Kotlin 2.5 warns about unused return values in fork code** (2026-12-20).
+   `gradle/build-logic/src/main/kotlin/mihon/gradle/configurations/Kotlin.kt`
+   sets `ReturnValueCheckerMode.Full`, upstream's choice, so the build prints
+   "unused return value" warnings for fork files. They are known and left alone
+   on purpose. **Avoid:** don't read them as caused by your change, and don't
+   fix them as part of an unrelated task; but don't add new ones either (compare
+   the warnings for the files you touched before and after).

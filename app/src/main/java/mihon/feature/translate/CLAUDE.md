@@ -1,0 +1,72 @@
+# mihon/feature/translate — the translation feature (AI context)
+
+> 🔁 **Changed files here? Update this table and [`.agent/context/features/translate.md`](../../../../../../../.agent/context/features/translate.md) in the SAME change**: the self-update rule in [`AGENTS.md`](../../../../../../../AGENTS.md). Non-obvious "why" → [`decisions.md`](../../../../../../../.agent/context/decisions.md). Map of everything: [`.agent/INDEX.md`](../../../../../../../.agent/INDEX.md).
+
+Fork-only: edit freely. How the feature behaves (the flow, engines, providers,
+quotas, caching, the overlay's buttons) is in
+[`features/translate.md`](../../../../../../../.agent/context/features/translate.md);
+this file says which file does what, and the rules for working here. Its UI
+outside this folder (settings screens, the reader dialog's Translation tab) is
+listed there under "Files".
+
+| File | Main pieces | Responsibility |
+|------|-------------|----------------|
+| **Reader glue** | | |
+| `ReaderTranslationController.kt` | `start`, `startSelection`, `translateFullPage`, `startManualTranslate`, `onPhraseSelected`, `showTranslationResult`, `openTextEditor`, `onReaderScrolled`, `hidePanel`, `quotaMessage` | The reader's half, kept out of `ReaderActivity` (which holds one and forwards to it). `start` runs `PageTranslator.warmUp` and turns quota events into toasts. Adds the selector and the bottom panel to `android.R.id.content`, over the Compose reader, and routes a finished selection to the current viewer: `relativeTo` moves the rect from the content frame into the inset-padded viewer. Knows `PagerViewer` and `WebtoonViewer` only. |
+| `PageTranslationBinder.kt` | `bind`, `recycle`, `restoreCached`, `translateRegion` | Everything a page holder does for translation; `PagerPageHolder` and `WebtoonPageHolder` each own one and supply the image view, the page key (`chapterId:pageIndex`) and the processed page bytes. Wires the overlay's callbacks, runs a selection through `PageTranslator` on IO, shows the result (overlay, or panel in panel mode; toasts for no text, failure and engine fallback), translates / edits / cloud-retries a single block, and restores the cached overlay once the image is on screen. Writes the one INFO `Translate area: …` line per selection. |
+| `PageCoordinates.kt` | `PageCoordinates.of(view)`, `viewToSource`, `sourceToView`, `sourceWidth` | The only place that knows how a page view maps to its image: `SubsamplingScaleImageView` (paged) or `WebtoonStripImageView` (long strip, top-left aligned, zoomed by the recycler). Null for animated images and unlaid views. Used by `ReaderPageImageView.viewToSourceRect` / `sourceWidth` and by the overlay. |
+| `TranslationGraph.kt` | `Context.translationGraph` | Metro `@ContributesTo(AppScope::class)` interface: how code outside the graph (reader, holders, settings screens) reaches the feature's singletons without a line in `AppGraph`. |
+| **Pipeline** | | |
+| `PageTranslator.kt` | `translateRegion`, `warmUp`, `requestedEngineFor` / `primaryEngineFor` / `retryEngineFor`, `isRetryEngineUsable`, `retryBlockWithCloud`, `translateSingle`, `cachedOverlay` / `storeOverlay` / `replaceOverlay` / `updateOverlayBlock` | Orchestration: rescale the selection to full-image pixels, pad it, decode just that region, split it into bands, recognize, repair, merge and filter the blocks, translate them. Chooses the engine and falls back to on-device when the chosen one cannot run. Owns the per-page overlay cache. |
+| `PageTextRecognizer.kt` | `recognize`, `recognizeLines` | ML Kit, one cached recognizer per source language; retries with another script's model when the text looks like the wrong script (`OcrText.fallbackLanguageFor`). `recognizeLines` gives the line boxes PaddleOCR reads. |
+| `PaddleTextRecognizer.kt` | `preload`, `recognize(line)`, `isAvailable` | PP-OCRv5 English recognition through ONNX Runtime, one line crop at a time; model and dictionary from assets. Recognition only: the boxes come from ML Kit. |
+| `PaddleSelfTest.kt` | `PaddleSelfTest` | Renders a line and reads it back: the "Test on-device recognition" row. |
+| `CloudTextRecognizer.kt` | `recognize`, `isConfigured`, `testEngine`, `listGeminiModels`, `lastError`, `usedThisMonth` / `monthlyLimit` | Google Vision, Azure Read and Gemini on the user's own keys, each metered by a `QuotaTracker`. Returns null on any failure and keeps the service's own error text for the settings screen. |
+| `TextTranslator.kt` | `translate`, `lookupVariants`, `lastAutoProvider`, `deeplUsedThisMonth` | The providers (the Auto chain, Google, DeepL, Lingva, MyMemory), the in-memory LRU and the `DiskLruCache`, Lingva instance backoff, the 8 s call timeout. |
+| `OcrText.kt` | `normalizeForTranslation`, `repairDigitConfusions`, `repairLetterConfusions`, `unknownWordRatio`, `fallbackLanguageFor`, `isUntranslated` | Pure text rules, Android-free, covered by `OcrTextTest`. |
+| `OcrLayout.kt` | `TextBox`, `TextItem`, `OcrLayout.merge` / `shouldMerge` / `orderForReading` / `splitIntoBands` / `dedupeOverlapping` | Pure geometry that rebuilds a bubble from per-line boxes and handles bands; covered by `OcrLayoutTest`. |
+| `WordFilter.kt` | `WordFilter` | Bloom filter "is this a word?"; Android-free, `WordFilterTest` builds it from the real asset. |
+| `EnglishLexicon.kt` | `EnglishLexicon` | Feeds the word-list asset (`ASSET`) to `WordFilter`. |
+| `TranslationModels.kt` | `TranslationSourceLanguage`, `OcrEngine` (+ `ocrOverrideFor` / `withOcrOverride`), `TranslationProvider`, `TranslateResultDisplay`, `TARGET_LANGUAGES`, `RecognizedBlock`, `RecognitionResult`, `TranslatedBlock`, `PageTranslation`, `RegionTranslateResult`, `CloudRetryResult` | The feature's enums and data types. |
+| `TranslationQuota.kt` | `QuotaKind`, `QuotaLevel`, `QuotaEvent`, `QuotaNotifier`, `QuotaTracker` | Monthly budgets for the paid services and the event stream the reader listens to. |
+| `TranslationPreferences.kt` | `TranslationPreferences` | Every preference the feature owns. They moved here out of upstream's `ReaderPreferences` with their keys unchanged. |
+| `ScaledIntPreference.kt` | `ScaledIntPreference` | Shows a preference in other units (DeepL's character budget in thousands) for Mihon's slider. |
+| **Views** | | |
+| `TranslationOverlayView.kt` | `setTranslation`, `setBusyBlock`, the `on…` callbacks | Draws the boxes over a page through `PageCoordinates`, the selected block's corner buttons, word and phrase picking. A sibling of the page view inside `ReaderPageImageView`, which creates it in `setTranslation`. |
+| `TranslateSelectionView.kt` | `onSelectionFinished` | The full-screen rubber band; null means cancel. |
+| `WordInspectorView.kt` | `showLoading`, `showResult`, `showVariantsFor`, `startEditing`, `showTranslating`, `isEditingText` | The bottom panel: reading mode (word-tappable original, variant chips) and editing mode (an `EditText`, mic, Translate); pads itself for the keyboard. |
+| `ReaderDictation.kt` | `toggle`, `stop`, `onPermissionResult` | In-process `SpeechRecognizer` writing into the panel's editor. |
+| `ReaderBarAction.kt` | `ReaderBarAction` | The reader bottom-bar buttons the user can hide. |
+
+## Rules here
+
+- **Reach the feature through `context.translationGraph`**, never
+  `Injekt.get<…>()`: Injekt binds none of these and fails only at runtime
+  ([`pitfalls.md`](../../../../../../../.agent/context/pitfalls.md) #7). A new
+  singleton is `@Inject @SingleIn(AppScope::class)`, and goes into
+  `TranslationGraph` only if code outside the graph needs it.
+- **Keep the reader's files thin.** A new reader hook goes into
+  `ReaderTranslationController` or `PageTranslationBinder`, with a one-line
+  call-out in the upstream file, recorded in
+  [`fork-vs-upstream.md`](../../../../../../../.agent/context/fork-vs-upstream.md).
+  These two classes exist to keep ~140 lines out of each holder and the panel
+  logic out of `ReaderActivity`.
+- **Know your coordinate space**: view, displayed source or full image
+  ([`glossary.md`](../../../../../../../.agent/context/glossary.md)). Map a page
+  view only through `PageCoordinates`; code that assumes SSIV silently does
+  nothing in long-strip mode.
+- **Persisted ids never change.** A key in `TranslationPreferences` or an `id` in
+  `ReaderBarAction` is what users' settings are stored under; renaming one
+  silently resets the setting or hides the button.
+- **Pure logic goes in `OcrText`, `OcrLayout` or `WordFilter`, with a test** in
+  `app/src/test/java/mihon/feature/translate/`. The Android classes only convert
+  to and from `Rect` / `Bitmap` and call them.
+- **A view on top of the page returns `false` from `onTouchEvent`** for touches it
+  does not use, or page turns and zoom die.
+- **Paid results are never thrown away**, usage is recorded only after a success,
+  and a service's own error text reaches the user.
+- **A debug build proves nothing about R8.** ONNX Runtime and ML Kit live on keep
+  rules in `app/proguard-rules.pro`; run the on-device recognition self-test on a
+  signed release build before tagging
+  ([`build-and-install.md`](../../../../../../../.agent/processes/build-and-install.md)).
+- Tests: `.\gradlew.bat :app:testDebugUnitTest --tests "mihon.feature.translate.*"`.

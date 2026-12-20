@@ -12,21 +12,23 @@ Two deliberate non-goals — see `context/decisions.md`:
   with convenient translation, not a study tool. The inspector panel is pure
   lookup; nothing is persisted except the translation caches.
 
-## Files (all fork-only unless noted)
+## Files (all fork-only)
+
+Every file in `app/src/main/java/mihon/feature/translate/`, with what it does,
+is in that folder's
+[`CLAUDE.md`](../../../app/src/main/java/mihon/feature/translate/CLAUDE.md);
+keep the table there, not here. The feature's UI outside that folder, under
+`app/src/main/java/eu/kanade/presentation/`:
 
 | File | Role |
 |------|------|
-| `mihon/feature/translate/TranslationModels.kt` | `TranslationSourceLanguage`, `TranslationProvider`, `TARGET_LANGUAGES`, `RecognizedBlock`, `TranslatedBlock`, `PageTranslation`, `RegionTranslateResult` |
-| `mihon/feature/translate/PageTextRecognizer.kt` | ML Kit OCR; one cached recognizer per source language |
-| `mihon/feature/translate/CloudTextRecognizer.kt` | The cloud OCR engines (Google Vision, Azure, Gemini), each on the user's own key and quota |
-| `mihon/feature/translate/TranslationQuota.kt` | Shared quota plumbing: `QuotaKind`, `QuotaLevel`, `QuotaNotifier`, `QuotaTracker` |
-| `presentation/more/settings/screen/SettingsRecognitionScreen.kt` | The engine picker, per-language overrides and every key/limit |
-| `mihon/feature/translate/TextTranslator.kt` | Translation backends, text normalization, LRU cache, instance backoff |
-| `mihon/feature/translate/PageTranslator.kt` | Orchestration: decode region → OCR → merge blocks → translate; also `warmUp()` |
-| `mihon/feature/translate/TranslationOverlayView.kt` | Draws the boxes; tap-to-select, X-to-dismiss, word/phrase picking |
-| `mihon/feature/translate/TranslateSelectionView.kt` | Full-screen rubber-band selector |
-| `mihon/feature/translate/WordInspectorView.kt` | Bottom panel: tappable original text + variant chips, the text editor, swipe-down to dismiss |
-| `presentation/reader/settings/TranslationSettingsPage.kt` | The reader dialog's Translation tab |
+| `more/settings/screen/SettingsTranslationScreen.kt` | Settings → Translation: language pair, provider, result display, DeepL key and limit |
+| `more/settings/screen/SettingsRecognitionScreen.kt` | Settings → Translation → Text recognition: the engine picker, per-language overrides and every key/limit |
+| `more/settings/screen/ApiKeyGuideDialog.kt` | The **?** button's steps for obtaining each key |
+| `more/settings/screen/EngineReportDialog.kt` | Shows a recognition service's reply verbatim |
+| `reader/settings/TranslationSettingsPage.kt` | The reader dialog's Translation tab |
+| `reader/settings/ReaderBarActionsSetting.kt` | Which reader bottom-bar buttons are shown |
+| `more/onboarding/TranslationStep.kt` | The first-run step that sets the language pair |
 
 Upstream call-outs are listed in `context/fork-vs-upstream.md`.
 

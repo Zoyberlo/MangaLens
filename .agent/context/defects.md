@@ -1,0 +1,210 @@
+# Known defects, and who is working on what
+
+Two lists. They let agents working at the same time in one checkout see each
+other's work and stay out of each other's files. The short rule is in
+[`AGENTS.md`](../../AGENTS.md) → "Other agents in this checkout".
+
+- **In progress:** every task someone is doing right now, of any kind (a defect,
+  a feature, a doc pass, an upstream sync), with the files it touches.
+- **Known defects:** what is wrong now. Either the code does the wrong thing, or
+  a doc states something false.
+
+Something deliberately not built is not a defect: it goes to
+[`deferred-work.md`](./deferred-work.md). A non-obvious "why" goes to
+[`decisions.md`](./decisions.md). A trap in doing the work, which nothing needs
+to fix, goes to [`pitfalls.md`](./pitfalls.md).
+
+## How to use it
+
+1. **Before your first edit,** read «In progress».
+   - If a line lists a file you need, don't edit that file. Pick other work, wait,
+     or ask the owner.
+   - A line more than a day old may belong to work that stopped, or to a session
+     waiting for the owner. Don't take over its files without asking.
+   - A line only protects a file in the same folder. An agent in its own git
+     worktree edits its own copy; the clash comes later, at the merge. Still add
+     your line, so the merge is not a surprise.
+2. **Taking a task:** add your line before your first edit.
+   - **Since:** the date.
+   - **Who:** the session's name and id, or "terminal" for a run by hand.
+   - **Task:** the task; for a defect, its ID.
+   - **Files:** the files or folders you will change.
+
+   For a defect, also set its status to `taken`, with who and when.
+3. **While you work,** change only the files on your line. If you need another
+   one, add it to your line first, after checking that nobody else has it.
+4. **When you finish, or stop:**
+   - Remove your line.
+   - For a defect, set its status: `fixed (<commit>)` once committed, then delete
+     the entry on the next pass (the commit keeps the record); or `open` again,
+     with what is left, if you stopped.
+5. **Found a defect?** Add it under «Known defects» with the next number. Give
+   what is wrong, the evidence (a file and line, a device, a log, the date), the
+   files a fix would touch, and the status `open`. A fix needs the owner's OK like
+   any other change (`AGENTS.md` → "Ask before you build").
+
+## In progress
+
+| Since | Who | Task | Files |
+|---|---|---|---|
+
+## Known defects
+
+### DEF-1 — The merge of Mihon `main` has not been checked on a device (2026-12-20)
+
+- **What:** `e142e1e2d` ("Merge Mihon main (e43293701)") moved the fork onto
+  Mihon's unreleased `main`: Navigation 3 instead of Voyager, Metro with a
+  read-only Injekt, and a reader drawn through Compose. Every fork call-out in
+  the reader and in the screens was re-ported by hand. Nobody has run the result
+  on a phone yet.
+- **What to check** (the full list is [`processes/verify.md`](../processes/verify.md)
+  → section 3):
+  - selection lands on the right bubble in paged **and** webtoon mode: the
+    selector now sits in `android.R.id.content` and `ReaderTranslationController`
+    moves the rect into the inset-padded viewer (`relativeTo`);
+  - overlay boxes stay pinned through zoom and pan in both modes, and come back
+    after leaving and re-entering a page;
+  - the bottom panel and its editor with the keyboard up; dictation;
+  - full-page translate (long-press on the translate button);
+  - webtoon auto-detection on a fresh series;
+  - tap zones (`ViewerNavigation` now works on a Compose `Rect`) and the e-ink
+    long-strip flash option;
+  - the fork's Navigation 3 screens: What's new, migrate-from-app and its restore
+    preview, Settings → Translation and → Text recognition, both found through
+    settings search;
+  - the update check in About and in More, and the update itself;
+  - an upgrade from a 1.0.x install keeps its downloads (`Mihon021Migration`).
+- **Files a fix would touch:** whatever the check finds.
+- **Status:** open.
+
+### DEF-2 — `PageTranslationBinder` was undocumented (2026-12-20)
+
+- **What:** the class both page holders delegate all translation work to was
+  named in no `.agent` doc, so an agent reading the docs went looking for
+  translation code inside `PagerPageHolder` / `WebtoonPageHolder`.
+- **Status:** fixed 2026-12-20 by the agent-docs rework: it is described in
+  [`mihon/feature/translate/CLAUDE.md`](../../app/src/main/java/mihon/feature/translate/CLAUDE.md).
+  Delete this entry on the next pass.
+
+### DEF-3 — The reader docs describe the reader as it was before the merge (2026-12-20)
+
+- **What:** since `e142e1e2d` Mihon draws the reader through Compose and
+  `app/src/main/res/layout/` no longer exists, but these lines still describe a
+  View reader with `reader_activity.xml`, `viewer_container` and `compose_overlay`:
+  - [`architecture.md`](./architecture.md) → "Reader (the part the fork extends)":
+    "The reader is **Views, not Compose**", and its tree;
+  - [`features/reader.md`](./features/reader.md) → "Entry point";
+  - [`stack.md`](./stack.md) → the UI row ("everywhere **except the reader**");
+  - [`decisions.md`](./decisions.md) → "The overlay is a sibling View, not a
+    Compose layer" (its reason names `compose_overlay`).
+
+  Neither reader doc mentions the WebGPU viewers (`ui/reader/viewer/webgpu/`,
+  chosen by `basePreferences.highQualityRenderer`).
+- **Evidence:** the merge commit's message ("The reader is drawn by Compose");
+  `ls app/src/main/res/layout` fails; `ReadingMode.toViewer`.
+- **Files a fix would touch:** the four above.
+- **Status:** open.
+
+### DEF-4 — Docs say the translation preferences live in `ReaderPreferences` (2026-12-20)
+
+- **What:** they moved to
+  `app/src/main/java/mihon/feature/translate/TranslationPreferences.kt` (same keys).
+  The fork's only lines left in `ReaderPreferences.kt` are the two tap-zone
+  preferences. Still false:
+  - [`fork-vs-upstream.md`](./fork-vs-upstream.md), the row
+    `ui/reader/setting/ReaderPreferences.kt` → "translation preferences block";
+  - [`features/translate.md`](./features/translate.md) → "Settings" and the
+    `DEEPL` provider row (`ReaderPreferences.deeplApiKey`);
+  - [`features/reader-settings.md`](./features/reader-settings.md), the
+    paragraphs on where the translation preferences live;
+  - [`processes/add-translation-provider.md`](../processes/add-translation-provider.md)
+    → "Add a `Preference<String>` in `ReaderPreferences.kt`".
+- **Evidence:** `git diff upstream/main HEAD -- app/src/main/java/eu/kanade/tachiyomi/ui/reader/setting/ReaderPreferences.kt`
+  (11 lines, tap zones only); the KDoc of `TranslationPreferences`.
+- **Status:** open.
+
+### DEF-5 — "Fork-only code" misses the fork's files under `eu/kanade/` (2026-12-20)
+
+- **What:** [`fork-vs-upstream.md`](./fork-vs-upstream.md) → "Fork-only code"
+  names only `TranslationSettingsPage.kt` outside `mihon/feature/`. The fork also
+  added, under `app/src/main/java/eu/kanade/presentation/`:
+  `components/UpstreamDocsNotice.kt`, `more/AppUpdateCheck.kt`,
+  `more/onboarding/TranslationStep.kt`,
+  `more/settings/screen/ApiKeyGuideDialog.kt`,
+  `more/settings/screen/EngineReportDialog.kt`,
+  `more/settings/screen/SettingsRecognitionScreen.kt`,
+  `more/settings/screen/SettingsTranslationScreen.kt`,
+  `more/settings/screen/about/WhatsNewScreen.kt`,
+  `reader/settings/ReaderBarActionsSetting.kt`.
+- **Evidence:** `git diff --diff-filter=A --name-only upstream/main HEAD -- app/src/main/java/eu`.
+- **Status:** open.
+
+### DEF-6 — Stale lines in the translation docs (2026-12-20)
+
+- **What:**
+  - [`features/translate.md`](./features/translate.md) says the second
+    recognition pass was removed, then still describes it: the "Confidence"
+    paragraph (`OcrText.MIN_PASS_AGREEMENT`), the `textQuality` paragraphs, and
+    "the second recognition pass is skipped" under PaddleOCR. None of
+    `MIN_PASS_AGREEMENT`, `agreementRatio` or `textQuality` exists in the code.
+  - [`processes/triage-bug.md`](../processes/triage-bug.md) → "Isolate by layer"
+    names `ReaderActivity.startTranslateSelection` and `ReaderActivity.onCreate`
+    warm-up; both moved to `ReaderTranslationController` (`startSelection`,
+    `start`).
+  - [`deferred-work.md`](./deferred-work.md) → "Known rough edges": "the boxes
+    themselves are not restored when re-entering a page". They are:
+    `PageTranslator.cachedOverlay` / `PageTranslationBinder.restoreCached`.
+  - `features/translate.md` → "Recognition engines" says `ocrEngine` defaults
+    to `ON_DEVICE`; `TranslationPreferences.ocrEngine` defaults to
+    `ON_DEVICE_PADDLE` (the same doc's engine table has it right).
+  - Three KDocs describe removed designs: `PageTranslator` ("the page
+    auto-translate pipeline: decode (downsampled) bitmap"), `TextTranslator`
+    ("Lingva instances first, MyMemory as fallback"; Auto now starts with
+    Google, and DeepL exists) and `OcrEngine` ("[ON_DEVICE] is … the default
+    everywhere").
+- **Evidence:** `grep -rn "MIN_PASS_AGREEMENT\|textQuality\|startTranslateSelection" app/src/main/java`
+  finds nothing.
+- **Files a fix would touch:** the three docs above; the three KDocs are code
+  comments, in `mihon/feature/translate/`.
+- **Status:** open.
+
+### DEF-7 — [`stack.md`](./stack.md) says Kotlin 2.4 (2026-12-20)
+
+- **What:** `gradle/libs.versions.toml` has `kotlin-gradle = "2.5.0"`.
+- **Status:** open.
+
+### DEF-8 — With the high-quality (WebGPU) renderer, the translate buttons do nothing (2026-12-20)
+
+- **What:** Settings → Advanced → the high-quality renderer
+  (`basePreferences.highQualityRenderer`) makes `ReadingMode.toViewer` return
+  `WebGpuViewer` / `WebGpuViewerContinuous`. The reader still shows the translate
+  and manual-translate buttons (`hasViewer` is true), but
+  `ReaderTranslationController.translate` and `translateFullPage` only handle
+  `PagerViewer` and `WebtoonViewer`: any other viewer falls into `else -> {}`.
+  The selector opens, the user drags, nothing happens.
+- **Evidence:** reading the code, not seen on a device.
+- **Note:** another session is writing a spec for translation in the WebGPU
+  viewer; check «In progress» and `.agent/specs/` before starting on this.
+- **Status:** open.
+
+### DEF-9 — The WebGPU long strip may still flash on e-ink (2026-12-20)
+
+- **What:** `shouldFlashOnPageChange` (`mihon/feature/reader/LongStripFlash.kt`)
+  skips the flash only for `viewer !is WebtoonViewer`. `WebGpuViewerContinuous`
+  extends `WebGpuViewer`, not `WebtoonViewer`, so a long strip under the
+  high-quality renderer flashes at every image seam, the very thing the option
+  exists to prevent.
+- **Evidence:** reading the code, not seen on a device.
+- **Files a fix would touch:** `mihon/feature/reader/LongStripFlash.kt`.
+- **Status:** open.
+
+### DEF-10 — `fork-vs-upstream.md` says the `ic_mihon` drawables were kept (2026-12-20)
+
+- **What:** the upstream-files table has a row for `res/drawable/ic_mihon.xml`
+  and `ic_mihon_splash.xml`, saying "the `ic_mihon` file names are kept". They
+  are gone: the fork's mark is `ic_mangalens.xml` / `ic_mangalens_splash.xml`,
+  and the code references `R.drawable.ic_mangalens` (`BackupNotifier.kt`).
+- **Evidence:** `ls app/src/main/res/drawable/ic_mihon*` finds nothing;
+  `upstream/main` still has `ic_mihon.xml`.
+- **Files a fix would touch:** [`fork-vs-upstream.md`](./fork-vs-upstream.md).
+- **Status:** open.
