@@ -21,8 +21,9 @@ import tachiyomi.core.common.util.system.logcat
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
- * Text translation with an in-memory cache.
- * Strategy: Lingva instances (Google Translate proxy) first, MyMemory as fallback.
+ * Text translation through the configured provider, behind an in-memory LRU and
+ * a disk cache. AUTO tries Google, then Lingva, then MyMemory, and takes the
+ * first real translation; DeepL needs the user's key.
  */
 @Inject
 @SingleIn(AppScope::class)

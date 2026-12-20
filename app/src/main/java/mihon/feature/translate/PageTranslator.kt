@@ -12,10 +12,12 @@ import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 
 /**
- * Orchestrates the page auto-translate pipeline:
- * decode (downsampled) bitmap -> on-device OCR -> translate each block.
+ * Translates an area the user selected: rescale the selection to the original
+ * image, decode just that region at full resolution (in bands when it is tall),
+ * recognize, repair, merge the lines into bubbles, then translate each block.
  *
- * Results are cached in memory so re-entering a page is instant.
+ * Also keeps the last pages' overlays in memory, so a page's boxes come back
+ * when the reader returns to it.
  */
 @Inject
 @SingleIn(AppScope::class)
@@ -228,13 +230,6 @@ class PageTranslator(
             return noText("nothing with letters inside the selection; the recognizer saw: $seen")
         }
 
-        // Second pass: each bubble is re-read on its own at full resolution.
-        // Scaling by the whole selection means a generous selection shrinks the
-        // lettering; per-block scaling gives every bubble the same glyph size.
-        //
-        // Skipped entirely when the first pass came from the cloud: that pass is
-        // both billed and better, and refinement is on-device, so it could only
-        // ever trade a paid reading for a free worse one.
         // The dictionary only knows English, so it only gets a say when English
         // is what was read
         val checkWord = lexicon::contains.takeIf {
@@ -362,8 +357,8 @@ class PageTranslator(
      * engines are billed per request, so this only spends quota when the user
      * taps retry on a block the cheap recognizer garbled.
      *
-     * The crop is sent unmodified: the contrast/upscale treatment exists to
-     * help ML Kit and only degrades what the cloud engines see.
+     * The crop is decoded at the original resolution and sent as it is,
+     * without the enlargement the automatic pass gives small regions.
      */
     suspend fun retryBlockWithCloud(imageBytes: ByteArray, block: TranslatedBlock): CloudRetryResult =
         BitmapRegionPageImage(imageBytes).use { retryBlockWithCloud(it, block) }
@@ -421,9 +416,8 @@ class PageTranslator(
     ): RecognitionResult {
         val decoded = image.decodeRegion(band) ?: return RecognitionResult(emptyList(), language)
 
-        // Comic lettering is stylised and often small on the page; enlarging
-        // and hardening the contrast before OCR is what turns "swolos manshe"
-        // back into "swordsmanship"
+        // Comic lettering is stylised and often small on the page; enlarging a
+        // small region gives each glyph more pixels to be read from
         val upscale = ocrUpscaleFor(decoded)
         val bitmap = if (upscale > 1f) upscaleForOcr(decoded, upscale) else decoded
 
@@ -462,11 +456,9 @@ class PageTranslator(
      * so only the reading is replaced. A line PaddleOCR declines is kept as ML
      * Kit had it, which means the worst case is what we had before.
      *
-     * Detection runs on the contrast-boosted [detection] bitmap, which is what
-     * that treatment was built for, but the crop handed to PaddleOCR comes from
-     * the untouched [source]. The same reasoning already applies to the cloud
-     * engines: the grayscale-and-contrast pass exists to help ML Kit, and only
-     * degrades a model trained on ordinary images.
+     * Detection runs on the enlarged [detection] bitmap, but the crop handed
+     * to PaddleOCR comes from the untouched [source], so the model reads the
+     * lettering at the page's own resolution.
      */
     private suspend fun recognizeWithPaddle(
         detection: android.graphics.Bitmap,
@@ -478,7 +470,7 @@ class PageTranslator(
         if (lines.isEmpty()) return recognizer.recognize(detection, language)
 
         val read = lines.map { line ->
-            // Boxes come from the enhanced bitmap; the crop is taken from the
+            // Boxes come from the enlarged bitmap; the crop is taken from the
             // untouched one, so the model sees the page as it was drawn
             val bounds = android.graphics.Rect(
                 (line.bounds.left / upscale).toInt(),

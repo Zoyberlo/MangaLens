@@ -40,8 +40,9 @@ problems before any code is written.
 ## Acceptance criteria
 
 - [ ] ...
-- [ ] `./gradlew spotlessApply :app:assembleDebug` passes
-- [ ] Verified on a device in **both** paged and webtoon modes (no automated tests)
+- [ ] The gate in `processes/verify.md` passes (build, the fork's unit tests)
+- [ ] Verified on a device in **both** paged and webtoon modes (the unit tests stop
+      at the device boundary)
 - [ ] `.agent` docs updated (`fork-vs-upstream.md` if new upstream files were touched)
 
 ## Open questions

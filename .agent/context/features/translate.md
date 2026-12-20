@@ -133,7 +133,7 @@ On every bump of `webgpuviewer` or `imagedecoder`, or a Mihon merge that touches
 |-------|-------|
 | `AUTO` | Google → Lingva → MyMemory, first success wins. Records which one worked in `TextTranslator.lastAutoProvider`, shown in settings as "Auto (Google)". |
 | `GOOGLE` | Keyless `translate.googleapis.com/translate_a/single` (`client=gtx`). Unofficial. |
-| `DEEPL` | Needs `ReaderPreferences.deeplApiKey`. Host is `api-free.deepl.com` when the key ends in `:fx`, else `api.deepl.com`. Disabled in the UI until a key exists, and falls back to `AUTO` if selected without one. |
+| `DEEPL` | Needs `TranslationPreferences.deeplApiKey`. Host is `api-free.deepl.com` when the key ends in `:fx`, else `api.deepl.com`. Disabled in the UI until a key exists, and falls back to `AUTO` if selected without one. |
 | `LINGVA` | Public Lingva instances; a failing instance is skipped for 5 minutes. |
 | `MYMEMORY` | Slow but keyless fallback. |
 
@@ -182,9 +182,9 @@ Confidence now comes from `unknownWordRatio` alone: words no dictionary knows.
 ## Dictionary repair (`EnglishLexicon`, on-device only)
 
 The recognizer's mistakes on hand-lettered comic fonts are **systematic**: this
-face turns every L into a V and every R into a Z, so *both* passes make the same
-mistake, agree with each other, and produce tokens full of ordinary vowels.
-Neither the agreement signal nor `textQuality` can see it. Nothing about the
+face turns every L into a V and every R into a Z, the same way on every read,
+so reading the bubble again repeats the mistake, and the tokens are full of
+ordinary vowels, so no test of their shape sees it either. Nothing about the
 shape of "VEARN" is wrong — only that no such word exists.
 
 `OcrText.repairLetterConfusions(text, isWord)` fixes that, deliberately
@@ -230,27 +230,14 @@ never rewritten into something wrong. Built during `warmUp()`, off the path the
 user waits on. Turned off by `repairRecognizedWords` for pages full of invented
 names.
 
-**Confidence.** The two passes are also a free reliability signal: when they
-read the same bubble differently the model was guessing, and the block is marked
-`confident = false` — an amber border, and an amber retry button to say this is
-where a cloud request is worth spending. `OcrText.MIN_PASS_AGREEMENT` is
-measured rather than guessed: a real garbled bubble scores 0.81 and a single
-misread character in a full sentence scores 0.98, so the boundary sits at 0.9.
-A confident translation of an unreadable bubble is worse than none — "COWVE
-duST VEARNED" became a fluent, wrong Ukrainian sentence before this.
-
-`textQuality` also rejects a mid-word case change ("JuST", "duST"): comic
-lettering is uniformly cased, so that is the recognizer guessing at a glyph. It
-misfires on names like "McDonald", accepted knowingly — the score only ranks two
-OCR passes.
-
-The vowel test is **Latin only, deliberately**. Every source language is Latin
-or CJK (`TranslationSourceLanguage`) and ML Kit ships no Cyrillic model, so
-Cyrillic never reaches this. Applying a vowel test to Japanese, Chinese and
-Korean marked every token garbled, both passes scored zero, and the comparison
-silently always kept the first — the refinement pass may as well not have
-existed for three of the four source languages. Those scripts now score on
-"kana/ideographs/hangul with no stray digits" instead.
+**Confidence.** Where the dictionary applies (English was read, and
+`repairRecognizedWords` is on), a block whose repaired text has an
+`unknownWordRatio` over `MAX_UNKNOWN_WORDS` is marked `confident = false`
+(`PageTranslator.translateRegion`): an amber border, and an amber retry button
+to say this is where a cloud request is worth spending. The log marks such a
+reading with `(?)`. Elsewhere every block counts as confident. A confident
+translation of an unreadable bubble is worse than none — "COWVE duST VEARNED"
+became a fluent, wrong Ukrainian sentence before this signal existed.
 
 ## Overlay behavior
 
@@ -346,14 +333,15 @@ Two settings decide who runs, each with a per-source-language override stored as
 `LANGUAGE=ENGINE` entries in a string set (`ocrOverrideFor` / `withOcrOverride`):
 
 - **`ocrEngine`** — the automatic pass, i.e. every area the user selects.
-  Default `ON_DEVICE`, because a cloud engine here bills on every selection.
+  Default `ON_DEVICE_PADDLE` (on-device, free), because a cloud engine here
+  bills on every selection.
   `PageTranslator.primaryEngineFor()` silently drops back to on-device when the
   chosen engine is unconfigured or cannot do layout.
 - **`ocrRetryEngine`** — the purple ↻ button on a selected block. Default
   `GEMINI`. `retryBlockWithCloud()` crops that one block from the original
   image, re-reads it, re-translates and writes **both** back. The crop is sent
-  **unmodified** — the grayscale/contrast treatment in `enhanceForOcr` exists
-  for ML Kit and only degrades what the cloud engines see. Gemini requests set
+  **unmodified**, at the original resolution, without the enlargement
+  (`upscaleForOcr`) the automatic pass gives small regions. Gemini requests set
   `thinkingConfig.thinkingBudget = 0`: flash models reason before answering by
   default, which costs seconds on a request the user is watching, and there is
   nothing to reason about in "copy out this text". Models predating the field
@@ -421,16 +409,10 @@ where ML Kit mangles it — the reason to think this helps at all.
 
 **PaddleOCR is the default because it earned it**: on the pages that drove all
 of this it reads the lettering correctly where ML Kit misread it
-systematically. Two things follow, and both are enforced in
-`primaryEngineFor` / `translateRegion` rather than left to configuration:
-
-- the bundled model is **English-only**, so a non-English source language falls
-  back to ML Kit regardless of the setting — pointing an English model at
-  Japanese returns confident gibberish;
-- the **second recognition pass is skipped** unless ML Kit produced the reading.
-  That pass is ML Kit re-reading a crop; against a stronger engine it can only
-  trade a better reading for a worse one, exactly as it could for the cloud
-  engines before that was fixed.
+systematically. The bundled model is **English-only**, so a non-English source
+language falls back to ML Kit regardless of the setting — enforced in
+`primaryEngineFor`, not left to configuration: pointing an English model at
+Japanese returns confident gibberish.
 
 **Verify it before trusting it.** Settings → Translation → Text recognition →
 *On-device (PaddleOCR)* → **Test on-device recognition** renders a line and
@@ -508,8 +490,8 @@ counted against the user.
 
 ## Settings
 
-Everything lives in `ReaderPreferences` (historical — the keys predate the
-split) but is edited from **Settings → Translation**
+Everything lives in `TranslationPreferences` (moved out of upstream's
+`ReaderPreferences` with its keys unchanged) and is edited from **Settings → Translation**
 (`SettingsTranslationScreen`), a top-level entry, with engines and keys one
 level deeper under **Text recognition**. The reader's own Translation dialog tab
 (`TranslationSettingsPage`) keeps only what is worth changing mid-chapter:
@@ -519,7 +501,8 @@ subtitle once the matching key is set. See
 
 ## Warm-up
 
-`ReaderActivity.onCreate` calls `PageTranslator.warmUp()` on IO: it loads the ML Kit
+`ReaderActivity.onCreate` calls `ReaderTranslationController.start()`, which runs
+`PageTranslator.warmUp()` on IO: it loads the ML Kit
 model for the current source language and fires a throwaway translation (which also
 probes/backs off dead Lingva instances). Without it the first translation costs
 10–20s.

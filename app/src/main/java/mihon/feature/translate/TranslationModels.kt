@@ -17,8 +17,10 @@ enum class TranslationSourceLanguage(val langCode: String) {
 /**
  * Which engine reads text off the page.
  *
- * [ON_DEVICE] is free, offline and the default everywhere. The rest are the
- * user's own paid accounts, metered against a monthly limit they set.
+ * [ON_DEVICE_PADDLE] and [ON_DEVICE] are free and offline: PaddleOCR is the
+ * default for the automatic pass, and ML Kit reads every language PaddleOCR
+ * cannot. The rest are the user's own paid accounts, metered against a monthly
+ * limit they set.
  */
 enum class OcrEngine(val displayName: String) {
     ON_DEVICE("On-device (ML Kit)"),

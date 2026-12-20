@@ -52,28 +52,39 @@ Enums use `preferenceStore.getEnum(key, default)`.
 
 ## Reader (the part the fork extends)
 
-The reader is **Views, not Compose** — Compose is used only for its overlay layer
-and dialogs.
+Since the 2026-12 merge of Mihon `main` the reader is drawn through **Compose**:
+`ReaderActivity` calls `setContent`, and its `ReaderViewer()` draws the current
+`Viewer`'s `@Composable Content`, padded by the window insets. The paged and
+webtoon viewers still host Views inside it (`AndroidView`); the WebGPU viewers
+are Compose only. There is no layout XML.
 
 ```
-ReaderActivity  (reader_activity.xml: viewer_container + compose_overlay)
-└── Viewer                      PagerViewer | WebtoonViewer
-    └── page holder             PagerPageHolder | WebtoonPageHolder
-        └── ReaderPageImageView (FrameLayout)
-            ├── SubsamplingScaleImageView  (static images; exposes source↔view coord mapping)
-            │   or PhotoView/AppCompatImageView (animated)
-            ├── ReaderProgressIndicator
-            └── TranslationOverlayView     ← fork
+android.R.id.content (the window's content frame)
+├── Compose: ReaderActivity.setContent
+│   ├── Viewer.Content()          PagerViewer | WebtoonViewer   (Views, in an AndroidView)
+│   │   └── page holder           PagerPageHolder | WebtoonPageHolder
+│   │       └── ReaderPageImageView (FrameLayout)
+│   │           ├── SubsamplingScaleImageView (paged) | WebtoonStripImageView (long strip)
+│   │           │   or PhotoView/AppCompatImageView (animated)
+│   │           └── TranslationOverlayView     ← fork
+│   │                                 or WebGpuViewer | WebGpuViewerContinuous (Compose; no holders)
+│   └── app bars, dialogs, page indicator, brightness/colour overlay
+└── TranslateSelectionView, WordInspectorView  ← fork, added by ReaderTranslationController
 ```
 
-- `ReaderViewModel` holds `State(viewerChapters, currentPage, viewer, dialog, …)`.
+- `ReaderActivity` holds the current viewer (`viewerFlow`); `ReadingMode.toViewer`
+  picks it, and returns the WebGPU viewers when Settings → Advanced → "Use high
+  quality renderer" (`basePreferences.highQualityRenderer`) is on.
+- `ReaderViewModel` holds `State(manga, viewerChapters, currentPage, dialog,
+  menuVisible, …)`.
 - A page is a `ReaderPage` with `stream: (() -> InputStream)?` — the page bytes can
   always be re-read from it, which is how the fork gets full-resolution pixels.
-- Page bytes are transformed in `process(...)` on an IO dispatcher inside each
-  holder (dual-page split, rotate-to-fit) before being handed to the image view.
-- `SubsamplingScaleImageView` provides `sourceToViewCoord` / `viewToSourceCoord`
-  and an `OnStateChangedListener` — the basis for pinning overlays to the image
-  through pan/zoom.
+- Page bytes are transformed on an IO dispatcher inside each holder (dual-page
+  split, rotate-to-fit: `processPagedImage` / `processStripImage` in
+  `viewer/PageImageProcessing.kt`) before being handed to the image view.
+- The fork maps page coordinates only through `mihon/feature/translate/PageCoordinates.kt`,
+  which covers both page views: SSIV's `sourceToViewCoord` / `viewToSourceCoord`,
+  and the strip view's position inside the zooming recycler.
 
 Details: `context/features/reader.md`. The translation pipeline that hangs off it:
 `context/features/translate.md`.

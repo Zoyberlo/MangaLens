@@ -61,21 +61,26 @@ untranslated`, `Speech recognition error <code>`.
 | Toast "Translation failed" | Provider or network | `TextTranslator`, logcat for the provider line |
 | Boxes drawn in the wrong place | Coordinate space mix-up | `viewToSourceRect`, `sourceWidth()`, `regionSpaceWidth` rescale, `sourceToViewCoord` in the overlay |
 | Boxes drift when zooming | Missing invalidate | `ReaderPageImageView`'s `OnStateChangedListener` |
-| Nothing happens after dragging | Selection routing | `ReaderActivity.startTranslateSelection`, `PagerViewer.currentPageHolder()`, `WebtoonViewer.translateRegionAt` |
+| Nothing happens after dragging | Selection routing, or the WebGPU viewer (`context/defects.md` → DEF-8) | `ReaderTranslationController.startSelection` / `translate` (`relativeTo`), `PagerViewer.currentPageHolder()`, `WebtoonViewer.translateRegionAt` |
 | Page gestures dead after a translation | Overlay eating touches | `TranslationOverlayView.onTouchEvent` must return `false` on a miss |
 | Garbled or truncated translation | Text pipeline | `mergeBlocks`, `normalizeForTranslation` |
 | Text too small / clipped | Layout fitting | `TranslationOverlayView.drawBlock` |
-| First translation very slow | Warm-up not running, or a dead instance not yet backed off | `ReaderActivity.onCreate` warm-up, `instanceBackoffUntil` |
-| Translate button missing | Viewer null, or bottom-bar wiring | `ReaderActivity` `onClickTranslateSelection`, `ReaderBottomBar` |
+| First translation very slow | Warm-up not running, or a dead instance not yet backed off | `ReaderTranslationController.start` (warm-up), `instanceBackoffUntil` |
+| Translate button missing | Viewer null, the button hidden by the user, or bottom-bar wiring | `ReaderActivity` (`hasViewer`, `onClickTranslateSelection`), `ReaderBottomBar`, `ReaderBarAction` |
 
 ## 4. Gotchas that look like bugs
 
-- **Translations are cached in memory** (`TextTranslator`'s LRU). Re-testing a fix
-  on the same bubble can return the old result — force-stop the app to clear it.
+- **Translations are cached in memory and on disk** (`TextTranslator`'s LRU and
+  its `DiskLruCache` in `cacheDir/translations`), and a page's boxes in
+  `PageTranslator`'s overlay cache. Re-testing a fix on the same bubble can return
+  the old result: force-stop the app **and** clear its cache (Android's app info
+  → Storage → Clear cache); force-stop alone leaves the disk layer.
 - **`sWidth` is not the file width** for Coil-decoded long strips. See
   `context/decisions.md`.
-- **Webtoon selections are routed by their center**, so a selection spanning two
-  strip images only translates one of them — by design.
+- **A webtoon selection is split across strip images**: each image it covers
+  translates its own part (`WebtoonViewer.translateRegionAt`), and a part
+  smaller than 24dp on either side is dropped, so a sliver of the next image
+  produces nothing.
 - **Provider chosen ≠ provider used** in `AUTO` mode. The settings label shows the
   actual one.
 - **A `DEEPL` selection without a key silently falls back to `AUTO`** — a "wrong"
@@ -89,4 +94,5 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 Re-run the repro **in the same reading mode**, then sanity-check the other one.
-There are no automated tests — state plainly what was verified and what was not.
+The unit tests cover only the pure text and layout rules
+([`verify.md`](./verify.md)) — state plainly what was verified and what was not.

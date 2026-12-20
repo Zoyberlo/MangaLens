@@ -6,9 +6,11 @@
    `PreferenceStore`:
 
    ```kotlin
-   val translationProvider: Preference<TranslationProvider> =
-       preferenceStore.getEnum("pref_translation_provider", TranslationProvider.AUTO)
+   val cropBorders: Preference<Boolean> = preferenceStore.getBoolean("crop_borders", false)
    ```
+
+   The fork's translation preferences are declared the same way, in their own
+   class: `mihon/feature/translate/TranslationPreferences.kt`.
 
    The class is an `@Inject @SingleIn(AppScope::class)` singleton (Metro). Keys are string literals
    and are **persisted** — renaming one silently resets users' settings.
@@ -37,8 +39,8 @@ Compose reads a preference with `.collectAsState()` from
 | Per-manga (reading mode, orientation) | Reader dialog's Reading mode tab — these write viewer flags on the manga, not `PreferenceStore` |
 
 The fork's translation preferences are global (they apply to every manga). They
-live in `ReaderPreferences` for historical reasons, but their **settings screen
-is not the reader one** — see below.
+live in `TranslationPreferences`, and their **settings screen is not the reader
+one** — see below.
 
 ## Translation preferences
 
@@ -66,7 +68,8 @@ and paid accounts, and having them in one list made both harder to scan. The
 in-reader dialog tab stays because switching a language pair without leaving the
 page is the common case while reading.
 
-The class still lives in `ReaderPreferences` — moving the keys would reset every
-existing install's configuration for no user-visible gain.
+They moved out of upstream's `ReaderPreferences` into the fork's own
+`TranslationPreferences` **with their keys unchanged**: renaming a key would reset
+every existing install's configuration for no user-visible gain.
 
 Adding one: `processes/add-reader-setting.md`.
