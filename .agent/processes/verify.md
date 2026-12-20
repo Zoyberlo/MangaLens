@@ -126,6 +126,14 @@ tagging, also run [`build-and-install.md`](./build-and-install.md) → "Before
 tagging a release" (the on-device recognition self-test on a **signed release**
 build).
 
+### Manga screen source errors (`mihon/feature/sourceerror/`)
+
+A refresh that fails for any other reason (airplane mode, a 404) still shows a
+plain snackbar. A real Cloudflare challenge can't be raised on demand: when a
+source shows one, the snackbar has **Open in WebView**, which opens the same
+page as the globe; after passing the check, pulling to refresh works. Say which
+of the two you saw.
+
 ### Debug log (`mihon/feature/devlog/`)
 
 On the dev app (`adb shell run-as app.mangalens.dev ls -la files/devlog`):

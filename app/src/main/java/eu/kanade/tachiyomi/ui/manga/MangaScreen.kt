@@ -107,6 +107,10 @@ fun MangaScreen(
         }
     }
 
+    viewModel.sourceErrorSnackbar.OpenWebViewOnRequest {
+        openMangaInWebView(navigator, viewModel.manga, viewModel.source)
+    }
+
     MangaScreen(
         state = successState,
         snackbarHostState = viewModel.snackbarHostState,

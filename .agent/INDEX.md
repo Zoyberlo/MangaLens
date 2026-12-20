@@ -44,6 +44,7 @@ when working there; other agents open it from here.
 |--------|-----|
 | Translation: pipeline, reader glue, overlay, panel, preferences | ✅ [`translate/CLAUDE.md`](../app/src/main/java/mihon/feature/translate/CLAUDE.md) |
 | Persistent debug log (debug by default, opt-in in release) | ✅ [`devlog/CLAUDE.md`](../app/src/main/java/mihon/feature/devlog/CLAUDE.md) |
+| Source errors the user can act on (WebView on a Cloudflare failure) | ✅ [`sourceerror/CLAUDE.md`](../app/src/main/java/mihon/feature/sourceerror/CLAUDE.md) |
 | Replacing extensions no repo can update | ✅ [`extensionswap/CLAUDE.md`](../app/src/main/java/mihon/feature/extensionswap/CLAUDE.md) |
 | Migrate from another Mihon-family app | ✅ [`migratefromapp/CLAUDE.md`](../app/src/main/java/mihon/feature/migratefromapp/CLAUDE.md) |
 | The fork's Navigation 3 routes | ✅ [`navigation/CLAUDE.md`](../app/src/main/java/mihon/feature/navigation/CLAUDE.md) |
@@ -140,12 +141,13 @@ more than a line.
 - Bundled What's new — `WhatsNewScreen.kt`, `app/src/main/assets/CHANGELOG.md`
 - Signed release APKs built on a tag — `.github/workflows/release-fork.yml`
 
-### Migration, extensions, dev log, navigation
+### Migration, extensions, source errors, dev log, navigation
 
 - Find another Mihon-family app's backups — `MigrateFromAppScreen.kt`, `AndroidManifest.xml` (`<queries>`)
 - Restore only the new entries from a backup — `MigrateRestoreScreen.kt`
 - More → Migrate from another app — `MoreScreen.kt`, `MoreTab.kt`
 - Replace extensions no repo can update — `ExtensionReplacement.kt`, `ExtensionReplacer.kt`, `ExtensionReplacementBanner.kt`, `ExtensionsScreen.kt`
+- "Open in WebView" on the manga screen's Cloudflare failure snackbar — `CloudflareFailure.kt`, `SourceErrorSnackbar.kt`, `MangaViewModel.kt`, `MangaScreen.kt`
 - The persistent debug log, a "keep a debug log" switch (on in debug, off in release) with share and clear — `PersistentLog.kt`, `DevLogPreferences.kt`, `DevLogSettings.kt`, `App.kt`, `SettingsAdvancedScreen.kt`
 - The fork screens' Navigation 3 routes — `ForkNavigation.kt`, `AppNavGraph.kt` (`forkEntries`)
 - Mihon 0.21's migrations run for MangaLens upgrades — `Mihon021Migration.kt`

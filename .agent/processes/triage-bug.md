@@ -102,9 +102,11 @@ when the package is not an extension. Left alone on purpose
 - **`Failed to bypass Cloudflare` from a source is not fork code.** Upstream's
   `CloudflareInterceptor` solves the challenge in a WebView and keeps the
   clearance in this app's own cookies, so "works in Mihon, not here" is each
-  app's cookie state. Open the source in WebView once in MangaLens (the
-  manga's or the source's WebView action) and pass the check there; if that
-  fails too, update Android System WebView.
+  app's cookie state. Open the source in WebView once in MangaLens and pass
+  the check there: on the manga screen the error's snackbar has an **Open in
+  WebView** button for it (`mihon/feature/sourceerror/`), or use the globe or
+  the source's WebView action. Then pull to refresh; if it fails again, update
+  Android System WebView.
 
 ## 5. Confirm the fix
 

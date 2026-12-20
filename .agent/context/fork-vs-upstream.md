@@ -79,6 +79,9 @@ lists them; keep this list in step with it. Elsewhere:
   one's continuous modes) unless the user opts in: there a "page change"
   happens wherever two images meet, and scrolling over a seam flashed the whole
   screen black again and again
+- `app/src/main/java/mihon/feature/sourceerror/` — the manga screen's "Open in
+  WebView" action when a refresh fails on a Cloudflare check the app could not
+  pass
 - `app/src/main/java/mihon/feature/extensionswap/` — finds installed extensions
   no configured repo can update (installed from a repo the user no longer has)
   and replaces them from one that can: uninstall, then install, after checking
@@ -148,6 +151,8 @@ conflict when syncing with upstream.
 | `presentation/reader/settings/ReaderSettingsDialog.kt` | 4th tab |
 | `presentation/more/settings/screen/SettingsReaderScreen.kt` | tap-zone sliders; `longStripFlashPreference` in the E-Ink group |
 | `presentation/browse/ExtensionsScreen.kt` | one line: `extensionReplacementItem()` before the list sections |
+| `ui/manga/MangaViewModel.kt` | `sourceErrorSnackbar` property; the failed-refresh snackbar in `fetchAllFromSource` goes through `sourceErrorSnackbar.show` (WebView action on a Cloudflare failure) |
+| `ui/manga/MangaScreen.kt` | one line: `sourceErrorSnackbar.OpenWebViewOnRequest { openMangaInWebView(…) }` before the screen |
 | `presentation/reader/settings/GeneralSettingsPage.kt` | `LongStripFlashCheckbox()` under the flash options; `ReaderBarActionsSetting()` at the end |
 | `App.kt` | one line after the logcat install: `PersistentLog.start(this, minLogPriority)`, in every build (the log decides from its own switch) |
 | `icons/material-symbols/src/main/valkyrieResources/rounded/` | added SVGs: translate, keyboard, move_down, update, coffee, restore, archive (new files only; Valkyrie generates `MaterialSymbols.Rounded.*`) |

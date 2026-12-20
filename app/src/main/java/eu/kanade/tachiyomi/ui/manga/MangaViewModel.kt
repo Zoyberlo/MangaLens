@@ -78,6 +78,7 @@ import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
 import mihon.domain.chapter.interactor.FilterChaptersForDownload
 import mihon.domain.source.interactor.UpdateMangaFromRemote
+import mihon.feature.sourceerror.SourceErrorSnackbar
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.TriState
@@ -156,6 +157,7 @@ class MangaViewModel(
     }
 
     val snackbarHostState: SnackbarHostState = SnackbarHostState()
+    val sourceErrorSnackbar = SourceErrorSnackbar()
 
     private val successState: State.Success?
         get() = state.value as? State.Success
@@ -384,7 +386,7 @@ class MangaViewModel(
             }
 
             viewModelScope.launch {
-                snackbarHostState.showSnackbar(message = message)
+                sourceErrorSnackbar.show(snackbarHostState, context, e, message)
             }
         }
     }

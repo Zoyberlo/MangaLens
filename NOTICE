@@ -19,6 +19,8 @@ Added:
   * Migration helper that detects other Mihon-family apps and imports their
     backup files selectively. Source: app/src/main/java/mihon/feature/migratefromapp/
   * Reader additions: adjustable page-turn tap zones, webtoon auto-detection.
+  * Manga screen: an "Open in WebView" action when a refresh fails on a
+    Cloudflare check. Source: app/src/main/java/mihon/feature/sourceerror/
 
 Modified:
   * Application name ("MangaLens"), application ID ("app.mangalens") and the
