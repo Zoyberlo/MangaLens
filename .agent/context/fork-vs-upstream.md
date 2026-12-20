@@ -96,7 +96,10 @@ lists them; keep this list in step with it. Elsewhere:
   screens (find another Mihon-family app's backups, preview, restore only new
   entries)
 - `.github/workflows/build-fork.yml` — CI building signed release APKs (upstream's
-  own workflows are untouched)
+  own workflows are untouched). It and `release-fork.yml` pin each action to a
+  commit SHA with the version in a comment, as upstream's workflows do; after
+  an upstream sync, bring them to at least upstream's pins (`build.yml`,
+  `release.yml`), so GitHub's runtime deprecations hit both at once
 
 ## Releases and the in-app updater
 
