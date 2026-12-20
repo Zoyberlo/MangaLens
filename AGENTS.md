@@ -46,6 +46,22 @@ Self-check before you finish: *"I changed code: which doc is now wrong?"* A doc
 that contradicts the code is a bug; fix it. A small fact extends the closest
 existing doc; don't create a file for one sentence.
 
+## Size limit for always-loaded files
+
+This file is loaded in full into every session (`CLAUDE.md` imports it), and a
+folder's `CLAUDE.md` into every session that works in that folder. Every line
+there costs context in every task.
+
+- **`AGENTS.md` stays under ~160 lines.** That fits the read-first table, the
+  self-update map and the rules here, with room for a few one-line additions
+  and none for a paragraph. Past it, descriptions are leaking in.
+- **A folder `CLAUDE.md` stays under ~100 lines:** one table row per file, plus
+  the folder's rules.
+- A new feature or rule gets its full text in the matching `.agent` doc, and at
+  most **one line** in `AGENTS.md`, a folder `CLAUDE.md` or `INDEX.md` (its
+  "Fork feature index"). Never a long description in an always-loaded file.
+- Over the limit, move text out to `.agent`; don't raise the limit.
+
 ## Other agents in this checkout
 
 Several agents may work at once: in the main checkout on `feature/auto-translate`,

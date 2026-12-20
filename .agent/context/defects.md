@@ -154,13 +154,17 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
   - [`deferred-work.md`](./deferred-work.md) → "Known rough edges": "the boxes
     themselves are not restored when re-entering a page". They are:
     `PageTranslator.cachedOverlay` / `PageTranslationBinder.restoreCached`.
-  - Two class KDocs describe removed designs: `PageTranslator` ("the page
-    auto-translate pipeline: decode (downsampled) bitmap") and `TextTranslator`
+  - `features/translate.md` → "Recognition engines" says `ocrEngine` defaults
+    to `ON_DEVICE`; `TranslationPreferences.ocrEngine` defaults to
+    `ON_DEVICE_PADDLE` (the same doc's engine table has it right).
+  - Three KDocs describe removed designs: `PageTranslator` ("the page
+    auto-translate pipeline: decode (downsampled) bitmap"), `TextTranslator`
     ("Lingva instances first, MyMemory as fallback"; Auto now starts with
-    Google, and DeepL exists).
+    Google, and DeepL exists) and `OcrEngine` ("[ON_DEVICE] is … the default
+    everywhere").
 - **Evidence:** `grep -rn "MIN_PASS_AGREEMENT\|textQuality\|startTranslateSelection" app/src/main/java`
   finds nothing.
-- **Files a fix would touch:** the three docs above; the two KDocs are code
+- **Files a fix would touch:** the three docs above; the three KDocs are code
   comments, in `mihon/feature/translate/`.
 - **Status:** open.
 
@@ -192,4 +196,15 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
   exists to prevent.
 - **Evidence:** reading the code, not seen on a device.
 - **Files a fix would touch:** `mihon/feature/reader/LongStripFlash.kt`.
+- **Status:** open.
+
+### DEF-10 — `fork-vs-upstream.md` says the `ic_mihon` drawables were kept (2026-12-20)
+
+- **What:** the upstream-files table has a row for `res/drawable/ic_mihon.xml`
+  and `ic_mihon_splash.xml`, saying "the `ic_mihon` file names are kept". They
+  are gone: the fork's mark is `ic_mangalens.xml` / `ic_mangalens_splash.xml`,
+  and the code references `R.drawable.ic_mangalens` (`BackupNotifier.kt`).
+- **Evidence:** `ls app/src/main/res/drawable/ic_mihon*` finds nothing;
+  `upstream/main` still has `ic_mihon.xml`.
+- **Files a fix would touch:** [`fork-vs-upstream.md`](./fork-vs-upstream.md).
 - **Status:** open.

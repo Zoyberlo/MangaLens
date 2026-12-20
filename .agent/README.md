@@ -59,7 +59,11 @@ must update, in the same change. In addition:
 - Documentation, not code: keep it short and current. Link to paths; don't paste
   code.
 - Extend the closest existing doc rather than adding a file for one sentence.
-  Every new doc gets a row in `INDEX.md`, or nobody will find it.
+  Every new doc gets a row in `INDEX.md`, or nobody will find it; every new fork
+  feature gets one line in its "Fork feature index".
+- `AGENTS.md` and the folder `CLAUDE.md` files are loaded into every session and
+  have a size limit (`AGENTS.md` → "Size limit for always-loaded files"): the
+  detail lives here.
 - **Touching an upstream file is a documented event.** Every edit outside the
   fork's own files widens the merge surface: record it in
   `context/fork-vs-upstream.md` in the same change.

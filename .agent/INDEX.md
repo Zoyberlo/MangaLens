@@ -50,6 +50,101 @@ when working there; other agents open it from here.
 | Reader additions outside translation (long-strip flash) | ✅ [`reader/CLAUDE.md`](../app/src/main/java/mihon/feature/reader/CLAUDE.md) |
 | Running upstream's migrations for MangaLens versions | ✅ [`upstreamsync/CLAUDE.md`](../app/src/main/java/mihon/feature/upstreamsync/CLAUDE.md) |
 
+## Fork feature index
+
+One line per fork feature: what it does — where. Grep the words of your task
+or a file name. The full description is in the feature's doc or folder
+`CLAUDE.md` above; add a line here when the fork gains a feature, and nothing
+more than a line.
+
+### Translation: selecting and routing
+
+- Translate and manual-translate (keyboard) buttons in the reader bottom bar — `ReaderBottomBar.kt`, `ReaderBarAction.kt`
+- Choosing which bottom-bar buttons show — `ReaderBarActionsSetting.kt`, `ReaderBarAction.kt`
+- Rubber-band area selection; a tap or tiny drag cancels — `TranslateSelectionView.kt`, `ReaderTranslationController.kt` (`startSelection`)
+- A selection is moved from the content frame into the page view before OCR — `ReaderTranslationController.kt` (`relativeTo`)
+- Paged mode translates on the current page — `PagerViewer.kt` (`currentPageHolder`)
+- Webtoon mode routes a selection to the strip image under it — `WebtoonViewer.kt` (`translateRegionAt`)
+- Long-press the translate button to translate the whole screen — `ReaderTranslationController.kt` (`translateFullPage`)
+- A page holder's translation work (region, block actions, restore) — `PageTranslationBinder.kt`, `PagerPageHolder.kt`, `WebtoonPageHolder.kt`
+- View ↔ image coordinates for paged and long-strip pages — `PageCoordinates.kt`, `ReaderPageImageView.kt` (`viewToSourceRect`, `sourceWidth`)
+- A selection rescaled to the original file's pixels (downsampled strips) — `PageTranslator.kt` (`translateRegion`)
+
+### Translation: recognizing text
+
+- Region padded, decoded at full resolution, tall regions split into overlapping bands — `PageTranslator.kt` (`translateRegion`), `OcrLayout.kt` (`splitIntoBands`, `dedupeOverlapping`)
+- Per-line boxes merged into one bubble, in reading order — `OcrLayout.kt` (`merge`, `orderForReading`)
+- On-device OCR with ML Kit; a wrong-script reading retried with another model — `PageTextRecognizer.kt`, `OcrText.kt` (`fallbackLanguageFor`)
+- PaddleOCR English recognition, the default engine, and its self-test — `PaddleTextRecognizer.kt`, `PaddleSelfTest.kt`
+- Cloud OCR on the user's own keys (Google Vision, Azure, Gemini) — `CloudTextRecognizer.kt`
+- Which engine reads, per-language overrides, fallback to on-device — `PageTranslator.kt` (`primaryEngineFor`), `TranslationModels.kt` (`OcrEngine`, `ocrOverrideFor`)
+- Re-read one block with the cloud engine (↻) — `PageTranslator.kt` (`retryBlockWithCloud`), `PageTranslationBinder.kt`
+- Misread digits and letters repaired against a dictionary — `OcrText.kt` (`repairDigitConfusions`, `repairLetterConfusions`), `EnglishLexicon.kt`, `WordFilter.kt`
+- OCR model loaded and providers probed when the reader opens — `PageTranslator.kt` (`warmUp`), `ReaderTranslationController.kt` (`start`)
+
+### Translation: translating
+
+- All-caps lettering turned to sentence case before translating — `OcrText.kt` (`normalizeForTranslation`)
+- Providers: the Auto chain (Google → Lingva → MyMemory), DeepL, dead-instance backoff — `TextTranslator.kt`
+- Translations cached in memory and on disk — `TextTranslator.kt`
+- Monthly limits and warnings for paid services — `TranslationQuota.kt`, `ReaderTranslationController.kt` (`quotaMessage`)
+
+### Translation: showing results
+
+- Overlay boxes stay pinned while zooming — `PageCoordinates.kt`, `TranslationOverlayView.kt`
+- Selected box's buttons: ✕ remove, + translate in place, pencil edit, ↻ cloud re-read — `TranslationOverlayView.kt`, `PageTranslationBinder.kt`
+- Taps outside the boxes reach the page — `TranslationOverlayView.kt` (`onTouchEvent`)
+- Boxes restored when returning to a page — `PageTranslator.kt` (`cachedOverlay`, `storeOverlay`), `PageTranslationBinder.kt` (`restoreCached`)
+- The result in the bottom panel instead of boxes — `TranslationModels.kt` (`TranslateResultDisplay`), `PageTranslationBinder.kt`
+- Bottom panel: variants for a picked word, the text editor — `WordInspectorView.kt`, `ReaderTranslationController.kt`
+- Panel hides on page change and after webtoon scrolling — `ReaderTranslationController.kt` (`hidePanel`, `onReaderScrolled`)
+- Dictation into the editor — `ReaderDictation.kt`
+
+### Translation: settings
+
+- Every translation preference — `TranslationPreferences.kt`
+- Settings → Translation — `SettingsTranslationScreen.kt`
+- Settings → Translation → Text recognition, and a service's verbatim reply — `SettingsRecognitionScreen.kt`, `EngineReportDialog.kt`
+- The **?** guide to getting an API key — `ApiKeyGuideDialog.kt`, `Preference.kt` (`onHelpClick`)
+- The reader dialog's Translation tab — `TranslationSettingsPage.kt`, `ReaderSettingsDialog.kt`
+- First-run step for the language pair — `TranslationStep.kt`, `OnboardingScreen.kt`
+- The feature's singletons for code outside the DI graph — `TranslationGraph.kt`
+
+### Reader call-outs
+
+- Webtoon mode chosen automatically for tall pages — `ReaderViewModel.kt` (`maybeAutoDetectWebtoon`)
+- Smaller page-turn tap zones, sized per axis — `ViewerNavigation.kt`, `ReaderPreferences.kt` (`navigationTapZoneWidth`, `navigationTapZoneHeight`), `SettingsReaderScreen.kt`
+- No e-ink flash at long-strip seams unless turned on — `LongStripFlash.kt`, `ReaderActivity.kt`
+
+### Rebrand and licence
+
+- App name — `i18n/src/commonMain/moko-resources/base/strings.xml` (`app_name`)
+- Application id, version name and code — `app/build.gradle.kts`
+- Launcher icon and logo — `res/drawable/ic_launcher_*.xml`, `ic_mangalens.xml`, `LogoHeader.kt`
+- About: fork notice and links instead of Mihon's socials — `AboutScreen.kt`
+- Support us: credit to Mihon, donations go to Mihon — `SupportUsScreen.kt`
+- Warning before a help link opens Mihon's docs — `UpstreamDocsNotice.kt`, `ViewExtensions.kt`
+- Crash log share addressed to the developer — `CrashLogUtil.kt`
+- The fork's modifications stated (Apache 2.0 §4(b)) — `NOTICE`
+
+### Updates and What's new
+
+- Update check in About and in More — `AppUpdateCheck.kt`, `AboutScreen.kt`, `MoreTab.kt`
+- Updates come from this fork's GitHub releases — `AppUpdateChecker.kt` (`GITHUB_REPO`)
+- The release APK picked by the phone's ABI — `ReleaseServiceImpl.kt` (`downloadLinkFor`), `ReleaseAssetSelectionTest.kt`
+- Bundled What's new — `WhatsNewScreen.kt`, `app/src/main/assets/CHANGELOG.md`
+- Signed release APKs built on a tag — `.github/workflows/release-fork.yml`
+
+### Migration, extensions, dev log, navigation
+
+- Find another Mihon-family app's backups — `MigrateFromAppScreen.kt`, `AndroidManifest.xml` (`<queries>`)
+- Restore only the new entries from a backup — `MigrateRestoreScreen.kt`
+- More → Migrate from another app — `MoreScreen.kt`, `MoreTab.kt`
+- Replace extensions no repo can update — `ExtensionReplacement.kt`, `ExtensionReplacer.kt`, `ExtensionReplacementBanner.kt`, `ExtensionsScreen.kt`
+- The dev build's persistent log, with share and clear — `PersistentLog.kt`, `DevLogSettings.kt`, `App.kt`, `SettingsAdvancedScreen.kt`
+- The fork screens' Navigation 3 routes — `ForkNavigation.kt`, `AppNavGraph.kt` (`forkEntries`)
+- Mihon 0.21's migrations run for MangaLens upgrades — `Mihon021Migration.kt`
+
 ## Processes (how-to playbooks)
 
 | Task | `.agent` doc |
