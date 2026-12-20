@@ -37,6 +37,9 @@ what the task needs.
 | Sync the fork with upstream Mihon | ✅ `processes/sync-with-upstream.md` |
 | Triage / reproduce a bug | ✅ `processes/triage-bug.md` |
 
+The upstream sync is also a Claude Code skill, `.claude/skills/sync-upstream/`
+(step order plus `remerge.sh` and `resolve.py`).
+
 ## Templates (scaffolds to copy)
 
 | Scaffold | `.agent` path |

@@ -1,13 +1,19 @@
 # Process: Sync the fork with upstream Mihon
 
 Read `context/fork-vs-upstream.md` first — it lists exactly which files can
-conflict.
+conflict. The step order and its scripts are also a Claude Code skill,
+`.claude/skills/sync-upstream/`.
+
+**Policy: the fork merges Mihon releases only.** Unreleased `main` was merged
+once, at `e43293701` (2026-12), to get onto `main`'s lineage; do not merge `main`
+again unless the user asks for it.
 
 ## 1. Fetch
 
 ```bash
-git fetch upstream
-git log --oneline HEAD..upstream/main | head -50
+git fetch upstream --tags
+gh release list --repo mihonapp/mihon --limit 10
+git log -1 --merges --grep='^Merge Mihon' --format='%h %s'   # last merged upstream point
 ```
 
 If `upstream` is missing:
@@ -15,8 +21,8 @@ If `upstream` is missing:
 
 ## 2. Choose merge or rebase
 
-**Merge** (`git merge upstream/main`) is the default: the fork branch is published,
-and a merge keeps the shared history honest.
+**Merge** (`git merge <tag>`) is the default: the fork branch is published, and a
+merge keeps the shared history honest.
 
 **Rebase** only for a branch nobody has pulled. It replays every fork commit, so a
 conflict in a hot file (e.g. `ReaderActivity.kt`) can resurface once per commit.
@@ -25,25 +31,39 @@ conflict in a hot file (e.g. `ReaderActivity.kt`) can resurface once per commit.
 
 Mihon tagged 0.20.x on `main`, but 0.21.x on a release branch (`upstream/0.21.0`,
 cut from `main` with fixes cherry-picked onto it). A cherry-pick is a different
-commit with the same change, so after merging a tag from a release branch,
-merging `main` conflicts in dozens of files the fork never touched. Since
-2026-12 the fork follows `main` (merged at `e43293701`). Check before each sync:
-`git merge-base --is-ancestor <tag> upstream/main` tells whether a release
-sits on `main`.
+commit with the same change. So once a release-branch tag is merged, the next
+merge from a different line (`main`, or a later release branch) conflicts in
+dozens of files the fork never touched: git's merge base sits before the
+cherry-picks. Check before each sync:
 
-When the histories have drifted like that, do not resolve file by file. Let the
-last merged upstream point be the base:
+- `git merge-base --is-ancestor <tag> upstream/main` tells whether a release
+  sits on `main`;
+- `git merge-base --is-ancestor <last-point> <tag>` tells whether the target
+  descends from what the fork last merged.
 
-- a file the fork never changed since that point
-  (`git diff --name-only <last-tag> HEAD` does not list it) becomes exactly
-  `upstream/main`'s version;
-- a file the fork changed is re-merged with `git merge-file` using
-  `<last-tag>:file` as the base, `HEAD:file` as ours and `upstream/main:file`
-  as theirs, so only the fork's own lines can conflict.
+**Do not resolve such a merge file by file.** Make the last merged upstream
+point the base. A file the fork never changed since then takes the target's
+version as it is. A file the fork did change is 3-way merged against that point,
+so only the fork's own lines can conflict. This is correct when nothing drifted
+too, so it is the standard procedure:
 
-In Git Bash, set `MSYS_NO_PATHCONV=1` for any command with a `rev:path`
-argument: path conversion turns `upstream/main:.github/...` into a Windows path
-list, and the object then looks missing.
+```bash
+git merge --no-commit --no-ff <tag>
+bash .claude/skills/sync-upstream/scripts/remerge.sh <last-point> <tag>
+python -I .claude/skills/sync-upstream/scripts/resolve.py <file> [<spec>…]  # per conflicted file
+```
+
+`remerge.sh` prints and saves (`.git/remerge/`) the clean, conflict and manual
+lists. It leaves conflicted files unmerged in the index, so they cannot be
+committed by accident. Both scripts document themselves in their headers.
+
+Pass `<last-point>` explicitly. The default, `git merge-base HEAD <tag>`, is the
+drifted base itself. Replaying the 2026-12 merge with it gave 55 conflicts
+instead of 16.
+
+In Git Bash, set `MSYS_NO_PATHCONV=1` for any hand-typed command with a
+`rev:path` argument. Path conversion turns `upstream/main:.github/...` into a
+Windows path list, and the object then looks missing. The script sets it itself.
 
 ## 3. Resolve conflicts
 
