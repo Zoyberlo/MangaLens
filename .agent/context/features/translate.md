@@ -32,15 +32,21 @@ Upstream call-outs are listed in `context/fork-vs-upstream.md`.
 
 ## Flow
 
-1. **Button** — `ReaderBottomBar` shows a translate icon; `ReaderActivity.startTranslateSelection()`
-   hides the menu and adds a `TranslateSelectionView` over `reader_container`.
+1. **Button** — `ReaderBottomBar` shows a translate icon;
+   `ReaderTranslationController.startSelection()` hides the menu and adds a
+   `TranslateSelectionView` to the window's content frame (`android.R.id.content`),
+   on top of the Compose reader. The bottom panel lives there too. It is a plain
+   `FrameLayout`, so touches the panel does not take fall through to the reader;
+   a full-screen `AndroidView` over the Compose tree would swallow them all.
 2. **Selection** — the user drags a rect (view coordinates). A tap, or a drag
    smaller than 24dp, cancels.
-3. **Routing** —
+3. **Routing** — the rect is first moved from the content frame into the target
+   view (`relativeTo`): the viewer is padded by the system bars, so the two do not
+   share an origin.
    - pager: `PagerViewer.currentPageHolder()?.translateRegion(rect)`
-   - webtoon: `WebtoonViewer.translateRegionAt(rect)` maps the rect through the
-     recycler's zoom matrix, finds the child under its center, and converts to that
-     holder's coordinates.
+   - webtoon: `WebtoonViewer.translateRegionAt(rect)`, in the recycler's parent's
+     coordinates, maps the rect through the recycler's zoom matrix, finds the
+     children under it, and converts to each holder's coordinates.
 4. **Coordinates** — the holder converts view → *displayed source* coordinates with
    `ReaderPageImageView.viewToSourceRect()` (through `PageCoordinates`, which
    covers both page views — see `features/reader.md`), and passes

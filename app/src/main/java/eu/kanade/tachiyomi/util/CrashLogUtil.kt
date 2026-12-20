@@ -11,6 +11,7 @@ import eu.kanade.tachiyomi.network.NetworkPreferences
 import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.system.WebViewUtil
 import eu.kanade.tachiyomi.util.system.createFileInCacheDir
+import eu.kanade.tachiyomi.util.system.startActivityOrToast
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +39,7 @@ class CrashLogUtil(
      * the device the user has not seen, which is the right default for a log
      * that carries the device model and whatever the crash dragged in with it.
      */
+    @IgnorableReturnValue
     suspend fun dumpLogs(exception: Throwable? = null) = withContext(Dispatchers.IO) {
         try {
             val file = context.createFileInCacheDir("mangalens_crash_logs.txt")
@@ -61,7 +63,7 @@ class CrashLogUtil(
                 // Sorts the inbox by build and device without opening anything
                 subject = "MangaLens ${BuildConfig.VERSION_NAME} — ${Build.MANUFACTURER} ${Build.MODEL}",
             )
-            withContext(Dispatchers.Main) { context.startActivity(intent) }
+            withContext(Dispatchers.Main) { context.startActivityOrToast(intent) }
         } catch (_: Throwable) {
             withContext(Dispatchers.Main) { context.toast("Failed to get logs") }
         }

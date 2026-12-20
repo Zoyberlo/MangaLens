@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.ui.reader.viewer
 
 import android.content.Context
+import android.graphics.ColorFilter
+import android.graphics.Paint
 import android.graphics.PointF
 import android.graphics.RectF
 import android.graphics.drawable.Animatable
@@ -13,6 +15,7 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
+import android.widget.ImageView
 import androidx.annotation.AttrRes
 import androidx.annotation.CallSuper
 import androidx.annotation.StyleRes
@@ -45,7 +48,6 @@ import mihon.feature.translate.PageTranslation
 import mihon.feature.translate.TranslatedBlock
 import mihon.feature.translate.TranslationOverlayView
 import okio.BufferedSource
-import tachiyomi.core.common.util.system.ImageUtil
 
 /**
  * A wrapper view for showing page image.
@@ -66,6 +68,31 @@ open class ReaderPageImageView @JvmOverloads constructor(
     private var pageView: View? = null
 
     private var translationOverlay: TranslationOverlayView? = null
+
+    /**
+     * The reader's grayscale and inverted colours for the page image alone, so the transition and error views
+     * keep theirs - see [LocalPageColorFilter].
+     */
+    var pageColorFilter: ColorFilter? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            applyPageColorFilter()
+        }
+
+    private fun applyPageColorFilter() {
+        val filter = pageColorFilter
+        when (val view = pageView) {
+            is ImageView -> view.colorFilter = filter
+            is WebtoonStripImageView -> view.colorFilter = filter
+            // Drawn with its own paints: a layer takes the filter instead, as wide as the screen it fills.
+            is SubsamplingScaleImageView -> view.setLayerType(
+                if (filter == null) LAYER_TYPE_NONE else LAYER_TYPE_HARDWARE,
+                filter?.let { Paint().apply { colorFilter = it } },
+            )
+        }
+    }
+
     private var stripRequest: Disposable? = null
 
     private var config: Config? = null
@@ -162,6 +189,32 @@ open class ReaderPageImageView @JvmOverloads constructor(
         onViewClicked?.invoke()
     }
 
+    /** Zooms by [factor], keeping the image point at [x], [y] of this view in place. */
+    fun zoomBy(factor: Float, x: Float, y: Float) {
+        when (val view = pageView) {
+            is SubsamplingScaleImageView -> {
+                if (!view.isReady) return
+                val newScale = (view.scale * factor).coerceIn(view.minScale, view.maxScale)
+                // The image point under x, y has to stay there, so the new centre is that point less the offset
+                // from the view's centre to x, y, in image pixels at the new scale
+                val focus = view.viewToSourceCoord(x, y) ?: return
+                view.setScaleAndCenter(
+                    newScale,
+                    PointF(
+                        focus.x - (x - view.width / 2f) / newScale,
+                        focus.y - (y - view.height / 2f) / newScale,
+                    ),
+                )
+                onScaleChanged(newScale)
+            }
+            is PhotoView -> {
+                val newScale = (view.scale * factor).coerceIn(view.minimumScale, view.maximumScale)
+                view.setScale(newScale, x, y, false)
+                onScaleChanged(view.scale)
+            }
+        }
+    }
+
     open fun onPageSelected(forward: Boolean) {
         with(pageView as? SubsamplingScaleImageView) {
             if (this == null) return
@@ -201,7 +254,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
                 }
 
                 val targetScale = height.toFloat() / sHeight.toFloat()
-                animateScaleAndCenter(targetScale, point)!!
+                (animateScaleAndCenter(targetScale, point) ?: return@postDelayed)
                     .withDuration(500)
                     .withEasing(EASE_IN_OUT_QUAD)
                     .withInterruptible(true)
@@ -307,7 +360,6 @@ open class ReaderPageImageView @JvmOverloads constructor(
         removeView(pageView)
 
         pageView = SubsamplingScaleImageView(context).apply {
-            setMaxTileSize(ImageUtil.hardwareBitmapThreshold)
             setDoubleTapZoomStyle(SubsamplingScaleImageView.ZOOM_FOCUS_CENTER)
             setPanLimit(SubsamplingScaleImageView.PAN_LIMIT_INSIDE)
             setMinimumTileDpi(180)
@@ -326,6 +378,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
             setOnClickListener { this@ReaderPageImageView.onViewClicked() }
         }
         addView(pageView, MATCH_PARENT, MATCH_PARENT)
+        applyPageColorFilter()
         translationOverlay?.bringToFront()
     }
 
@@ -342,6 +395,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
         }
     }
 
+    @IgnorableReturnValue
     private fun setNonAnimatedImage(
         data: Any,
         config: Config,
@@ -370,7 +424,6 @@ open class ReaderPageImageView @JvmOverloads constructor(
                 isVisible = true
             }
             is BufferedSource -> {
-                setHardwareConfig(ImageUtil.canUseHardwareBitmap(data))
                 setImage(ImageSource.inputStream(data.inputStream()))
                 isVisible = true
             }
@@ -386,6 +439,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
 
         pageView = WebtoonStripImageView(context)
         addView(pageView, MATCH_PARENT, WRAP_CONTENT)
+        applyPageColorFilter()
     }
 
     private fun setStripImage(data: BufferedSource, config: Config) {
@@ -462,9 +516,11 @@ open class ReaderPageImageView @JvmOverloads constructor(
             }
         }
         addView(pageView, MATCH_PARENT, MATCH_PARENT)
+        applyPageColorFilter()
         translationOverlay?.bringToFront()
     }
 
+    @IgnorableReturnValue
     private fun setAnimatedImage(
         data: Any,
         config: Config,

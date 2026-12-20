@@ -33,14 +33,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.net.toUri
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import com.hippo.unifile.UniFile
 import eu.kanade.presentation.components.AppBar
-import eu.kanade.presentation.util.Screen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import mihon.core.navigation.LocalNavigator
+import mihon.feature.navigation.MigrateRestoreRoute
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.OpenInNew
 import mihon.icons.materialsymbols.rounded.Archive
@@ -124,11 +123,11 @@ private fun FoundBackup.toEntry(context: Context, ownPackage: String): BackupEnt
  * the standard restore flow. Reading another app's database directly is
  * impossible (sandboxing) — backups are the only migration path.
  */
-class MigrateFromAppScreen : Screen() {
+class MigrateFromAppScreen {
 
     @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
+    fun Content() {
+        val navigator = LocalNavigator.current
         val context = LocalContext.current
 
         val detectedApps = remember {
@@ -313,7 +312,7 @@ class MigrateFromAppScreen : Screen() {
                                 )
                             }
                         }
-                        IconButton(onClick = { navigator.push(MigrateRestoreScreen(entry.backup.uri)) }) {
+                        IconButton(onClick = { navigator.push(MigrateRestoreRoute(entry.backup.uri)) }) {
                             Icon(imageVector = MaterialSymbols.Rounded.Restore, contentDescription = null)
                         }
                     }

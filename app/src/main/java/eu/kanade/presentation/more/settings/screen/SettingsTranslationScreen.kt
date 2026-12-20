@@ -8,10 +8,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.tachiyomi.util.system.LocaleHelper
+import mihon.core.navigation.LocalNavigator
 import mihon.feature.translate.PageTranslator
 import mihon.feature.translate.ScaledIntPreference
 import mihon.feature.translate.TARGET_LANGUAGES
@@ -82,7 +81,7 @@ object SettingsTranslationScreen : SearchableSettings {
         val textTranslator = remember { Injekt.get<Context>().translationGraph.textTranslator }
         val deeplUsed = remember(deeplApiKey, deeplLimit) { textTranslator.deeplUsedThisMonth() }
         val retryEngine by translationPreferences.ocrRetryEngine.collectAsState()
-        val navigator = LocalNavigator.currentOrThrow
+        val navigator = LocalNavigator.current
         var guide by remember { mutableStateOf<ApiKeyGuide?>(null) }
         guide?.let { ApiKeyGuideDialog(guide = it, onDismissRequest = { guide = null }) }
 

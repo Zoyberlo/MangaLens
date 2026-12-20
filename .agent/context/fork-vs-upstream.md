@@ -65,6 +65,13 @@ Plus fork-only files outside that package:
   the library's source ids survive the swap
 - `app/src/main/java/mihon/feature/upstreamsync/` — fork migrations that run
   upstream's version-numbered migrations for MangaLens version codes
+- `app/src/main/java/mihon/feature/navigation/ForkNavigation.kt` — the fork's
+  Navigation 3 routes (`WhatsNewRoute`, `MigrateFromAppRoute`,
+  `MigrateRestoreRoute`) and `forkEntries()`, which also registers the
+  translation and recognition settings screens
+- `app/src/main/java/mihon/feature/migratefromapp/` — the migrate-from-app
+  screens (find another Mihon-family app's backups, preview, restore only new
+  entries)
 - `.github/workflows/build-fork.yml` — CI building signed release APKs (upstream's
   own workflows are untouched)
 
@@ -98,7 +105,7 @@ conflict when syncing with upstream.
 
 | File | Fork change |
 |------|-------------|
-| `app/build.gradle.kts` | `applicationId`, ML Kit dependency bundle |
+| `app/build.gradle.kts` | `applicationId`, fork `versionName`/`versionCode`, ABI filters and splits, the fork's ProGuard file; ML Kit, ONNX Runtime and `disklrucache` dependencies |
 | `app/proguard-rules.pro` | ML Kit keep rules (R8 strips its reflectively-loaded components in release builds) |
 | `app/src/main/AndroidManifest.xml` | `<queries>` for Mihon-family packages (migrate-from-app detection) |
 | `presentation/more/MoreScreen.kt`, `ui/more/MoreTab.kt` | Migrate from another app row |
@@ -107,7 +114,7 @@ conflict when syncing with upstream.
 | `res/drawable/ic_mihon.xml`, `ic_mihon_splash.xml`, `ic_launcher_*` | our mark and launcher artwork; the `ic_mihon` file names are kept so the many references stay untouched |
 | `presentation/more/onboarding/OnboardingScreen.kt` | adds `TranslationStep` (fork-only file) to first-run setup |
 | `res/values/colors.xml`, `res/drawable/ic_launcher_*.xml` | the debug-flavor icon palette applied to all build types |
-| `gradle/libs.versions.toml` | `mlkit-text` version, 4 libraries, `mlkit-text` bundle |
+| `gradle/libs.versions.toml` | `mlkit-text` version, 4 libraries, `mlkit-text` bundle; `onnxruntime`; `disklrucache` (the translation disk cache — upstream dropped it in favour of `TtlDiskCache`, which is bounded by age, not size, and would orphan the cache users already have) |
 | `i18n/.../moko-resources/base/strings.xml` | `app_name` + translation strings |
 | `ui/reader/setting/ReaderPreferences.kt` | translation preferences block |
 | `ui/reader/ReaderActivity.kt` | `translation.start()`, selection overlay, translate button wiring; `PageChanged` flash gated by `shouldFlashOnPageChange` |
@@ -126,6 +133,19 @@ conflict when syncing with upstream.
 | `icons/material-symbols/src/main/valkyrieResources/rounded/` | added SVGs: translate, keyboard, move_down, update, coffee, restore, archive (new files only; Valkyrie generates `MaterialSymbols.Rounded.*`) |
 | `ui/main/MainActivity.kt` | upstream's donation campaign sheet removed (call and function) — it asks for money on Mihon's behalf inside an app that collects none |
 | `presentation/more/settings/screen/SettingsAdvancedScreen.kt` | one spread line `*devLogPreferences()` after "Dump crash logs" |
+| `mihon/core/navigation/AppNavGraph.kt` | one line: `forkEntries()` at the end of `appEntries()` |
+| `presentation/more/settings/screen/SettingsMainScreen.kt`, `SettingsSearchScreen.kt` | the Translation entry; translation and recognition screens in settings search |
+| `presentation/more/settings/screen/about/AboutScreen.kt` | update check through `AppUpdateCheck`, bundled What's new (`WhatsNewRoute`), fork notice and links instead of Mihon's socials and privacy policy |
+| `mihon/feature/support/SupportUsScreen.kt` | fork version: repo and issues, credit to Mihon, donations point at Mihon |
+| `presentation/more/LogoHeader.kt` | full-colour artwork instead of the silhouette |
+| `presentation/more/settings/Preference.kt`, `PreferenceItem.kt`, `widget/EditTextPreferenceWidget.kt` | `onHelpClick`: a help button on edit-text rows (where to get an API key) |
+| `util/CrashLogUtil.kt`, `util/system/IntentExtensions.kt` | the crash log share is pre-addressed to the developer (`recipient`, `subject`) |
+| `util/view/ViewExtensions.kt` | `UpstreamDocsNotice` wraps every activity's content |
+| Rebrand in passing: tracker `*Interceptor.kt`, `KomgaApi.kt`, `MangaBakaApi.kt` (User-Agent); `BackupNotifier.kt`, `LibraryUpdateNotifier.kt`, `ExtensionInstallService.kt` (`ic_mangalens`); `BackupRestorer.kt`, `LibraryUpdateWorker.kt`, `SettingsDataScreen.kt` (`mangalens_*` file names); `values/themes.xml` (splash icon) | one string or resource name each |
+| `core/common/.../Constants.kt` | `URL_DISCORD` removed (the fork has no Discord); comment on why the donation URLs stay Mihon's |
+| `data/release/ReleaseServiceImpl.kt` | `downloadLinkFor`: picks the fork's release asset by ABI |
+| `.gitattributes` | model weights (`*.onnx`, `*.tflite`, `*.ort`) marked binary |
+| `.github/workflows/update_website.yml` | gated to `mihonapp/mihon`; it failed on every fork release |
 
 **Rule:** prefer adding a method to a fork-only class over adding logic to an
 upstream file. When an upstream file must change, keep it to a call-out (one

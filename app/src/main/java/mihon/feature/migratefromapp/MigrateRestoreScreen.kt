@@ -21,10 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.components.AppBar
-import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.data.backup.BackupDecoder
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreWorker
@@ -38,6 +35,8 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.protobuf.ProtoBuf
+import mihon.app.di.appGraph
+import mihon.core.navigation.LocalNavigator
 import okio.buffer
 import okio.gzip
 import okio.sink
@@ -48,8 +47,6 @@ import tachiyomi.presentation.core.components.SettingsChipRow
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.LoadingScreen
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.get
 import java.io.File
 
 private data class BackupPreview(
@@ -65,11 +62,11 @@ private data class BackupPreview(
  * to series missing from the library and restores that copy, so nothing
  * already in the library is touched.
  */
-class MigrateRestoreScreen(private val uriString: String) : Screen() {
+class MigrateRestoreScreen(private val uriString: String) {
 
     @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
+    fun Content() {
+        val navigator = LocalNavigator.current
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
 
@@ -216,7 +213,7 @@ class MigrateRestoreScreen(private val uriString: String) : Screen() {
      * stopped offering that.
      */
     private suspend fun decodeAndPreview(context: Context, uri: Uri): Pair<Backup, BackupPreview> {
-        val decoder = BackupDecoder(context, Injekt.get<ProtoBuf>())
+        val decoder = BackupDecoder(context, context.appGraph.protoBuf)
         val metadata = decoder.decodeMetadata(uri)
         val getMangaByUrlAndSourceId = context.migrateFromAppGraph.getMangaByUrlAndSourceId
         val existing = decoder.decodeEntries(uri).count { getMangaByUrlAndSourceId.await(it.url, it.source) != null }
@@ -236,12 +233,12 @@ class MigrateRestoreScreen(private val uriString: String) : Screen() {
      */
     private suspend fun writeFilteredBackup(context: Context, uri: Uri, backup: Backup): Uri {
         val getMangaByUrlAndSourceId = context.migrateFromAppGraph.getMangaByUrlAndSourceId
-        val newEntries = BackupDecoder(context, Injekt.get<ProtoBuf>()).decodeEntries(uri)
+        val newEntries = BackupDecoder(context, context.appGraph.protoBuf).decodeEntries(uri)
             .filter { getMangaByUrlAndSourceId.await(it.url, it.source) == null }
             .toList()
         val filtered = backup.copy(backupManga = newEntries)
 
-        val bytes = Injekt.get<ProtoBuf>().encodeToByteArray(Backup.serializer(), filtered)
+        val bytes = context.appGraph.protoBuf.encodeToByteArray(Backup.serializer(), filtered)
         val file = File(context.cacheDir, "migrate_filtered.tachibk")
         file.sink().gzip().buffer().use { it.write(bytes) }
         return Uri.fromFile(file)

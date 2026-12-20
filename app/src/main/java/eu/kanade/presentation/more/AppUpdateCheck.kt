@@ -15,11 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.Navigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
-import eu.kanade.tachiyomi.ui.more.NewUpdateScreen
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +23,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.app.di.appGraph
+import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.Navigator
+import mihon.core.navigation.NewUpdateRoute
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.release.interactor.GetApplicationRelease
 import tachiyomi.i18n.MR
@@ -58,7 +57,7 @@ class AppUpdateCheck internal constructor(
                 try {
                     when (val result = withContext(Dispatchers.IO) { checker.checkForUpdate(forceCheck = true) }) {
                         is GetApplicationRelease.Result.NewUpdate -> navigator.push(
-                            NewUpdateScreen(
+                            NewUpdateRoute(
                                 versionName = result.release.version,
                                 changelogInfo = result.release.info,
                                 releaseLink = result.release.releaseLink,
@@ -85,7 +84,7 @@ class AppUpdateCheck internal constructor(
 fun rememberAppUpdateCheck(): AppUpdateCheck {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val navigator = LocalNavigator.currentOrThrow
+    val navigator = LocalNavigator.current
     return remember(scope, context, navigator) { AppUpdateCheck(scope, context, navigator) }
 }
 

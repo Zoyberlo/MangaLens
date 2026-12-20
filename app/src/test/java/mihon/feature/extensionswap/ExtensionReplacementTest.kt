@@ -88,6 +88,7 @@ class ExtensionReplacementTest {
         contact = ExtensionStore.Contact(website = "https://example.org", discord = null),
         isLegacy = false,
         extensionListUrl = null,
+        iconUrl = null,
     )
 
     private fun loaded(pkg: String, key: String, vararg sourceIds: Long) = Extension.Loaded(

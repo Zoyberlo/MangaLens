@@ -289,7 +289,7 @@ class ReaderTranslationController(
      * Long-press on the translate button: translate everything currently on
      * screen, without drawing a selection.
      */
-    fun translateFullPage(viewerWidth: Int, viewerHeight: Int) {
+    fun translateFullPage() {
         logcat(LogPriority.DEBUG) { "Translate whole screen (long-press)" }
         closeMenu()
         showHint(MR.strings.translate_in_progress)
@@ -297,19 +297,39 @@ class ReaderTranslationController(
             is PagerViewer -> viewer.currentPageHolder()?.let { holder ->
                 holder.translateRegion(RectF(0f, 0f, holder.width.toFloat(), holder.height.toFloat()))
             }
-            is WebtoonViewer -> viewer.translateRegionAt(
-                RectF(0f, 0f, viewerWidth.toFloat(), viewerHeight.toFloat()),
-            )
+            is WebtoonViewer -> {
+                val container = container()
+                translate(RectF(0f, 0f, container.width.toFloat(), container.height.toFloat()))
+            }
             else -> {}
         }
     }
 
+    /** [rect] is in [container]'s coordinates, which is where the selector draws. */
     private fun translate(rect: RectF) {
         when (val viewer = currentViewer()) {
-            is PagerViewer -> viewer.currentPageHolder()?.translateRegion(rect)
-            is WebtoonViewer -> viewer.translateRegionAt(rect)
+            is PagerViewer -> viewer.currentPageHolder()?.let { holder ->
+                holder.translateRegion(rect.relativeTo(holder))
+            }
+            // Takes coordinates in the recycler's parent, as the recycler's own
+            // left and top are part of its mapping
+            is WebtoonViewer -> (viewer.recycler.parent as? View)?.let { parent ->
+                viewer.translateRegionAt(rect.relativeTo(parent))
+            }
             else -> {}
         }
+    }
+
+    /**
+     * Moves [this] from [container]'s coordinates into [target]'s. Since Mihon
+     * draws the reader through Compose the container is the window's content
+     * frame, and the viewer inside it is padded by the system bars, so the two
+     * no longer share an origin.
+     */
+    private fun RectF.relativeTo(target: View): RectF {
+        val from = IntArray(2).also(container()::getLocationInWindow)
+        val to = IntArray(2).also(target::getLocationInWindow)
+        return RectF(this).apply { offset((from[0] - to[0]).toFloat(), (from[1] - to[1]).toFloat()) }
     }
 
     // endregion
