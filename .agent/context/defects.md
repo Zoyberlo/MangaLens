@@ -103,7 +103,7 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 - **Evidence:** the merge commit's message ("The reader is drawn by Compose");
   `ls app/src/main/res/layout` fails; `ReadingMode.toViewer`.
 - **Files a fix would touch:** the four above.
-- **Status:** fixed (uncommitted, 2026-12-20): the four describe the Compose
+- **Status:** fixed (`9356b31fe`): the four describe the Compose
   reader, and `reader.md` lists the WebGPU viewers.
 
 ### DEF-4 — Docs say the translation preferences live in `ReaderPreferences` (2026-12-20)
@@ -122,7 +122,7 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
     → "Add a `Preference<String>` in `ReaderPreferences.kt`".
 - **Evidence:** `git diff upstream/main HEAD -- app/src/main/java/eu/kanade/tachiyomi/ui/reader/setting/ReaderPreferences.kt`
   (11 lines, tap zones only); the KDoc of `TranslationPreferences`.
-- **Status:** fixed (uncommitted, 2026-12-20). `add-translation-provider.md` also
+- **Status:** fixed (`9356b31fe`). `add-translation-provider.md` also
   named `SettingsReaderScreen.kt` for the provider list; it is
   `SettingsTranslationScreen.kt`.
 
@@ -140,7 +140,7 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
   `more/settings/screen/about/WhatsNewScreen.kt`,
   `reader/settings/ReaderBarActionsSetting.kt`.
 - **Evidence:** `git diff --diff-filter=A --name-only upstream/main HEAD -- app/src/main/java/eu`.
-- **Status:** fixed (uncommitted, 2026-12-20).
+- **Status:** fixed (`9356b31fe`).
 
 ### DEF-6 — Stale lines in the translation docs (2026-12-20)
 
@@ -169,7 +169,7 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
     automated tests, as did both `templates/`.
 - **Evidence:** `grep -rn "MIN_PASS_AGREEMENT\|textQuality\|startTranslateSelection\|enhanceForOcr" app/src/main/java`
   finds nothing.
-- **Status:** fixed (uncommitted, 2026-12-20). The stale code comments are
+- **Status:** fixed (`9356b31fe`). The stale code comments are
   DEF-11.
 
 ### DEF-7 — [`stack.md`](./stack.md) says Kotlin 2.4 (2026-12-20)
@@ -178,7 +178,7 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
   table also had Gradle 9.6 / AGP 9.3 (the wrapper is 9.9.4, AGP 9.5.3), compile
   SDK 37 (37.2), an OCR row naming ML Kit only, and a test list missing
   `RedactorTest` and `ExtensionReplacementTest`.
-- **Status:** fixed (uncommitted, 2026-12-20).
+- **Status:** fixed (`9356b31fe`).
 
 ### DEF-8 — With the high-quality (WebGPU) renderer, the translate buttons do nothing (2026-12-20)
 
@@ -214,7 +214,7 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 - **Evidence:** `ls app/src/main/res/drawable/ic_mihon*` finds nothing;
   `upstream/main` still has `ic_mihon.xml`.
 - **Files a fix would touch:** [`fork-vs-upstream.md`](./fork-vs-upstream.md).
-- **Status:** fixed (uncommitted, 2026-12-20).
+- **Status:** fixed (`9356b31fe`).
 
 ### DEF-11 — Code comments in the translation package describe removed designs (2026-12-20)
 
