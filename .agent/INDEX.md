@@ -43,7 +43,7 @@ when working there; other agents open it from here.
 | Folder | Doc |
 |--------|-----|
 | Translation: pipeline, reader glue, overlay, panel, preferences | ✅ [`translate/CLAUDE.md`](../app/src/main/java/mihon/feature/translate/CLAUDE.md) |
-| Dev build's persistent log | ✅ [`devlog/CLAUDE.md`](../app/src/main/java/mihon/feature/devlog/CLAUDE.md) |
+| Persistent debug log (debug by default, opt-in in release) | ✅ [`devlog/CLAUDE.md`](../app/src/main/java/mihon/feature/devlog/CLAUDE.md) |
 | Replacing extensions no repo can update | ✅ [`extensionswap/CLAUDE.md`](../app/src/main/java/mihon/feature/extensionswap/CLAUDE.md) |
 | Migrate from another Mihon-family app | ✅ [`migratefromapp/CLAUDE.md`](../app/src/main/java/mihon/feature/migratefromapp/CLAUDE.md) |
 | The fork's Navigation 3 routes | ✅ [`navigation/CLAUDE.md`](../app/src/main/java/mihon/feature/navigation/CLAUDE.md) |
@@ -146,7 +146,7 @@ more than a line.
 - Restore only the new entries from a backup — `MigrateRestoreScreen.kt`
 - More → Migrate from another app — `MoreScreen.kt`, `MoreTab.kt`
 - Replace extensions no repo can update — `ExtensionReplacement.kt`, `ExtensionReplacer.kt`, `ExtensionReplacementBanner.kt`, `ExtensionsScreen.kt`
-- The dev build's persistent log, with share and clear — `PersistentLog.kt`, `DevLogSettings.kt`, `App.kt`, `SettingsAdvancedScreen.kt`
+- The persistent debug log, a "keep a debug log" switch (on in debug, off in release) with share and clear — `PersistentLog.kt`, `DevLogPreferences.kt`, `DevLogSettings.kt`, `App.kt`, `SettingsAdvancedScreen.kt`
 - The fork screens' Navigation 3 routes — `ForkNavigation.kt`, `AppNavGraph.kt` (`forkEntries`)
 - Mihon 0.21's migrations run for MangaLens upgrades — `Mihon021Migration.kt`
 

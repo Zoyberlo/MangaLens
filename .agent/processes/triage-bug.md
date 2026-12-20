@@ -13,13 +13,18 @@
 
 ## 2. Reproduce with logs
 
-If it happened on the dev build, read the **persistent log** first — it holds
-every day since the last clear, so the failure may already be in it without
-reproducing anything (`processes/build-and-install.md`, section 6):
+Read the **persistent log** first, if the install keeps one (Settings →
+Advanced → Keep a debug log: on by default in the dev build, off by default in
+release). It holds every day since the last clear, so the failure may already
+be in it without reproducing anything (`processes/build-and-install.md`,
+section 6). From the dev build:
 
 ```bash
 adb shell run-as app.mangalens.dev ls files/devlog
 ```
+
+From a release build there is no `run-as`: ask for **Share debug logs**. If the
+log was off when it happened, turn it on and reproduce.
 
 Otherwise, live:
 

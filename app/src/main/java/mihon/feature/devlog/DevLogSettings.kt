@@ -28,26 +28,33 @@ import kotlinx.coroutines.withContext
 import mihon.app.di.appGraph
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsState
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
- * Settings → Advanced entries for the persistent log: share it, clear it.
- * Empty when the log is not running, which is every build but debug.
+ * Settings → Advanced entries for the persistent log: the switch that keeps
+ * it, in every build, and share and clear while it runs or any file is left.
+ * Turned off, the files stay until Clear, so they can still be sent.
  */
 @Composable
 fun devLogPreferences(): Array<Preference> {
-    if (!PersistentLog.isInstalled) return emptyArray()
-
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val keepLog = remember { context.devLogPreferences.keepLog }
+    val enabled by keepLog.collectAsState()
     var bytes by remember { mutableLongStateOf(-1L) }
+    var hasFiles by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        bytes = withContext(Dispatchers.IO) { PersistentLog.totalBytes(context) }
+    suspend fun measure() {
+        val files = withContext(Dispatchers.IO) { PersistentLog.files(context) }
+        bytes = files.sumOf { it.length() }
+        hasFiles = files.isNotEmpty()
     }
+
+    LaunchedEffect(enabled) { measure() }
 
     if (confirmClear) {
         AlertDialog(
@@ -57,9 +64,9 @@ fun devLogPreferences(): Array<Preference> {
                 TextButton(
                     onClick = {
                         confirmClear = false
-                        scope.launch(Dispatchers.IO) {
-                            PersistentLog.clear(context)
-                            bytes = PersistentLog.totalBytes(context)
+                        scope.launch {
+                            withContext(Dispatchers.IO) { PersistentLog.clear(context) }
+                            measure()
                         }
                     },
                 ) { Text(stringResource(MR.strings.action_delete)) }
@@ -72,8 +79,21 @@ fun devLogPreferences(): Array<Preference> {
         )
     }
 
+    val keep = Preference.PreferenceItem.SwitchPreference(
+        preference = keepLog,
+        title = stringResource(MR.strings.devlog_keep),
+        subtitle = stringResource(MR.strings.devlog_keep_summary),
+        onValueChanged = { keep ->
+            // Turning it off waits for the queued lines to reach the disk
+            withContext(Dispatchers.IO) { PersistentLog.setEnabled(context, keep) }
+            true
+        },
+    )
+    if (!enabled && !hasFiles) return arrayOf(keep)
+
     val size = if (bytes < 0) "…" else Formatter.formatShortFileSize(context, bytes)
     return arrayOf(
+        keep,
         Preference.PreferenceItem.TextPreference(
             title = stringResource(MR.strings.devlog_share),
             subtitle = stringResource(MR.strings.devlog_share_summary, size),

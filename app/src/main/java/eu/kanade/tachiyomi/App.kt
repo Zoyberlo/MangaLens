@@ -200,7 +200,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             }
             LogcatLogger.install()
             LogcatLogger.loggers += AndroidLogcatLogger(minLogPriority)
-            if (BuildConfig.DEBUG) PersistentLog.install(this, minLogPriority)
+            PersistentLog.start(this, minLogPriority)
         }
 
         initializeMigrator()

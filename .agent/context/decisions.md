@@ -228,3 +228,30 @@ no rotate), so the holders' processed bytes would be the wrong image.
 the bytes from anywhere but `ReaderPage.stream`. Whether the classic readers
 should move to imagedecoder too is an open follow-up
 (`specs/webgpu-translation.md`, Part 1 question 7), not an accident.
+
+## The debug log is opt-in in release, off by default
+
+**What:** `PersistentLog` runs in every build, but only while Settings →
+Advanced → **Keep a debug log** is on (`DevLogPreferences.keepLog`). Its
+default is `BuildConfig.DEBUG`: on in the dev build, off in release. The key is
+an app-state key (`Preference.appStateKey`), so backups never carry it.
+**Why:** The owner reads in the release app, and when a title failed there
+(works in Mihon, not in MangaLens) nothing was left to diagnose; the dev app,
+which always kept a log, is rarely used for reading. But the release is
+installed by other people too, and a log of what they read must not start
+growing on their phone unless they ask for it, so release stays off until its
+user turns it on. Kept out of backups for the same reason: the owner's backup
+restored on someone else's phone must not switch it on there.
+It should work the same in a release build, from code and docs (not seen on a
+release install, which must not be overwritten without the owner):
+- the `logcat --pid` child: logd (`LogReader.cpp`, `LogPermissions.cpp`) checks
+  no debuggable flag, and lets a reader without log credentials in because,
+  in its own comment, such a reader "can only access its own log data anyway";
+  upstream's "Dump crash logs" runs `logcat -d` in release on the same basis.
+  The uid filter itself was not read in the source;
+- the `PreviousExit` lines: `getHistoricalProcessExitReasons` needs `DUMP` only
+  for another uid's package, and neither it nor `getTraceInputStream` mentions
+  debuggable. Native-crash tombstones come from API 31 on and may be null
+  (a circular buffer).
+**Don't:** Default it to on in release, make it a backed-up key, or delete
+files when it is turned off (only Clear deletes, as before).

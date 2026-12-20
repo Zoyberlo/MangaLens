@@ -115,6 +115,16 @@ tagging, also run [`build-and-install.md`](./build-and-install.md) → "Before
 tagging a release" (the on-device recognition self-test on a **signed release**
 build).
 
+### Debug log (`mihon/feature/devlog/`)
+
+On the dev app (`adb shell run-as app.mangalens.dev ls -la files/devlog`):
+Settings → Advanced → "Keep a debug log" is on by default; off stops new lines
+in `mangalens-<date>.log` and `system-<date>.log` at once, on resumes them, no
+restart either way; earlier days' files stay; Share and Clear show while files
+exist even with it off. On a release build it starts off, and nothing is in
+`files/devlog` until it is turned on; check that only on a phone where
+overwriting the release install is agreed.
+
 ## 4. Report honestly
 
 State what you verified and what you did **not**: "the gate passed", "checked in

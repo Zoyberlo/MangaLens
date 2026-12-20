@@ -95,11 +95,18 @@ translation feature:
 
 ## 6. Logs
 
-### The persistent log (dev builds)
+### The persistent log
 
-The dev build writes everything it logs — DEBUG and up, VERBOSE with
-**Verbose logging** on — to `files/devlog/mangalens-<date>.log`, one file per
-day. **Nothing deletes it automatically**; it grows until someone presses
+**Settings → Advanced → Keep a debug log** decides whether an install writes
+it: on by default in the dev build, **off by default in release**, where the
+owner turns it on for their own phone. Flipping it takes effect at once, no
+restart; turning it off stops writing and keeps the files. The switch is an
+app-state preference, so it never travels in a backup.
+
+While it is on, the app writes everything it logs at its threshold (DEBUG and
+up in the dev build, INFO in release, VERBOSE in either with **Verbose
+logging** on) to `files/devlog/mangalens-<date>.log`, one file per day.
+**Nothing deletes it automatically**; it grows until someone presses
 **Settings → Advanced → Clear debug logs**. The point is to use the app for a
 week and then read every error that happened, not just the last few minutes
 logcat still holds.
@@ -113,8 +120,11 @@ write anything.
 Getting it off the phone:
 
 - **Settings → Advanced → Share debug logs** zips every day plus what logcat
-  still holds and opens a share sheet addressed to the developer address;
-- or over adb, without touching the phone:
+  still holds and opens a share sheet addressed to the developer address. Share
+  and Clear show while the log is on or any file is left. **This is the only
+  way to get a release build's log**: a release build is not debuggable, so
+  `run-as app.mangalens` is refused;
+- from the dev build, also over adb, without touching the phone:
 
 ```bash
 adb shell run-as app.mangalens.dev ls -la files/devlog
@@ -123,8 +133,8 @@ adb shell run-as app.mangalens.dev cat files/devlog/mangalens-2026-10-11.log
 
 (Git Bash: prefix with `MSYS_NO_PATHCONV=1`.) Keys for the cloud engines are
 masked before a line is written (`Redactor`, with tests), since the file is
-meant to be emailed. Release builds do not write it at all. A day's file stops
-growing at 64 MB, which only a runaway loop would reach.
+meant to be emailed. A day's file stops growing at 64 MB, which only a runaway
+loop would reach.
 
 Next to it, `system-<date>.log` holds Android's own log for the app's process
 at WARN and up — a `logcat --pid` child process started with the app. That is

@@ -70,8 +70,8 @@ lists them; keep this list in step with it. Elsewhere:
 
 - `i18n/src/commonMain/moko-resources/base/strings_mangalens.xml` — every string
   the fork adds, kept out of upstream's `strings.xml` so appends never conflict
-- `app/src/main/java/mihon/feature/devlog/` — the dev build's persistent log and
-  its two Settings → Advanced entries
+- `app/src/main/java/mihon/feature/devlog/` — the persistent debug log (on by
+  default in debug, opt-in in release) and its Settings → Advanced entries
 - `app/src/main/java/mihon/feature/reader/LongStripFlash.kt` — the e-ink page
   flash is skipped in long strips (the classic webtoon reader and the WebGPU
   one's continuous modes) unless the user opts in: there a "page change"
@@ -147,10 +147,10 @@ conflict when syncing with upstream.
 | `presentation/more/settings/screen/SettingsReaderScreen.kt` | tap-zone sliders; `longStripFlashPreference` in the E-Ink group |
 | `presentation/browse/ExtensionsScreen.kt` | one line: `extensionReplacementItem()` before the list sections |
 | `presentation/reader/settings/GeneralSettingsPage.kt` | `LongStripFlashCheckbox()` under the flash options; `ReaderBarActionsSetting()` at the end |
-| `App.kt` | one line after the logcat install: `PersistentLog.install` in debug builds |
+| `App.kt` | one line after the logcat install: `PersistentLog.start(this, minLogPriority)`, in every build (the log decides from its own switch) |
 | `icons/material-symbols/src/main/valkyrieResources/rounded/` | added SVGs: translate, keyboard, move_down, update, coffee, restore, archive (new files only; Valkyrie generates `MaterialSymbols.Rounded.*`) |
 | `ui/main/MainActivity.kt` | upstream's donation campaign sheet removed (call and function) — it asks for money on Mihon's behalf inside an app that collects none |
-| `presentation/more/settings/screen/SettingsAdvancedScreen.kt` | one spread line `*devLogPreferences()` after "Dump crash logs" |
+| `presentation/more/settings/screen/SettingsAdvancedScreen.kt` | one spread line `*devLogPreferences()` after "Dump crash logs" (the keep-a-log switch, share, clear) |
 | `mihon/core/navigation/AppNavGraph.kt` | one line: `forkEntries()` at the end of `appEntries()` |
 | `presentation/more/settings/screen/SettingsMainScreen.kt`, `SettingsSearchScreen.kt` | the Translation entry; translation and recognition screens in settings search |
 | `presentation/more/settings/screen/about/AboutScreen.kt` | update check through `AppUpdateCheck`, bundled What's new (`WhatsNewRoute`), fork notice and links instead of Mihon's socials and privacy policy |

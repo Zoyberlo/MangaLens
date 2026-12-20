@@ -15,11 +15,13 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /**
- * A log that outlives logcat — dev builds only.
+ * A log that outlives logcat, kept while the user has "Keep a debug log" on:
+ * by default in debug builds, by choice in release ([DevLogPreferences]).
  *
  * Logcat on the owner's phone holds a few minutes. Errors seen while reading —
  * "Translation failed", a misread bubble — were gone by the time the phone was
@@ -39,22 +41,63 @@ object PersistentLog {
     private const val PREFS = "devlog"
     private const val LAST_EXIT_SEEN = "last_exit_seen"
 
-    private var writer: DailyLogWriter? = null
+    // Written under this object's lock; read from anywhere
+    @Volatile private var writer: DailyLogWriter? = null
     private var systemWriter: DailyLogWriter? = null
+    private var logger: FileLogcatLogger? = null
+    private var systemCapture: SystemLogCapture? = null
 
-    val isInstalled: Boolean
+    /** The app's threshold, from [start]: a log turned on later uses the same one. */
+    private var minPriority = LogPriority.INFO
+
+    /** Whether lines are being written now. */
+    val isRunning: Boolean
         get() = writer != null
 
     fun directory(context: Context): File = File(context.filesDir, DIR).apply { mkdirs() }
 
-    /** Call once from Application.onCreate, dev builds only. */
-    fun install(context: Context, minPriority: LogPriority) {
+    /**
+     * Call once from Application.onCreate, in every build. Writes from here on
+     * if this install keeps a log; [setEnabled] changes that without a restart.
+     */
+    fun start(context: Context, minPriority: LogPriority) {
+        this.minPriority = minPriority
+        if (context.devLogPreferences.keepLog.get()) enable(context)
+    }
+
+    /**
+     * The settings switch. On starts writing at once; off stops it and keeps
+     * every file, which only [clear] deletes.
+     */
+    fun setEnabled(context: Context, enabled: Boolean) {
+        if (enabled) enable(context) else disable()
+    }
+
+    @Synchronized
+    private fun enable(context: Context) {
         if (writer != null) return
-        val created = DailyLogWriter(directory(context), "mangalens")
+        val app = context.applicationContext
+        val created = DailyLogWriter(directory(app), "mangalens")
         writer = created
-        LogcatLogger.loggers += FileLogcatLogger(created, minPriority)
-        created.background { append -> recordPreviousExits(context, append) }
-        systemWriter = DailyLogWriter(directory(context), "system").also(::captureSystemLog)
+        logger = FileLogcatLogger(created, minPriority).also { LogcatLogger.loggers += it }
+        // Exits since the last one seen, including any while the log was off
+        created.background { append -> recordPreviousExits(app, append) }
+        val system = DailyLogWriter(directory(app), "system")
+        systemWriter = system
+        systemCapture = captureSystemLog(system)
+    }
+
+    @Synchronized
+    private fun disable() {
+        val current = writer ?: return
+        logger?.let { LogcatLogger.loggers -= it }
+        systemCapture?.stop()
+        current.close()
+        systemWriter?.close()
+        writer = null
+        systemWriter = null
+        logger = null
+        systemCapture = null
     }
 
     /**
@@ -65,7 +108,8 @@ object PersistentLog {
      * message — is gone within minutes. Lines the app logs itself at WARN
      * and up appear in both files.
      */
-    private fun captureSystemLog(writer: DailyLogWriter) {
+    private fun captureSystemLog(writer: DailyLogWriter): SystemLogCapture {
+        val capture = SystemLogCapture()
         val pid = android.os.Process.myPid()
         thread(name = "PersistentLog-system", isDaemon = true) {
             try {
@@ -78,10 +122,40 @@ object PersistentLog {
                     "year",
                     "*:W",
                 ).redirectErrorStream(true).start()
+                if (!capture.attach(process)) return@thread
                 process.inputStream.bufferedReader().forEachLine { writer.write(Redactor.redact(it)) }
             } catch (_: Exception) {
-                // No logcat binary, or not allowed to run it: the app's own log still works
+                // No logcat binary, or not allowed to run it, or stopped: the app's own log still works
             }
+        }
+        return capture
+    }
+
+    /**
+     * The `logcat` child, so turning the log off ends it. It is started on its
+     * own thread, so a stop can come before the process exists.
+     */
+    private class SystemLogCapture {
+        private var process: Process? = null
+        private var stopped = false
+
+        /** False when stopped already: the caller drops [started]. */
+        @Synchronized
+        fun attach(started: Process): Boolean {
+            if (stopped) {
+                started.destroy()
+                return false
+            }
+            process = started
+            return true
+        }
+
+        @Synchronized
+        fun stop() {
+            stopped = true
+            // Ends the reader's stream, and with it the thread
+            process?.destroy()
+            process = null
         }
     }
 
@@ -98,7 +172,7 @@ object PersistentLog {
         systemWriter?.sync()
     }
 
-    /** Call off the main thread. */
+    /** Call off the main thread. Works whether the log is running or not. */
     fun clear(context: Context) {
         // Both, so neither keeps writing into a file the other just deleted
         writer?.clear()
@@ -222,7 +296,7 @@ private class DailyLogWriter(private val dir: File, private val prefix: String) 
     private var full = false
 
     fun write(text: String) {
-        executor.execute { append(text) }
+        queue { append(text) }
     }
 
     /**
@@ -251,7 +325,29 @@ private class DailyLogWriter(private val dir: File, private val prefix: String) 
      * place. Waiting on the queue from inside it would wait on itself.
      */
     fun background(block: (append: (String) -> Unit) -> Unit) {
-        executor.execute { runCatching { block(::append) } }
+        queue { runCatching { block(::append) } }
+    }
+
+    /** Writes what is queued, closes the file and ends the thread. The file stays. */
+    fun close() {
+        await {
+            try {
+                out?.close()
+            } catch (_: Exception) {
+                // Closing anyway
+            }
+            out = null
+            day = null
+        }
+        executor.shutdown()
+    }
+
+    private fun queue(task: () -> Unit) {
+        try {
+            executor.execute(task)
+        } catch (_: RejectedExecutionException) {
+            // Closed by turning the log off while this was on its way: dropped
+        }
     }
 
     private fun await(block: () -> Unit) {
