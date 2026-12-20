@@ -117,7 +117,7 @@ more than a line.
 
 ### Reader call-outs
 
-- Webtoon mode chosen automatically for tall pages — `ReaderViewModel.kt` (`maybeAutoDetectWebtoon`)
+- Webtoon mode chosen automatically: two tall pages among 1–5 and no wide one — `WebtoonDetection.kt`, `ReaderViewModel.kt` (`maybeAutoDetectWebtoon`)
 - Smaller page-turn tap zones, sized per axis — `ViewerNavigation.kt`, `ReaderPreferences.kt` (`navigationTapZoneWidth`, `navigationTapZoneHeight`), `SettingsReaderScreen.kt`
 - No e-ink flash at long-strip seams unless turned on — `LongStripFlash.kt`, `ReaderActivity.kt`
 

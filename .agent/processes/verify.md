@@ -96,9 +96,12 @@ Run it in **both** paged and webtoon mode:
   `specs/webgpu-translation.md` → "Acceptance criteria — Part 1".
 - **Translation tab** in the reader's settings dialog: language pair, provider
   and display mode change and take effect.
-- **Webtoon auto-detection:** a series with no reading mode set, whose first page
-  is at least 3× taller than wide, switches to webtoon; a series with a mode
-  chosen by hand keeps it.
+- **Webtoon auto-detection:** a series with no reading mode set switches to
+  webtoon, with a toast, when its pages are long strips (two of pages 1–5 at
+  least 2.5× taller than wide, none wider than tall); a manga with normal or
+  wide pages stays paged across several chapters; a series with a mode chosen
+  by hand keeps it. Each decision is an INFO line, `I/WebtoonDetection: …`. To
+  re-run it, set the series back to Default in Reading mode and reopen.
 
 Translation logs one INFO line per area (`Translate area: <outcome>, …`); read
 it instead of guessing ([`triage-bug.md`](./triage-bug.md) → section 2).

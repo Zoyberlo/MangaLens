@@ -255,3 +255,26 @@ release install, which must not be overwritten without the owner):
   (a circular buffer).
 **Don't:** Default it to on in release, make it a backed-up key, or delete
 files when it is turned off (only Clear deletes, as before).
+
+## Webtoon auto-detection takes two tall pages and no wide one
+
+**What:** A series with no reading mode of its own switches to webtoon only
+when, of pages 1–5 of the chapter being opened, at least two are ≥ 2.5 × taller
+than wide and none is wider than tall (`WebtoonDetection.kt`). It decides once
+every one of those pages has loaded or failed; page 0 never votes. A chapter of
+one or two pages never switches.
+**Why:** The first version (`42aacbc4b`) switched on a single tall page, and the
+switch is saved for the series. Manga chapters carry long credits pages,
+recruitment banners and illustrations, so over many chapters a manga with
+plainly wide pages was all but sure to end up read as a webtoon (DEF-13). A
+false switch costs every later chapter; a missed one costs one tap in Reading
+mode. A wide page is a spread, which a webtoon never has, so it vetoes, and
+waiting for every voter lets one that loads last still veto. Page 0 is a cover
+or a credits page of any shape.
+**Trade-off, accepted by the owner (2026-12-20):** sources that stitch a whole
+webtoon chapter into one giant image used to be caught by the single-page rule
+and no longer are; such a series needs its reading mode set by hand once.
+Series already switched by mistake look the same as a manual choice, so they are
+not migrated; the owner resets them by hand.
+**Don't:** Switch on one page, let page 0 vote, decide before every voter has
+reported, or bring back the single-page rule without a second signal.

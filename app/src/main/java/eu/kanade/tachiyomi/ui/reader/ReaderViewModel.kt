@@ -57,6 +57,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -76,6 +77,10 @@ import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
 import mihon.data.cache.ChapterCache
+import mihon.feature.reader.PageSize
+import mihon.feature.reader.WebtoonDetection
+import mihon.feature.reader.WebtoonVerdict
+import mihon.feature.reader.announceWebtoonSwitch
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
@@ -421,13 +426,10 @@ class ReaderViewModel(
     }
 
     /**
-     * Switches this manga to webtoon mode when its pages are long strips.
-     * Watches the first [WEBTOON_DETECTION_PAGES] pages as they load; a tall
-     * page beyond the first is conclusive (first pages are often
-     * scanlator-credit or cover images with misleading proportions, in both
-     * directions). A single-page chapter is judged by that page alone. Runs
-     * only while the manga has no explicit per-series reading mode and the
-     * resolved mode is a pager type, so a manual choice always wins.
+     * Switches this manga to webtoon mode when the chapter's first pages are
+     * long strips; [WebtoonDetection] decides from their sizes. Runs only
+     * while the manga has no explicit per-series reading mode and the resolved
+     * mode is a pager type, so a manual choice always wins.
      */
     private fun maybeAutoDetectWebtoon(chapter: ReaderChapter) {
         if (webtoonDetectionDone) return
@@ -438,24 +440,32 @@ class ReaderViewModel(
         if (pages.isEmpty()) return
         webtoonDetectionDone = true
 
-        val singlePageChapter = pages.size == 1
-        val decided = java.util.concurrent.atomic.AtomicBoolean(false)
-        pages.take(WEBTOON_DETECTION_PAGES).forEach { page ->
-            viewModelScope.launch(Dispatchers.IO) {
-                page.statusFlow.first { it == Page.State.Ready || it is Page.State.Error }
-                val streamFn = page.stream ?: return@launch
-                try {
-                    val options = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    streamFn().use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
-                    if (options.outWidth <= 0) return@launch
-                    val isTall = options.outHeight >= options.outWidth * WEBTOON_RATIO
-                    val conclusive = isTall && (page.index > 0 || singlePageChapter)
-                    if (conclusive && decided.compareAndSet(false, true)) {
-                        withContext(Dispatchers.Main) { setMangaReadingMode(ReadingMode.WEBTOON) }
+        val voters = WebtoonDetection.voters(pages.size).map { pages[it] }
+        if (voters.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            // Every voter, since a wide page that loads after two tall ones still vetoes; one that never loads
+            // leaves the series as it is
+            val sizes = voters.map { page ->
+                async {
+                    page.statusFlow.first { it == Page.State.Ready || it is Page.State.Error }
+                    try {
+                        val options = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        page.stream?.invoke()?.use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
+                        PageSize(page.index, options.outWidth, options.outHeight)
+                    } catch (e: Exception) {
+                        logcat(LogPriority.WARN, e)
+                        PageSize(page.index, 0, 0)
                     }
-                } catch (e: Exception) {
-                    logcat(LogPriority.WARN, e)
                 }
+            }.awaitAll()
+            val verdict = WebtoonDetection.decide(sizes)
+            WebtoonDetection.log(manga?.title, sizes, verdict)
+            if (verdict != WebtoonVerdict.WEBTOON) return@launch
+            withContext(Dispatchers.Main) {
+                // The user may have picked a mode while the pages loaded
+                if (ReadingMode.fromPreference(manga?.readingMode?.toInt()) != ReadingMode.DEFAULT) return@withContext
+                setMangaReadingMode(ReadingMode.WEBTOON)
+                announceWebtoonSwitch(context)
             }
         }
     }
@@ -1175,11 +1185,5 @@ class ReaderViewModel(
         data class CopyImage(val uri: Uri) : Event
     }
 }
-
-// A page this many times taller than wide is treated as a webtoon strip
-private const val WEBTOON_RATIO = 2.5
-
-// How many of the chapter's first pages are watched for strip proportions
-private const val WEBTOON_DETECTION_PAGES = 6
 
 private val PROGRESS_SAVE_DELAY = 2.seconds

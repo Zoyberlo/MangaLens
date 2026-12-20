@@ -263,3 +263,24 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
   text the app shows.
 - **Files a fix would touch:** `strings_mangalens.xml` (keep one entry).
 - **Status:** open.
+
+### DEF-13 — Webtoon auto-detection switches manga with wide pages to webtoon (2026-12-20)
+
+- **What:** reported by the owner: manga whose pages are plainly wide end up
+  in webtoon mode, like manhwa. `ReaderViewModel.maybeAutoDetectWebtoon`
+  (`42aacbc4b`) switches the series to WEBTOON for good on **one** tall page
+  (height ≥ 2.5 × width) at index 1–5, or on the only page of a one-page
+  chapter, and runs again each time the reader opens while the series mode is
+  DEFAULT. One long credits page, recruitment banner or illustration in any
+  chapter flips the whole series; over many chapters that is near certain.
+- **Evidence:** the function's `conclusive = isTall && (page.index > 0 ||
+  singlePageChapter)` and the first `compareAndSet` winning; it never looks at
+  the other pages.
+- **Files a fix would touch:** `ReaderViewModel.kt` (the function), a fork
+  file for the decision.
+- **Status:** fixed (commit "Webtoon auto-detection votes on several pages
+  and logs why"), checked on the dev app 2026-12-20: two manga stayed paged
+  across three chapters each (one vetoed by real 1680×1200 spreads), a webtoon
+  switched with the toast. Series already switched by mistake can't be told
+  apart from a manual choice, so they are not migrated: the owner resets them
+  by hand. Delete this entry on the next pass.

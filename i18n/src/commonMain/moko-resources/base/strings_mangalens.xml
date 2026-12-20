@@ -159,6 +159,7 @@ Got:
     <string name="devlog_share_failed">Couldn\'t collect the logs</string>
     <string name="pref_flash_long_strip">Also flash in long strip</string>
     <string name="pref_flash_long_strip_summary">A long strip has no page turns: its page number changes wherever two images meet, so the flash fires while scrolling</string>
+    <string name="reader_webtoon_auto_switched">Switched to webtoon mode automatically</string>
     <string name="ext_swap_banner">%1$s can\'t update: they were installed from a repo you no longer have. Another of your repos has the same extensions.</string>
     <string name="ext_swap_action">Replace…</string>
     <string name="ext_swap_dialog_title">Replace extensions</string>

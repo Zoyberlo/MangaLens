@@ -72,6 +72,8 @@ lists them; keep this list in step with it. Elsewhere:
   the fork adds, kept out of upstream's `strings.xml` so appends never conflict
 - `app/src/main/java/mihon/feature/devlog/` — the persistent debug log (on by
   default in debug, opt-in in release) and its Settings → Advanced entries
+- `app/src/main/java/mihon/feature/reader/WebtoonDetection.kt` — whether a
+  series' first pages make it a webtoon (the rule behind `maybeAutoDetectWebtoon`)
 - `app/src/main/java/mihon/feature/reader/LongStripFlash.kt` — the e-ink page
   flash is skipped in long strips (the classic webtoon reader and the WebGPU
   one's continuous modes) unless the user opts in: there a "page change"
@@ -136,7 +138,7 @@ conflict when syncing with upstream.
 | `i18n/.../moko-resources/base/strings.xml` | `app_name` + translation strings |
 | `ui/reader/setting/ReaderPreferences.kt` | the two tap-zone preferences (`navigationTapZoneWidth`, `navigationTapZoneHeight`); the translation preferences moved out to `mihon/feature/translate/TranslationPreferences.kt` |
 | `ui/reader/ReaderActivity.kt` | `translation.start()`, selection overlay, translate button wiring; `PageChanged` flash gated by `shouldFlashOnPageChange` |
-| `ui/reader/ReaderViewModel.kt` | webtoon auto-detection (`maybeAutoDetectWebtoon`) |
+| `ui/reader/ReaderViewModel.kt` | webtoon auto-detection (`maybeAutoDetectWebtoon`): waits for pages 1–5 and measures them; `WebtoonDetection` decides, `announceWebtoonSwitch` toasts |
 | `ui/reader/viewer/ReaderPageImageView.kt` | hosts the overlay; `viewToSourceRect`, `sourceWidth`, `setTranslation` (mapping itself lives in `PageCoordinates`) |
 | `ui/reader/viewer/pager/PagerPageHolder.kt` | `translateRegion` |
 | `ui/reader/viewer/pager/PagerViewer.kt` | `currentPageHolder()` |
