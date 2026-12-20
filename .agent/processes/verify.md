@@ -20,7 +20,7 @@ system `java` is 17, see [`context/pitfalls.md`](../context/pitfalls.md)):
   compile check while iterating, `:app:compileDebugKotlin`.
 - The second runs the fork's unit tests (`app/src/test/java/mihon/feature/`:
   OCR text and layout rules, the word filter built from the real asset, the
-  log redactor, extension replacement).
+  WebGPU reader's page geometry, the log redactor, extension replacement).
 - The third holds the contract between the release workflow's APK names and the
   updater's asset matcher. Run it whenever you touch either.
 - Don't add compiler warnings. The unused-return-value warnings already in fork

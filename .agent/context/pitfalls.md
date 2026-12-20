@@ -76,3 +76,13 @@ happened, then how to avoid it.
    on purpose. **Avoid:** don't read them as caused by your change, and don't
    fix them as part of an unrelated task; but don't add new ones either (compare
    the warnings for the files you touched before and after).
+9. **`javap` shows a library's JVM signatures, not its Kotlin API** (2026-12-20).
+   Reading the webgpuviewer and imagedecoder AARs with `javap` is how
+   `specs/webgpu-translation.md` checked their public API, but it drops Kotlin's
+   nullability (`ImagePage.ImageSingle.getImage()` is `Image?` in Kotlin) and
+   shows a Kotlin property as a method (`isAnimated()` is the property
+   `isAnimated`). Code written from the `javap` output failed to compile twice.
+   **Avoid:** take names and visibility from `javap`, but nullability and
+   property-vs-function from the library's Kotlin source at the pinned tag (the
+   spec names the commits), or let one `:app:compileDebugKotlin` tell you before
+   building more on it.

@@ -46,12 +46,15 @@ found. Changing it again would orphan installs the same way — avoid.
 ## Fork-only code (safe to edit freely)
 
 `app/src/main/java/mihon/feature/translate/` — the whole feature:
-`PageTextRecognizer`, `TextTranslator`, `PageTranslator`, `TranslationModels`,
-`TranslationOverlayView`, `TranslateSelectionView`. See
-`context/features/translate.md`.
+`PageTextRecognizer`, `TextTranslator`, `PageTranslator`, `PageImage`,
+`TranslationModels`, `TranslationOverlayView`, `TranslateSelectionView`, and
+`webgpu/` (translation in Mihon's WebGPU reader, which it only reads: no
+upstream edit). See `context/features/translate.md`.
 
 Plus fork-only files outside that package:
 
+- `i18n/src/commonMain/moko-resources/base/strings_mangalens.xml` — every string
+  the fork adds, kept out of upstream's `strings.xml` so appends never conflict
 - `app/src/main/java/eu/kanade/presentation/reader/settings/TranslationSettingsPage.kt`
 - `app/src/main/java/mihon/feature/devlog/` — the dev build's persistent log and
   its two Settings → Advanced entries

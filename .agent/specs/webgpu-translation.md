@@ -1,6 +1,7 @@
 # Spec: Translation in the WebGPU reader
 
-**Status:** in progress (Part 1); Part 2 is deferred.
+**Status:** Part 1 built 2026-12-20, device check pending; Part 2 is
+deferred.
 **Date:** 2026-12-20
 **Related context:** `context/features/translate.md`, `context/features/reader.md`,
 `context/fork-vs-upstream.md`, `processes/sync-with-upstream.md`
@@ -364,12 +365,14 @@ TranslateSelectionView ── rect (content frame) ──► ReaderTranslationCo
 interface PageImage : Closeable {
     val width: Int
     val height: Int
-    val isAnimated: Boolean
     fun decodeRegion(rect: Rect): Bitmap?   // always ARGB_8888 (imagedecoder gives RGBA_F16 for HDR: convert)
 }
 class BitmapRegionPageImage(bytes: ByteArray) : PageImage   // today's behaviour: BitmapFactory bounds + BitmapRegionDecoder
-class GpuDecoderPageImage(bytes: ByteArray) : PageImage     // ca.mpreg.imagedecoder: open(bytes.inputStream()),
-                                                            // width/height, decodeToBitmap(rect, 1), isAnimated()
+class GpuDecoderPageImage(bytes: ByteArray) : PageImage {   // ca.mpreg.imagedecoder: open(bytes.inputStream()),
+    val isAnimated: Boolean                                 // width/height, decodeToBitmap(rect, 1), isAnimated
+}
+// As built, isAnimated is on GpuDecoderPageImage only: the classic readers never
+// reach OCR with an animated page (PageCoordinates is null for one).
 ```
 
 ```kotlin
@@ -431,8 +434,9 @@ internal data class PageRegion(
     clarity only.
 - **Toast and log text** (engine fallback, no text, failed) are already in
   `PageTranslationBinder`:
-  - `describe()` and the fallback toast move into one small shared function, so
-    both paths say the same thing;
+  - `describe()`, the page description and the fallback toast move into one
+    small shared file (as built: `RegionResultText.kt`), so both paths say the
+    same thing;
   - the WebGPU log line adds the mode, the page key or keys, the GPU image size
     and the decoder size, so a downsample or orientation surprise shows up in the
     dev log.
@@ -444,7 +448,7 @@ internal data class PageRegion(
 ### Files
 
 - New files:
-  - in `mihon/feature/translate/`: `PageImage.kt`;
+  - in `mihon/feature/translate/`: `PageImage.kt`, `RegionResultText.kt`;
   - in `mihon/feature/translate/webgpu/`: `WebGpuPanelTranslation.kt`,
     `WebGpuLayout.kt`, `WebGpuGeometry.kt`;
   - test `app/src/test/java/mihon/feature/translate/webgpu/WebGpuGeometryTest.kt`.
@@ -454,15 +458,18 @@ internal data class PageRegion(
   - `PageTranslationBinder.kt` (shared result messages only).
 - **Upstream files this forces us to edit:** none.
 - Preferences: none.
-- Strings: none required. Optional strings:
-  - the settings hint (Part 1 open question 3);
-  - `translate_webgpu_unsupported`, only if the modes ship separately.
+- Strings: one, the settings hint (Part 1 open question 3),
+  `translate_webgpu_panel_only` in the fork's `strings_mangalens.xml`, shown in
+  `SettingsTranslationScreen.kt` and `TranslationSettingsPage.kt` (both
+  fork-only) while `BasePreferences.highQualityRenderer` is on. No
+  `translate_webgpu_unsupported`: the modes shipped together.
 - Dependencies: none.
 - `.agent` docs, in the same change:
   - `features/translate.md`: WebGPU routing, panel-only, `PageImage`;
   - `features/reader.md`: a short WebGPU section (surface, `currentPage`,
     page walk). This file still describes the XML layout that the 2026-12 merge
-    deleted; fix that too;
+    deleted; that fix was left to its own defect (`defects.md` → DEF-3), by the
+    coordinating session's instruction;
   - `processes/sync-with-upstream.md`: the re-check list at the end of this
     spec;
   - `fork-vs-upstream.md`: the new fork-only files;
@@ -774,7 +781,10 @@ library only if everything below still holds.
 3. **Surface:** still a `SurfaceView` sized `W×H`. A move to `TextureView`
    breaks the lookup.
 4. **Mihon side** (`WebGpuViewer.kt`, on each Mihon merge):
-   - `currentPage` is public and always the spread anchor;
+   - `currentPage` is public and the spread anchor. A partner can be current
+     after a rotation into dual mode; `WebGpuLayout` then takes `prev` as the
+     anchor, under the same test as `getSpreadAnchor`, which needs the
+     `internal` `ViewerReaderPage.spreadPosition` and `SpreadPosition`;
    - `fetchPage(n)` is a walk of `.next`;
    - the partner is `anchor.next`;
    - crop/trim rules: crop only when paged and not dual; no trim for dual or
