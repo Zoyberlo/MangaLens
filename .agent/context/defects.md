@@ -200,7 +200,13 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
   exists to prevent.
 - **Evidence:** reading the code, not seen on a device.
 - **Files a fix would touch:** `mihon/feature/reader/LongStripFlash.kt`.
-- **Status:** open.
+- **Status:** fixed in code 2026-12-20: `shouldFlashOnPageChange` now treats a
+  `WebGpuViewer` with `isContinuous` (webtoon and continuous vertical under the
+  high-quality renderer) as a long strip. The path was confirmed in code:
+  `WebGpuViewerContinuous.select` → `ReaderActivity.onPageSelected` →
+  `ReaderViewModel` `Event.PageChanged` → the flash check. **Not yet checked on
+  an e-ink device.** Close this once scrolling the WebGPU strip across seams no
+  longer flashes, and does flash with "flash in long strip" on.
 
 ### DEF-10 — `fork-vs-upstream.md` says the `ic_mihon` drawables were kept (2026-12-20)
 

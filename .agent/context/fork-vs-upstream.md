@@ -59,7 +59,8 @@ Plus fork-only files outside that package:
 - `app/src/main/java/mihon/feature/devlog/` — the dev build's persistent log and
   its two Settings → Advanced entries
 - `app/src/main/java/mihon/feature/reader/LongStripFlash.kt` — the e-ink page
-  flash is skipped in long strips unless the user opts in: there a "page change"
+  flash is skipped in long strips (the classic webtoon reader and the WebGPU
+  one's continuous modes) unless the user opts in: there a "page change"
   happens wherever two images meet, and scrolling over a seam flashed the whole
   screen black again and again
 - `app/src/main/java/mihon/feature/extensionswap/` — finds installed extensions

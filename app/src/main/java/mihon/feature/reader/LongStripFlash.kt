@@ -10,6 +10,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
+import eu.kanade.tachiyomi.ui.reader.viewer.webgpu.WebGpuViewer
 import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonViewer
 import mihon.core.metro.metroGraph
 import tachiyomi.core.common.preference.PreferenceStore
@@ -42,7 +43,16 @@ private val Context.longStripFlashPreferences: LongStripFlashPreferences
 
 /** Whether a page change in [viewer] should flash. */
 fun shouldFlashOnPageChange(context: Context, viewer: Viewer?): Boolean =
-    viewer !is WebtoonViewer || context.longStripFlashPreferences.flashInLongStrip.get()
+    !viewer.isLongStrip() || context.longStripFlashPreferences.flashInLongStrip.get()
+
+/**
+ * A viewer whose page number changes where two images meet, not on a turn:
+ * the classic webtoon reader, or the WebGPU one in webtoon or continuous
+ * vertical mode (`WebGpuViewerContinuous`). The WebGPU strip is not a
+ * [WebtoonViewer], and checking for that alone left it flashing at every seam.
+ */
+private fun Viewer?.isLongStrip(): Boolean =
+    this is WebtoonViewer || (this is WebGpuViewer && isContinuous)
 
 /** The checkbox for the reader's General tab, under the other flash options. */
 @Composable
