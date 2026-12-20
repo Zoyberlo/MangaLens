@@ -110,6 +110,16 @@ Two fixes shipped for this:
 
 ## Known rough edges
 
+- **Upstream logs every non-extension app install as an error.**
+  `E/ExtensionLoader: Extension package is not found (<pkg>)` appears whenever
+  any app on the phone is installed or updated: `ExtensionInstallReceiver`
+  passes every package to `ExtensionLoader.loadExtensionFromPkgName`, which
+  logs ERROR when it is not an extension. The fix is one line in upstream's
+  `ExtensionLoader.kt` (skip or lower the log for such packages); not made,
+  because the owner (2026-12-20) won't widen the merge surface for log noise,
+  nor send Mihon a PR for now. `triage-bug.md` says to filter it out.
+  **Unblock:** Mihon fixes it, or the noise starts hiding real errors.
+
 - **Translation quality is provider-bound.** After normalization and block merging,
   remaining awkwardness comes from the backend itself: Google gtx translates short
   context-free lines literally. DeepL is noticeably better and is wired up — it only

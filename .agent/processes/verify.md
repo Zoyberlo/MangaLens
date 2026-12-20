@@ -44,6 +44,14 @@ still reads and translation still translates is section 3, on a device.
 
 ## 3. On a device
 
+**First, keep the phone awake and dim** for the whole batch of device work
+([`build-and-install.md`](./build-and-install.md) → "Install" has the
+commands): stay-awake on, brightness noted and set to its minimum. Leave both
+so between tests; put them back only when all the device work is done, even
+if it failed. **Never unlock a PIN screen:** if the phone is locked, ask the
+owner to unlock it. Another session may already have done this: then leave
+both settings to it.
+
 Build and install the **debug** build: [`build-and-install.md`](./build-and-install.md)
 (environment, which variant, `adb install`, logs). Check the areas your change
 can reach, and say which you checked.

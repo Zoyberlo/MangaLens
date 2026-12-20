@@ -58,6 +58,15 @@ Provider and recognizer failures log at WARN with their own prefixes:
 `DeepL translation failed`, `MyMemory refused`, `<provider> returned the source
 untranslated`, `Speech recognition error <code>`.
 
+**Noise to skip.** `E/ExtensionLoader: Extension package is not found (<pkg>)`
+naming an app that is no extension (`com.google.android.apps.maps`,
+`org.telegram.messenger`, …) is upstream's, not a failure: its
+`ExtensionInstallReceiver` hears every app installed or updated on the phone
+and hands it to `ExtensionLoader.loadExtensionFromPkgName`, which logs ERROR
+when the package is not an extension. Left alone on purpose
+([`deferred-work.md`](../context/deferred-work.md)); read past it with
+`grep -v 'Extension package is not found'`.
+
 ## 3. Isolate by layer
 
 | Symptom | Suspect | Look at |
@@ -90,6 +99,12 @@ untranslated`, `Speech recognition error <code>`.
   actual one.
 - **A `DEEPL` selection without a key silently falls back to `AUTO`** — a "wrong"
   translation style may be that.
+- **`Failed to bypass Cloudflare` from a source is not fork code.** Upstream's
+  `CloudflareInterceptor` solves the challenge in a WebView and keeps the
+  clearance in this app's own cookies, so "works in Mihon, not here" is each
+  app's cookie state. Open the source in WebView once in MangaLens (the
+  manga's or the source's WebView action) and pass the check there; if that
+  fails too, update Android System WebView.
 
 ## 5. Confirm the fix
 

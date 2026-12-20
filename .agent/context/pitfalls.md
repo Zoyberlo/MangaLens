@@ -86,3 +86,20 @@ happened, then how to avoid it.
    property-vs-function from the library's Kotlin source at the pinned tag (the
    spec names the commits), or let one `:app:compileDebugKotlin` tell you before
    building more on it.
+
+## The phone and adb
+
+10. **`adb` is not on PATH** (2026-12-20). Git Bash and PowerShell here find no
+    `adb`; it is in `platform-tools` under the SDK that `local.properties` →
+    `sdk.dir` names (`%LOCALAPPDATA%\Android\Sdk`). A Microsoft Store `python`
+    cannot start it by that path from `subprocess` (`WinError 2`), though Git
+    Bash can. **Avoid:** call it by its full path from bash, and keep Python
+    to parsing what bash saved.
+11. **The phone sleeps and locks in the middle of a device test**
+    (2026-12-20). Taps then land on the lock screen, and its PIN is the owner's:
+    an agent must never try to unlock it. **Avoid:** turn stay-awake on and
+    the brightness down before the first test and keep them for the whole
+    batch; restore them at the end
+    ([`build-and-install.md`](../processes/build-and-install.md) → "Keep the
+    phone awake and dim while testing"). If the phone is locked anyway, ask
+    the owner to unlock it.

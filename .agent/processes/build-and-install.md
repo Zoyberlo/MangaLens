@@ -77,6 +77,36 @@ If `adb devices` prints nothing:
 
 `device offline` usually means the cable was replugged — same fix.
 
+### Keep the phone awake and dim while testing
+
+The phone sleeps and locks a few minutes into a test, and an agent must not
+unlock a PIN screen. The owner wants it awake only for device work, at minimum
+brightness (AMOLED burn-in). When a batch of device work starts, note the two
+brightness values, then:
+
+```bash
+adb shell settings get system screen_brightness_mode   # note it
+adb shell settings get system screen_brightness        # note it
+adb shell svc power stayon usb
+adb shell settings put system screen_brightness_mode 0
+adb shell settings put system screen_brightness 1
+adb shell input keyevent KEYCODE_WAKEUP
+```
+
+Keep it across every test of the batch. When all of it is done, or stops
+early or fails, put back the noted values and end stay-awake:
+
+```bash
+adb shell settings put system screen_brightness_mode <noted>
+adb shell settings put system screen_brightness <noted>
+adb shell svc power stayon false
+```
+
+`usb` holds only while the cable powers the phone, so unplugging ends it too.
+`adb exec-out screencap` is not affected by brightness. If the phone is on its
+lock screen, ask the owner to unlock it. If another session started the batch,
+it owns these settings: don't change them.
+
 The fork installs alongside official Mihon (different `applicationId`); a debug
 build additionally carries the `.dev` suffix.
 
