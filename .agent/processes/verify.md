@@ -1,0 +1,116 @@
+# Process: verify a change before handoff
+
+Do this before you say a change is done. A docs-only change needs none of it;
+say so instead.
+
+## 1. The gate (always, when you touched code)
+
+From the repo root in PowerShell, with `JAVA_HOME` set to JDK 21
+([`context/stack.md`](../context/stack.md) → "Local toolchain (Windows)"; the
+system `java` is 17, see [`context/pitfalls.md`](../context/pitfalls.md)):
+
+```powershell
+.\gradlew.bat spotlessApply :app:assembleDebug
+.\gradlew.bat :app:testDebugUnitTest --tests "mihon.feature.*"
+.\gradlew.bat :data:testDebugUnitTest --tests "*ReleaseAssetSelectionTest"
+```
+
+- The first formats and builds. Run `spotlessApply` in the same invocation:
+  ktlint is the most common reason a build breaks after an edit. For a quick
+  compile check while iterating, `:app:compileDebugKotlin`.
+- The second runs the fork's unit tests (`app/src/test/java/mihon/feature/`:
+  OCR text and layout rules, the word filter built from the real asset, the
+  log redactor, extension replacement).
+- The third holds the contract between the release workflow's APK names and the
+  updater's asset matcher. Run it whenever you touch either.
+- Don't add compiler warnings. The unused-return-value warnings already in fork
+  code are known ([`context/pitfalls.md`](../context/pitfalls.md) #8).
+- One Gradle run per folder at a time.
+
+## 2. Tests passing ≠ it works
+
+The unit tests stop at the device boundary: nothing in them touches a `Bitmap`,
+a `Rect`, a recognizer or a view. This feature has shipped broken while every
+check was green:
+
+- the English lexicon failed to open in the APK while its test passed against a
+  fake dictionary (`WordFilterTest` now builds from the real asset);
+- PaddleOCR shipped silently doing nothing, twice;
+- R8 stripped constructors only JNI calls, and every **release** build died on
+  the first recognized line while debug builds worked for weeks.
+
+So a green gate means "it compiles and the pure rules hold". Whether the reader
+still reads and translation still translates is section 3, on a device.
+
+## 3. On a device
+
+Build and install the **debug** build: [`build-and-install.md`](./build-and-install.md)
+(environment, which variant, `adb install`, logs). Check the areas your change
+can reach, and say which you checked.
+
+### Reader
+
+Every reader change in **paged and webtoon** mode, at least:
+
+- **Paged** (left-to-right, right-to-left, vertical): page turns by tap zone and
+  by swipe; the tap zones' size (Settings → Reader sliders); zoom and pan;
+  long-press opens the page actions; chapter transitions.
+- **Webtoon / continuous vertical:** scroll across image seams, zoom, chapter
+  transitions; on an e-ink setting, no flash at seams unless "flash in long
+  strip" is on.
+- **WebGPU** (Settings → Advanced → the high-quality renderer): both of the
+  above open and read in it. The fork's translation does not work there yet
+  ([`context/defects.md`](../context/defects.md) → DEF-8); check that your change
+  did not make that worse.
+
+### Translation
+
+Run it in **both** paged and webtoon mode:
+
+- **Selection:** translate button → drag over a bubble → the right bubble is
+  read. Also at a screen edge, and after zooming in. A tap or a tiny drag
+  cancels.
+- **Overlay:** the boxes sit on their bubbles and stay there through zoom and
+  pan; tap a box to select it, then its corner buttons (✕ remove, + translate in
+  place, pencil edit, ↻ cloud re-read when a key is set); leave the page and
+  come back: the boxes are restored.
+- **Panel:** with result display set to the panel, the result shows there; tap
+  words in the original to pick a phrase and see variants; the pencil opens the
+  editor, the keyboard does not cover it, dictation writes into it; swipe down
+  or page change hides it; webtoon scrolling hides it, except while editing.
+- **Full page:** long-press on the translate button translates what is on
+  screen.
+- **Translation tab** in the reader's settings dialog: language pair, provider
+  and display mode change and take effect.
+- **Webtoon auto-detection:** a series with no reading mode set, whose first page
+  is at least 3× taller than wide, switches to webtoon; a series with a mode
+  chosen by hand keeps it.
+
+Translation logs one INFO line per area (`Translate area: <outcome>, …`); read
+it instead of guessing ([`triage-bug.md`](./triage-bug.md) → section 2).
+
+### The fork's Navigation 3 screens
+
+Each opens, works, and Back returns where it came from:
+
+- **What's new:** More → About → What's new shows the bundled changelog.
+- **Migrate from another app:** More → Migrate from another app finds the
+  backups, opens the restore preview, and "only new entries" restores.
+- **Settings → Translation** and **→ Text recognition**, also reached through
+  settings search; Test key / Test on-device recognition answer.
+- **Update check** in About and in More: the button checks and reports a result.
+
+### Updater
+
+Only with a build that has the updater (`-Penable-updater`, what the release
+workflow builds): the check finds the newest release of this fork, the download
+picks the APK for the phone's ABI, and it installs over the current app. Before
+tagging, also run [`build-and-install.md`](./build-and-install.md) → "Before
+tagging a release" (the on-device recognition self-test on a **signed release**
+build).
+
+## 4. Report honestly
+
+State what you verified and what you did **not**: "the gate passed", "checked in
+paged, not in webtoon", "not run on a device". Never claim a behaviour works
+because the code looks right.
