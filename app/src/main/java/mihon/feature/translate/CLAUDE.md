@@ -78,7 +78,7 @@ listed there under "Files".
 - **Paid results are never thrown away**, usage is recorded only after a success,
   and a service's own error text reaches the user.
 - **A debug build proves nothing about R8.** ONNX Runtime and ML Kit live on keep
-  rules in `app/proguard-rules.pro`; run the on-device recognition self-test on a
-  signed release build before tagging
+  rules in `app/proguard-rules.pro`; the owner runs the on-device recognition self-test
+  on each published release, after updating through the app
   ([`build-and-install.md`](../../../../../../../.agent/processes/build-and-install.md)).
 - Tests: `.\gradlew.bat :app:testDebugUnitTest --tests "mihon.feature.translate.*"`.

@@ -450,7 +450,8 @@ for the same reason.
 read as working for weeks while every release build was broken. `mapping.txt`
 is no help either — R8 omits members whose names did not change, so a stripped
 constructor and a kept one look identical there. Run the in-app self-test
-against a **signed release APK** before tagging, every time.
+on the **published release**, after updating through the in-app updater, every
+time (never an adb-installed release APK: `build-and-install.md`).
 
 ### Not implemented: other on-device neural engines
 

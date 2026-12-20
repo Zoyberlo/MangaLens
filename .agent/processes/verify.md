@@ -121,10 +121,11 @@ Each opens, works, and Back returns where it came from:
 
 Only with a build that has the updater (`-Penable-updater`, what the release
 workflow builds): the check finds the newest release of this fork, the download
-picks the APK for the phone's ABI, and it installs over the current app. Before
-tagging, also run [`build-and-install.md`](./build-and-install.md) → "Before
-tagging a release" (the on-device recognition self-test on a **signed release**
-build).
+picks the APK for the phone's ABI, and it installs over the current app. The
+owner checks this on every published release, by updating through it: a
+release never reaches the owner's phone by `adb install`
+([`build-and-install.md`](./build-and-install.md) → "Before tagging a
+release", which also has the recognition self-test to run after updating).
 
 ### Manga screen source errors (`mihon/feature/sourceerror/`)
 

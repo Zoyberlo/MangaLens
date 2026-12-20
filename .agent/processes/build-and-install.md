@@ -36,8 +36,9 @@ Two consequences to keep in mind:
   separate API keys. Testing a cloud engine there means pasting the key again.
 - **`debug` is not minified.** R8 has broken this app before (it stripped ML
   Kit's reflectively-loaded components — see `app/proguard-rules.pro`). A green
-  dev build proves nothing about that. **Build and smoke-test `release` before
-  tagging a version.**
+  dev build proves nothing about that. **Build `release` before tagging a
+  version**, and smoke-test it through the published release
+  ("Before tagging a release" below).
 
 ## 3. Build
 
@@ -226,9 +227,16 @@ kills the process outright, with no Java stack trace and nothing on screen.
 ./gradlew :app:assembleRelease -Penable-updater -Psplit-abis
 ```
 
-Install `app-arm64-v8a-release.apk`, then run **Settings → Translation → Text
-recognition → Test on-device recognition**. It must read its line back and the
-app must still be running afterwards:
+That proves R8 finishes and lets `apksigner verify --print-certs` confirm the
+MangaLens certificate. **Never `adb install` a release APK on the owner's
+phone** (the owner's rule, 2026-12-20): the release app reaches the phone only
+as a published GitHub release, through the in-app updater, so every release
+also tests the update path itself.
+
+After publishing, the owner updates through the app and runs **Settings →
+Translation → Text recognition → Test on-device recognition**. It must read its
+line back and the app must still be running afterwards; a failure means a fix
+release, not a reinstall. Reading the result over adb is fine:
 
 ```bash
 adb shell dumpsys activity exit-info app.mangalens | head -12
