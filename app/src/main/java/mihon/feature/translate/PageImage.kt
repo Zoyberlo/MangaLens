@@ -1,0 +1,100 @@
+package mihon.feature.translate
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapRegionDecoder
+import android.graphics.Canvas
+import android.graphics.ColorSpace
+import android.graphics.Rect
+import java.io.Closeable
+import ca.mpreg.imagedecoder.ImageDecoder as NativeImageDecoder
+
+/**
+ * The pixels OCR reads, in the space the page is shown in. [PageTranslator]
+ * takes regions of it in full-image pixels; which decoder supplies them is the
+ * caller's choice, because each reader decodes its pages differently and the
+ * region must land on the same pixels the user saw.
+ */
+interface PageImage : Closeable {
+
+    /** Full-image width in pixels; 0 or less when the image cannot be read. */
+    val width: Int
+
+    /** Full-image height in pixels; 0 or less when the image cannot be read. */
+    val height: Int
+
+    /**
+     * Decodes [region], which lies inside the image, as a new ARGB_8888 bitmap
+     * the caller recycles. Null when the decoder produced nothing.
+     */
+    fun decodeRegion(region: Rect): Bitmap?
+}
+
+/**
+ * The classic readers' decoder: `BitmapFactory` for the size and
+ * `BitmapRegionDecoder` for the pixels, both on the raw stored image.
+ * One region decoder serves every band of a selection.
+ */
+class BitmapRegionPageImage(private val bytes: ByteArray) : PageImage {
+
+    private val bounds by lazy {
+        BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            .also { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, it) }
+    }
+
+    override val width: Int get() = bounds.outWidth
+    override val height: Int get() = bounds.outHeight
+
+    private var decoder: BitmapRegionDecoder? = null
+
+    override fun decodeRegion(region: Rect): Bitmap? {
+        val decoder = decoder ?: newDecoder().also { decoder = it }
+        return decoder.decodeRegion(region, BitmapFactory.Options())
+    }
+
+    @Suppress("DEPRECATION")
+    private fun newDecoder(): BitmapRegionDecoder = BitmapRegionDecoder.newInstance(bytes, 0, bytes.size, false)
+
+    override fun close() {
+        decoder?.recycle()
+        decoder = null
+    }
+}
+
+/**
+ * The WebGPU reader's decoder (`ca.mpreg.imagedecoder`), so OCR reads exactly
+ * the image that reader draws: its size, its orientation, and the formats the
+ * system decoder lacks (AVIF, JPEG XL). The whole encoded image is in memory,
+ * so the decoder is opened complete.
+ */
+class GpuDecoderPageImage(bytes: ByteArray) : PageImage {
+
+    private val decoder = NativeImageDecoder.open(bytes.inputStream())
+
+    override val width: Int get() = decoder.width
+    override val height: Int get() = decoder.height
+
+    /** Animated pages are not translated, as in the classic readers. */
+    val isAnimated: Boolean get() = decoder.isAnimated
+
+    override fun decodeRegion(region: Rect): Bitmap? {
+        val decoded = decoder.decodeToBitmap(region, 1)
+        if (decoded.config == Bitmap.Config.ARGB_8888) return decoded
+        // An HDR page comes back as RGBA_F16; the recognizers expect 8-bit sRGB
+        return try {
+            Bitmap.createBitmap(
+                decoded.width,
+                decoded.height,
+                Bitmap.Config.ARGB_8888,
+                true,
+                ColorSpace.get(ColorSpace.Named.SRGB),
+            ).also { Canvas(it).drawBitmap(decoded, 0f, 0f, null) }
+        } finally {
+            decoded.recycle()
+        }
+    }
+
+    override fun close() {
+        decoder.close()
+    }
+}

@@ -56,7 +56,9 @@ Upstream call-outs are listed in `context/fork-vs-upstream.md`.
    strip displayed through Coil is downsampled; the region decoder needs original
    pixels).
 5. **OCR** — `PageTranslator.translateRegion()` pads the region by 35% (min 48px)
-   and decodes just that area with `BitmapRegionDecoder`. A region taller than
+   and decodes just that area through a `PageImage`: `BitmapRegionDecoder` on the
+   raw image for the classic readers (the byte-array overload), the WebGPU
+   reader's own decoder for that reader. A region taller than
    `MAX_OCR_DIMENSION` is **split into overlapping bands** rather than
    downsampled to fit: downsampling shrinks the lettering, and a small selection
    gets upscaled 3x while a large one got nothing, so **selecting more of a

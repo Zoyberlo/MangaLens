@@ -1,6 +1,5 @@
 package mihon.feature.translate
 
-import android.graphics.BitmapFactory
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -124,23 +123,41 @@ class PageTranslator(
      * (long strips decoded through Coil), so coordinates are rescaled.
      * Returned block bounds are in displayed-source space via the returned
      * [PageTranslation] dimensions.
+     *
+     * The classic readers' entry point: the raw image through
+     * [BitmapRegionPageImage].
      */
     suspend fun translateRegion(
         imageBytes: ByteArray,
         region: android.graphics.Rect,
         regionSpaceWidth: Int,
+    ): RegionTranslateResult = BitmapRegionPageImage(imageBytes).use { image ->
+        translateRegion(image, region, regionSpaceWidth)
+    }
+
+    /**
+     * [translateRegion] on any [PageImage], whose full-image pixels the
+     * region is rescaled into. [display] decides original-first: it applies
+     * only to the overlay, so a caller that always shows the panel (the WebGPU
+     * reader) passes [TranslateResultDisplay.PANEL] whatever the setting says.
+     */
+    suspend fun translateRegion(
+        image: PageImage,
+        region: android.graphics.Rect,
+        regionSpaceWidth: Int,
+        display: TranslateResultDisplay = translationPreferences.translateResultDisplay.get(),
     ): RegionTranslateResult {
         if (regionSpaceWidth <= 0) return noText("the page has no measured width yet")
         val from = translationPreferences.autoTranslateSourceLanguage.get()
         val to = translationPreferences.autoTranslateTargetLanguage.get()
         if (from.langCode == to) return failed("source and target language are both $to")
 
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return noText("the page image could not be decoded")
+        val imageWidth = image.width
+        val imageHeight = image.height
+        if (imageWidth <= 0 || imageHeight <= 0) return noText("the page image could not be decoded")
 
-        val scale = bounds.outWidth.toFloat() / regionSpaceWidth
-        val imageRect = android.graphics.Rect(0, 0, bounds.outWidth, bounds.outHeight)
+        val scale = imageWidth.toFloat() / regionSpaceWidth
+        val imageRect = android.graphics.Rect(0, 0, imageWidth, imageHeight)
         val clamped = android.graphics.Rect(
             (region.left * scale).toInt(),
             (region.top * scale).toInt(),
@@ -173,7 +190,7 @@ class PageTranslator(
             val engine = primaryEngineFor(from)
             val perBand = bands.map { band ->
                 val rect = android.graphics.Rect(band.left, band.top, band.right, band.bottom)
-                recognizeBand(imageBytes, rect, engine, from)
+                recognizeBand(image, rect, engine, from)
             }
             val blocks = perBand.flatMap { it.blocks }
             val language = perBand.firstOrNull { it.blocks.isNotEmpty() }?.language ?: from
@@ -249,13 +266,13 @@ class PageTranslator(
         // Original-first mode (overlay display only): show the recognized text
         // untranslated; each block is translated on demand via translateSingle
         val originalFirst = translationPreferences.translateShowOriginalFirst.get() &&
-            translationPreferences.translateResultDisplay.get() == TranslateResultDisplay.OVERLAY
+            display == TranslateResultDisplay.OVERLAY
         val requested = requestedEngineFor(from)
         val used = primaryEngineFor(from)
         if (originalFirst) {
             val blocks = candidates.map { TranslatedBlock(it.text, "", it.bounds, it.confident) }
             return RegionTranslateResult.Success(
-                PageTranslation(bounds.outWidth, bounds.outHeight, blocks),
+                PageTranslation(imageWidth, imageHeight, blocks),
                 requested,
                 used,
             )
@@ -275,7 +292,7 @@ class PageTranslator(
         if (blocks.isEmpty()) return failed("no block could be translated")
 
         return RegionTranslateResult.Success(
-            PageTranslation(bounds.outWidth, bounds.outHeight, blocks),
+            PageTranslation(imageWidth, imageHeight, blocks),
             requested,
             used,
         )
@@ -348,7 +365,11 @@ class PageTranslator(
      * The crop is sent unmodified: the contrast/upscale treatment exists to
      * help ML Kit and only degrades what the cloud engines see.
      */
-    suspend fun retryBlockWithCloud(imageBytes: ByteArray, block: TranslatedBlock): CloudRetryResult {
+    suspend fun retryBlockWithCloud(imageBytes: ByteArray, block: TranslatedBlock): CloudRetryResult =
+        BitmapRegionPageImage(imageBytes).use { retryBlockWithCloud(it, block) }
+
+    /** [retryBlockWithCloud] on any [PageImage]; [block] is in its full-image pixels. */
+    suspend fun retryBlockWithCloud(image: PageImage, block: TranslatedBlock): CloudRetryResult {
         val from = translationPreferences.autoTranslateSourceLanguage.get()
         val to = translationPreferences.autoTranslateTargetLanguage.get()
         val engine = retryEngineFor(from)
@@ -362,20 +383,11 @@ class PageTranslator(
             val padY = (bounds.height() * BLOCK_PADDING).toInt().coerceAtLeast(6)
             val crop = android.graphics.Rect(bounds).apply { inset(-padX, -padY) }
 
-            val info = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size, info)
-            if (!crop.intersect(android.graphics.Rect(0, 0, info.outWidth, info.outHeight))) {
+            if (!crop.intersect(android.graphics.Rect(0, 0, image.width, image.height))) {
                 return CloudRetryResult.NoText
             }
 
-            @Suppress("DEPRECATION")
-            val decoder = android.graphics.BitmapRegionDecoder
-                .newInstance(imageBytes, 0, imageBytes.size, false)
-            val decoded = try {
-                decoder.decodeRegion(crop, BitmapFactory.Options())
-            } finally {
-                decoder.recycle()
-            } ?: return CloudRetryResult.NoText
+            val decoded = image.decodeRegion(crop) ?: return CloudRetryResult.NoText
 
             try {
                 cloudRecognizer.recognize(engine, decoded, from)?.joinToString(" ") { it.text }?.trim()
@@ -402,18 +414,12 @@ class PageTranslator(
      * **full-image** coordinates.
      */
     private suspend fun recognizeBand(
-        imageBytes: ByteArray,
+        image: PageImage,
         band: android.graphics.Rect,
         engine: OcrEngine,
         language: TranslationSourceLanguage,
     ): RecognitionResult {
-        @Suppress("DEPRECATION")
-        val decoder = android.graphics.BitmapRegionDecoder.newInstance(imageBytes, 0, imageBytes.size, false)
-        val decoded = try {
-            decoder.decodeRegion(band, BitmapFactory.Options())
-        } finally {
-            decoder.recycle()
-        } ?: return RecognitionResult(emptyList(), language)
+        val decoded = image.decodeRegion(band) ?: return RecognitionResult(emptyList(), language)
 
         // Comic lettering is stylised and often small on the page; enlarging
         // and hardening the contrast before OCR is what turns "swolos manshe"
