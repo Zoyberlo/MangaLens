@@ -212,3 +212,17 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
   `upstream/main` still has `ic_mihon.xml`.
 - **Files a fix would touch:** [`fork-vs-upstream.md`](./fork-vs-upstream.md).
 - **Status:** open.
+
+### DEF-11 — `pref_translate_original_first_summary` is defined twice (2026-12-20)
+
+- **What:** `i18n/src/commonMain/moko-resources/base/strings_mangalens.xml`
+  has two `<string name="pref_translate_original_first_summary">` entries with
+  different text ("Recognized blocks appear untranslated; tap + on one…" and
+  "Selections show recognized text untranslated; tap a block's +…"). Which one
+  the settings screen shows depends on how moko-resources merges duplicates.
+- **Evidence:** `grep -n pref_translate_original_first_summary
+  i18n/src/commonMain/moko-resources/base/strings_mangalens.xml` gives lines 129
+  and 130. Found in passing by the WebGPU translation work; not checked which
+  text the app shows.
+- **Files a fix would touch:** `strings_mangalens.xml` (keep one entry).
+- **Status:** open.
