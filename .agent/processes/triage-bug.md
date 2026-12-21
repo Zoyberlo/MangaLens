@@ -32,17 +32,21 @@ Otherwise, live:
 adb logcat --pid $(adb shell pidof app.mangalens.dev)
 ```
 
-Every "Translate area" ends in one INFO line, `Translate area: <outcome>, <n> ms;
-<manga> - <chapter>, page <n>, selection <rect>`, so a reported moment can be
-found by its time and the page opened again to reproduce it. Before it, in
-order:
+Every "Translate area" ends in one INFO line, `Translate area: <outcome>, first
+box <n> ms, <n> ms; <manga> - <chapter>, page <n>, selection <rect>`, so a
+reported moment can be found by its time and the page opened again to
+reproduce it. "first box" is when the overlay drew its first box; the panel
+shows everything at once and has none. Before it, in order:
 
 - `region read: ...` (DEBUG) — what recognition read, block by block; `(?)`
   marks a reading with words the dictionary does not know;
 - `No text: <reason>` — which check produced a "No text recognized" toast,
   including what the recognizer saw around the selection;
-- `Translated via <provider>: '<source>' -> '<result>'` (DEBUG), or
+- `Google translated <n> texts in one request` (DEBUG), then per block
+  `Translated via <provider>: '<source>' -> '<result>'` (DEBUG), or
   `(cached)` when the answer came from the cache rather than a provider;
+  `Google answered <n> lines for <m> texts: asking one by one` (WARN) when the
+  batched answer could not be split back;
 - `No translation for '<source>'` and `Area translation failed: <reason>` —
   what lies behind a "Translation failed" toast.
 
@@ -54,9 +58,12 @@ for the process (ML Kit, ONNX, OkHttp) are in `system-<date>.log` beside it.
 
 Provider and recognizer failures log at WARN with their own prefixes:
 `OCR warm-up failed`, `Text recognition failed`, `Translation failed for block`,
-`Lingva translation failed on <instance>`, `Google translation failed`,
-`DeepL translation failed`, `MyMemory refused`, `<provider> returned the source
-untranslated`, `Speech recognition error <code>`.
+`Lingva translation failed on <instance>: <kind>`, `Google translation failed:
+<kind>`, `DeepL translation failed`, `MyMemory translation failed: <kind>`,
+`MyMemory refused`, `<provider> returned the source untranslated`, `Speech
+recognition error <code>`. `<kind>` is `HTTP <code>`, `timeout` or the
+exception's name: `HTTP 429` from Google is the refusal others report from its
+`client=gtx` endpoint (seen here once, 2026-12-21, on a word lookup).
 
 **Noise to skip.** `E/ExtensionLoader: Extension package is not found (<pkg>)`
 naming an app that is no extension (`com.google.android.apps.maps`,

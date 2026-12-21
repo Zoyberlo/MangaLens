@@ -72,11 +72,20 @@ Upstream call-outs are listed in `context/fork-vs-upstream.md`.
 6. **Merge** — `mergeBlocks()` unions blocks whose gap is under ~one line height,
    so a multi-line bubble is translated as one sentence (Japanese vertical columns
    are ordered right-to-left).
-7. **Translate** — `TextTranslator.translate()` normalizes the text, checks the LRU
-   cache, then calls the configured provider. Blocks run 4-at-a-time
-   (`Semaphore`).
+7. **Translate** — `TextTranslator.translateAll()` normalizes each block's text
+   and checks the caches. With Auto or Google, the blocks not cached go to
+   Google in **one request** (`GoogleBatch`: joined with a newline, at most 1500
+   characters or 8000 URL-encoded bytes a request). A block Google does not
+   settle, and every block of the other providers, is translated on its own,
+   4 at a time (`Semaphore`). Each block is reported the moment it is final.
 8. **Draw** — `ReaderPageImageView.setTranslation()` attaches/updates a
-   `TranslationOverlayView`, invalidated on every scale/center change.
+   `TranslationOverlayView`, invalidated on every scale/center change. In
+   overlay display the binder draws the boxes ready so far each time another
+   block is final (`PageTranslator.previewOverlay`), checking first that the
+   holder still shows that page; the overlay cache gets only the final set. The
+   panel and original-first mode show once, at the end. The INFO line gives the
+   time to the first box and the total: `Translate area: 10 blocks, …, first box
+   1838 ms, 1930 ms`.
 
 ## WebGPU reader (panel only)
 
@@ -131,14 +140,16 @@ On every bump of `webgpuviewer` or `imagedecoder`, or a Mihon merge that touches
 
 | Value | Notes |
 |-------|-------|
-| `AUTO` | Google → Lingva → MyMemory, first real answer wins. Records which one worked in `TextTranslator.lastAutoProvider`, shown in settings as "Auto (Google)". The source handed back (`OcrText.isUntranslated`) walks on down the chain and stands only if every provider echoes, except **one word echoed by Google**, taken at once as a name or a sound effect (`OcrText.isSingleWord`). An answer with no letters (`OcrText.isLetterlessAnswer`) is skipped. Why: `decisions.md`. |
+| `AUTO` | Google → Lingva → MyMemory, first real answer wins. A page's blocks go to Google in one request, and only the blocks it fails go on to Lingva and MyMemory, one by one. Records which one worked in `TextTranslator.lastAutoProvider`, shown in settings as "Auto (Google)". The source handed back (`OcrText.isUntranslated`) walks on down the chain and stands only if every provider echoes, except **one word echoed by Google**, taken at once as a name or a sound effect (`OcrText.isSingleWord`). An answer with no letters (`OcrText.isLetterlessAnswer`) is skipped. Why: `decisions.md`. |
 | `GOOGLE` | Keyless `translate.googleapis.com/translate_a/single` (`client=gtx`). Unofficial. |
 | `DEEPL` | Needs `TranslationPreferences.deeplApiKey`. Host is `api-free.deepl.com` when the key ends in `:fx`, else `api.deepl.com`. Disabled in the UI until a key exists, and falls back to `AUTO` if selected without one. |
 | `LINGVA` | Public Lingva instances; a failing instance is skipped for 5 minutes. |
 | `MYMEMORY` | Slow but keyless fallback. |
 
-The OkHttp client is `NetworkHelper.client` with an **8s call timeout** so a dead
-instance fails fast.
+The OkHttp client is `NetworkHelper.client` with an **8s call timeout** for
+Google and DeepL, and **2.5 s** for Lingva and MyMemory (`fallbackClient`), which
+are asked only after Google failed a block, so a dead instance costs the page
+little. A failure logs its kind: `HTTP 429`, `timeout`, or the exception's name.
 
 An answer with no letters for a source with letters is no translation from any
 provider, the one the user chose included: MyMemory answered "." for the sound
@@ -243,8 +254,8 @@ reading with `(?)`. Elsewhere every block counts as confident. A confident
 translation of an unreadable bubble is worse than none — "COWVE duST VEARNED"
 became a fluent, wrong Ukrainian sentence before this signal existed.
 
-**Echoes are dropped.** After translating, `PageTranslator.translateRegion`
-drops a block whose translation is its own text handed back when the block is
+**Echoes are dropped.** As each block's translation is final, and before it is
+drawn, `PageTranslator` drops a block whose translation is its own text handed back when the block is
 not confident (a watermark, lettering in the art read as noise) or when it is
 one word, whatever its confidence (a name or a sound effect: the box would only
 repeat the word under it). The log says `Dropped unreadable '…'` or `Dropped one

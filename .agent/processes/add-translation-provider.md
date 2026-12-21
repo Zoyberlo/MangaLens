@@ -41,31 +41,36 @@ Rules that matter here:
 
 - **Return `null` on failure, never throw** — the caller treats `null` as "try the
   next provider".
-- Use the class's `client` (8s call timeout), `GET`/`POST` from
-  `eu.kanade.tachiyomi.network`, and `awaitSuccess()`.
+- Use the class's `client` (8 s call timeout) for a provider asked first, or
+  `fallbackClient` (2.5 s) for one asked only after Google failed a text, as
+  Lingva and MyMemory are; `GET`/`POST` from `eu.kanade.tachiyomi.network`, and
+  `awaitSuccess()`. Log a failure with `failureKind(e)` (`HTTP 429`, `timeout`).
 - Parse with `@Serializable` response classes and `parseAs<T>()`; for
   irregular JSON (like Google's array-of-arrays) use
   `json.parseToJsonElement(...)`.
-- Do not normalize the text yourself — `translate()` already did.
+- Do not normalize the text yourself — `translate()` and `translateAll()`
+  already did.
 
 ## 3. Wire it into the dispatch
 
-```kotlin
-val result = when (selectedProvider) {
-    TranslationProvider.AUTO -> ...
-    TranslationProvider.MYNEWONE -> translateViaMyNewOne(trimmed, from, to)
-    ...
-}
-```
-
-If it belongs in the `AUTO` chain, add it there **and** record the winner:
+`translateWith` is the one dispatch, for single texts (`translate`) and for a
+page's texts (`translateAll`) alike:
 
 ```kotlin
-?: translateViaMyNewOne(trimmed, from, to)
-    ?.also { lastAutoProvider.value = TranslationProvider.MYNEWONE }
+TranslationProvider.MYNEWONE -> translateViaMyNewOne(text, from, to)
 ```
 
-Order the chain fastest/most-reliable first.
+If it belongs in the `AUTO` chain, add it to the list in
+`translateAutomatically`; the loop records the winner in `lastAutoProvider` and
+applies the echo and no-letters rules to every provider in it:
+
+```kotlin
+TranslationProvider.MYNEWONE to { translateViaMyNewOne(text, from, to) },
+```
+
+Order the chain fastest/most-reliable first. Only Google is asked for a whole
+page at once (`GoogleBatch`); any other provider is asked one text at a time, so
+a provider that can take several texts needs its own batch, like Google's.
 
 ## 4. If it needs a key or other config
 
@@ -74,7 +79,7 @@ Order the chain fastest/most-reliable first.
 2. Read it inside the provider method; return `null` and log when it is missing.
 3. Gate the UI: disable the chip in `TranslationSettingsPage.kt` and filter the
    entry out of the list in `SettingsTranslationScreen.kt` — copy the DeepL pattern.
-4. Add the fallback in `translate()` so a stale selection degrades to `AUTO`
+4. Add the fallback in `providerFor()` so a stale selection degrades to `AUTO`
    instead of failing every request.
 5. New strings go in `i18n/.../base/strings.xml`.
 

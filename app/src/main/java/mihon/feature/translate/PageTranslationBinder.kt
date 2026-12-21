@@ -80,6 +80,7 @@ class PageTranslationBinder(
         val where = describePlace(key)
         scope.launch(Dispatchers.IO) {
             val started = System.currentTimeMillis()
+            var firstBoxMs: Long? = null
             val result = try {
                 val bytes = pageBytes() ?: return@launch
                 val region = Rect(
@@ -88,13 +89,23 @@ class PageTranslationBinder(
                     sourceRect.right.toInt(),
                     sourceRect.bottom.toInt(),
                 )
-                pageTranslator.translateRegion(bytes, region, sourceWidth)
+                // Each box is drawn the moment its block is final, so one slow
+                // block no longer holds up the page
+                pageTranslator.translateRegion(bytes, region, sourceWidth) { ready ->
+                    withContext(Dispatchers.Main) {
+                        if (pageKey() == key) {
+                            if (firstBoxMs == null) firstBoxMs = System.currentTimeMillis() - started
+                            view.setTranslation(pageTranslator.previewOverlay(key, ready))
+                        }
+                    }
+                }
             } catch (e: Exception) {
                 logcat(LogPriority.WARN, e)
                 RegionTranslateResult.Failed
             }
             logcat(LogPriority.INFO) {
-                "Translate area: ${result.describe()}, ${System.currentTimeMillis() - started} ms; " +
+                val firstBox = firstBoxMs?.let { "first box $it ms, " }.orEmpty()
+                "Translate area: ${result.describe()}, $firstBox${System.currentTimeMillis() - started} ms; " +
                     "$where, selection ${sourceRect.toShortString()} of $sourceWidth px wide"
             }
             withContext(Dispatchers.Main) { showRegionResult(key, result) }
@@ -116,7 +127,10 @@ class PageTranslationBinder(
                 if (translationPreferences.translateResultDisplay.get() == TranslateResultDisplay.PANEL) {
                     activity.showTranslationResult(result.translation)
                 } else {
-                    view.setTranslation(pageTranslator.storeOverlay(key, result.translation))
+                    // Stored for its page either way; drawn only while this
+                    // holder still shows that page, never on a recycled one
+                    val merged = pageTranslator.storeOverlay(key, result.translation)
+                    if (pageKey() == key) view.setTranslation(merged)
                 }
             }
             RegionTranslateResult.NoText -> activity.toast(MR.strings.translate_selection_no_text)

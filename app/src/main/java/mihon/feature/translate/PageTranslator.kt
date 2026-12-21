@@ -3,11 +3,8 @@ package mihon.feature.translate
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 
@@ -133,8 +130,9 @@ class PageTranslator(
         imageBytes: ByteArray,
         region: android.graphics.Rect,
         regionSpaceWidth: Int,
+        onShown: (suspend (PageTranslation) -> Unit)? = null,
     ): RegionTranslateResult = BitmapRegionPageImage(imageBytes).use { image ->
-        translateRegion(image, region, regionSpaceWidth)
+        translateRegion(image, region, regionSpaceWidth, onShown = onShown)
     }
 
     /**
@@ -142,12 +140,19 @@ class PageTranslator(
      * region is rescaled into. [display] decides original-first: it applies
      * only to the overlay, so a caller that always shows the panel (the WebGPU
      * reader) passes [TranslateResultDisplay.PANEL] whatever the setting says.
+     *
+     * [onShown] gets the blocks ready so far, in reading order, each time one
+     * more is final, so the overlay can draw a box without waiting for the
+     * slowest. Only for the overlay with translations shown at once: the panel
+     * and original-first mode show the result once, at the end. A block the
+     * filters drop is never in it.
      */
     suspend fun translateRegion(
         image: PageImage,
         region: android.graphics.Rect,
         regionSpaceWidth: Int,
         display: TranslateResultDisplay = translationPreferences.translateResultDisplay.get(),
+        onShown: (suspend (PageTranslation) -> Unit)? = null,
     ): RegionTranslateResult {
         if (regionSpaceWidth <= 0) return noText("the page has no measured width yet")
         val from = translationPreferences.autoTranslateSourceLanguage.get()
@@ -273,23 +278,12 @@ class PageTranslator(
             )
         }
 
-        val translated = translateBlocks(candidates, recognizedLanguage, to)
-        // A block that comes back as itself is dropped in two cases. No
-        // dictionary knows it and no provider could translate it: a watermark
-        // ("ARVENSCANS.COM") or lettering in the art read as noise. Or it is
-        // one word, a name or a sound effect, whatever its confidence: a box
-        // that repeats the word under it adds nothing and hides the art.
-        val blocks = translated.filterNot { block ->
-            if (!OcrText.isUntranslated(block.sourceText, block.translatedText)) return@filterNot false
-            val why = when {
-                !block.confident -> "unreadable"
-                OcrText.isSingleWord(block.sourceText) -> "one untranslated word"
-                else -> return@filterNot false
-            }
-            logcat(LogPriority.DEBUG) { "Dropped $why '${block.sourceText}'" }
-            true
+        val shown = onShown.takeIf { display == TranslateResultDisplay.OVERLAY }
+        val translated = translateBlocks(candidates, recognizedLanguage, to) { ready ->
+            shown?.invoke(PageTranslation(imageWidth, imageHeight, ready))
         }
-        if (blocks.isEmpty() && translated.isNotEmpty()) {
+        val blocks = translated.kept
+        if (blocks.isEmpty() && translated.translatedCount > 0) {
             return noText("only text that came back untranslated in the selection")
         }
         if (blocks.isEmpty()) return failed("no block could be translated")
@@ -590,31 +584,59 @@ class PageTranslator(
         }
     }
 
+    /** The blocks worth showing, in reading order, and how many got any translation. */
+    private class TranslatedBlocks(val kept: List<TranslatedBlock>, val translatedCount: Int)
+
+    /**
+     * Translates the blocks through [TextTranslator.translateAll] and filters
+     * each as soon as its translation is final; [onReady] gets the kept blocks
+     * so far, in reading order, after each one kept. Calls to it never overlap,
+     * so a later set never arrives before an earlier one.
+     */
     private suspend fun translateBlocks(
         recognized: List<RecognizedBlock>,
         from: TranslationSourceLanguage,
         to: String,
-    ): List<TranslatedBlock> = coroutineScope {
-        val semaphore = Semaphore(MAX_PARALLEL_TRANSLATIONS)
+        onReady: suspend (List<TranslatedBlock>) -> Unit,
+    ): TranslatedBlocks {
         // The other blocks of the selection serve as translation context
         // (consumed by DeepL; harmless for the other providers)
         val pageContext = recognized.joinToString("\n") { it.text }.take(MAX_CONTEXT_CHARS)
-        recognized
-            .map { block ->
-                async {
-                    semaphore.withPermit {
-                        val translated = try {
-                            translator.translate(block.text, from.langCode, to, pageContext)
-                        } catch (e: Exception) {
-                            logcat(LogPriority.WARN, e) { "Translation failed for block" }
-                            null
-                        }
-                        translated?.let { TranslatedBlock(block.text, it, block.bounds, block.confident) }
-                    }
+        val kept = arrayOfNulls<TranslatedBlock>(recognized.size)
+        var translatedCount = 0
+        val lock = Mutex()
+        translator.translateAll(recognized.map { it.text }, from.langCode, to, pageContext) { index, translation ->
+            if (translation == null) return@translateAll
+            val source = recognized[index]
+            val block = TranslatedBlock(source.text, translation, source.bounds, source.confident)
+            lock.withLock {
+                translatedCount++
+                if (dropReason(block) == null) {
+                    kept[index] = block
+                    onReady(kept.filterNotNull())
                 }
             }
-            .awaitAll()
-            .filterNotNull()
+        }
+        return TranslatedBlocks(kept.filterNotNull(), translatedCount)
+    }
+
+    /**
+     * Why a translated block is not worth a box, or null when it is. A block
+     * that comes back as itself is dropped in two cases. No dictionary knows it
+     * and no provider could translate it: a watermark ("ARVENSCANS.COM") or
+     * lettering in the art read as noise. Or it is one word, a name or a sound
+     * effect, whatever its confidence: a box that repeats the word under it
+     * adds nothing and hides the art.
+     */
+    private fun dropReason(block: TranslatedBlock): String? {
+        if (!OcrText.isUntranslated(block.sourceText, block.translatedText)) return null
+        val why = when {
+            !block.confident -> "unreadable"
+            OcrText.isSingleWord(block.sourceText) -> "one untranslated word"
+            else -> return null
+        }
+        logcat(LogPriority.DEBUG) { "Dropped $why '${block.sourceText}'" }
+        return why
     }
 
     // region Overlay restore cache
@@ -628,9 +650,20 @@ class PageTranslator(
      * Merges [translation] into the stored overlay for [pageKey] and returns
      * the merged result (several selections on one page accumulate).
      */
-    fun storeOverlay(pageKey: String, translation: PageTranslation): PageTranslation {
+    fun storeOverlay(pageKey: String, translation: PageTranslation): PageTranslation =
+        mergedOverlay(pageKey, translation).also { overlayCache.put(pageKey, it) }
+
+    /**
+     * What [storeOverlay] would return, without storing it: the boxes drawn
+     * while a selection's blocks are still arriving. Only the final set is
+     * stored.
+     */
+    fun previewOverlay(pageKey: String, translation: PageTranslation): PageTranslation =
+        mergedOverlay(pageKey, translation)
+
+    private fun mergedOverlay(pageKey: String, translation: PageTranslation): PageTranslation {
         val existing = overlayCache.get(pageKey)
-        val merged = if (
+        return if (
             existing != null &&
             existing.imageWidth == translation.imageWidth &&
             existing.imageHeight == translation.imageHeight
@@ -652,8 +685,6 @@ class PageTranslator(
         } else {
             translation
         }
-        overlayCache.put(pageKey, merged)
-        return merged
     }
 
     private fun android.graphics.Rect.asTextBox() = TextBox(left, top, right, bottom)
@@ -676,7 +707,6 @@ class PageTranslator(
         private const val BAND_OVERLAP_PX = 160
 
         private const val MAX_BLOCKS_PER_PAGE = 24
-        private const val MAX_PARALLEL_TRANSLATIONS = 4
         private const val MAX_CONTEXT_CHARS = 1500
         private const val OVERLAY_CACHE_SIZE = 30
 

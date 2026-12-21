@@ -201,6 +201,61 @@ skipped for 5 minutes.
 **Why:** The shared `NetworkHelper` client allows 2 minutes per call. With several
 blocks per selection, one dead public instance made the whole feature feel broken.
 
+Refinement (2026-12-21): Lingva and MyMemory time out after **2.5 s**
+(`fallbackClient`); Google and DeepL keep 8 s. The fallbacks are asked one block
+at a time, only after Google failed that block, while the page waits on them:
+lingva.ml's 8 s timeout was most of a 12.8 s page (DEF-16). Google keeps 8 s
+because it now carries the whole page in one request.
+**Don't:** Ask the fallbacks in parallel or hedge them with a second request to
+save more time. MyMemory's anonymous daily quota is small, and spending it on
+races would leave nothing for the blocks that need it.
+
+## A page's texts go to Google in one request
+
+**What:** `TextTranslator.translateAll` sends every block of a selection that is
+not cached to Google together: joined with a newline, split back by it
+(`GoogleBatch`), one request per 1500 source characters or 8000 URL-encoded
+bytes. Each block is then judged alone by the Auto chain's rules: an answer
+with no letters, no answer, or a sentence handed back sends that block on to
+Lingva and MyMemory by itself; one word handed back stands. An answer with the
+wrong number of lines sends every block of that request one by one, as before.
+Each block is cached under its own key. DeepL, Lingva and MyMemory stay one
+request per block.
+**Why:** One request per block, four at a time, cost page 25 of the test manga
+ten requests in three waves, about 0.6 s a wave on the owner's network. One
+request carries the page in ~0.1–0.3 s. Checked against the real endpoint on
+2026-12-21: ten blocks came back as ten lines, word for word the translations
+they got one by one, including a sentence cut across two blocks, and `THE'` was
+echoed as it is alone. The endpoint took a 14 KB request and answered HTTP 400
+to a 19 KB one, so the byte cap keeps Japanese (nine bytes a character) well
+inside it; 1500 characters is the size others send to the same endpoint.
+**Don't:** Change the separator without checking the new one against the
+endpoint: the newline is the one that was checked, and a marker that Google
+translates, moves or drops would put one bubble's text in another's box. Don't
+retry Google one by one after the batch request itself failed: every block
+would fail the same way. They go straight on down the chain.
+Reports say `translate_a/single?client=gtx` has answered HTTP 429 to many users
+since about 2026-09. It answered this phone with 429 once on 2026-12-21 (a word
+lookup) and normally three minutes later. A Google failure logs its kind (`HTTP
+429`, `timeout`); switching clients or backing off on 429 waits for that data.
+
+## Boxes appear as each block is final
+
+**What:** In overlay display, `PageTranslationBinder` draws the boxes ready so
+far each time one more block is final (`PageTranslator.translateRegion`'s
+`onShown`, merged through `previewOverlay`); the overlay cache gets only the
+final set. The panel, the WebGPU panel and original-first mode still show once,
+at the end.
+**Why:** The owner chose this over drawing every box with the original text
+first and swapping in translations: a slow block (a Lingva fallback) no longer
+holds up the page, and no box shows text that is about to change. The filters
+(unreadable, one-word echo, no letters) decide per block before it is drawn, so a
+dropped block never flashes on screen.
+**Don't:** Draw on the view without checking the holder's page key: a holder is
+recycled for another page while a translation is still running, and a late
+result would draw over the wrong page. The final result is stored for its page
+either way.
+
 ## The grayscale and contrast pass was removed: unproven, and measured harmful
 
 The grayscale + 1.6 contrast + upscale pass (`enhanceForOcr`) was credited with turning "swolos

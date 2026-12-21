@@ -6,12 +6,19 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.tachiyomi.network.GET
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.network.awaitSuccess
 import eu.kanade.tachiyomi.network.parseAs
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import logcat.LogPriority
@@ -23,7 +30,8 @@ import kotlin.coroutines.cancellation.CancellationException
 /**
  * Text translation through the configured provider, behind an in-memory LRU and
  * a disk cache. AUTO tries Google, then Lingva, then MyMemory, and takes the
- * first real translation; DeepL needs the user's key.
+ * first real translation; DeepL needs the user's key. A page's texts go to
+ * Google together ([translateAll]), and on alone only where Google failed them.
  */
 @Inject
 @SingleIn(AppScope::class)
@@ -48,11 +56,20 @@ class TextTranslator(
     /** Characters already spent on DeepL this month. */
     fun deeplUsedThisMonth(): Int = deeplQuota.used()
 
-    // Short call timeout: a dead Lingva instance should fail fast so the
-    // fallback chain stays responsive
+    // Short call timeout: the shared client allows two minutes. Google and
+    // DeepL keep 8 s; Google answers a whole page in one request
     private val client by lazy {
         networkHelper.client.newBuilder()
             .callTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+    }
+
+    // Lingva and MyMemory are asked one block at a time, only after Google
+    // failed it, while the page waits on them: a dead instance costs 2.5 s,
+    // not 8. No parallel or hedged requests: MyMemory's daily quota is small
+    private val fallbackClient by lazy {
+        networkHelper.client.newBuilder()
+            .callTimeout(FALLBACK_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
             .build()
     }
 
@@ -112,70 +129,169 @@ class TextTranslator(
     suspend fun translate(text: String, from: String, to: String, context: String? = null): String? {
         val trimmed = OcrText.normalizeForTranslation(text)
         if (trimmed.isEmpty() || from == to) return null
+        val key = cacheKey(trimmed, from, to)
+        cached(key, trimmed)?.let { return it }
+        val provider = providerFor(trimmed)
+        return remember(key, trimmed, provider, from, to, translateWith(provider, trimmed, from, to, context))
+    }
 
-        val key = "$from:$to:${trimmed.lowercase()}"
-        // Logged because a cached answer survives fixes to the providers: a
-        // bubble re-tested after a change can still show the old result
+    /**
+     * Translates a page's [texts], calling [onEach] with each one's index and
+     * translation (null: none) the moment it is final, so a slow text holds up
+     * no other. Cached texts come first, at once.
+     *
+     * With Auto or Google, the rest go to Google together: one request per
+     * [GoogleBatch.chunks], split back by line. A text Google does not settle
+     * there (no answer, no letters, or a sentence handed back) goes on alone
+     * down the chain, as [translate] would take it; so does every text when the
+     * answer has the wrong number of lines, and every text of the other
+     * providers. Those run at most [MAX_PARALLEL_TEXTS] at a time.
+     *
+     * [onEach] may run on several threads at once, and once per index.
+     */
+    suspend fun translateAll(
+        texts: List<String>,
+        from: String,
+        to: String,
+        context: String? = null,
+        onEach: suspend (index: Int, translation: String?) -> Unit,
+    ) = coroutineScope {
+        val trimmed = texts.map(OcrText::normalizeForTranslation)
+        val waiting = mutableListOf<Int>()
+        trimmed.forEachIndexed { index, text ->
+            if (text.isEmpty() || from == to) {
+                onEach(index, null)
+            } else {
+                val hit = cached(cacheKey(text, from, to), text)
+                if (hit != null) onEach(index, hit) else waiting += index
+            }
+        }
+        val providers = waiting.associateWith { providerFor(trimmed[it]) }
+        val viaGoogle = waiting.filter {
+            providers.getValue(it) == TranslationProvider.AUTO || providers.getValue(it) == TranslationProvider.GOOGLE
+        }
+        val semaphore = Semaphore(MAX_PARALLEL_TEXTS)
+
+        // One text on its own; [google] is Google's answer when the batch
+        // already brought it
+        fun launchAlone(index: Int, google: (suspend () -> String?)? = null) {
+            launch {
+                val text = trimmed[index]
+                val provider = providers.getValue(index)
+                val askGoogle = google ?: { translateViaGoogle(text, from, to) }
+                val result = try {
+                    semaphore.withPermit { translateWith(provider, text, from, to, context, askGoogle) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logcat(LogPriority.WARN, e) { "Translation failed for '$text'" }
+                    null
+                }
+                onEach(index, remember(cacheKey(text, from, to), text, provider, from, to, result))
+            }
+        }
+
+        val batched = viaGoogle.toSet()
+        waiting.filterNot { it in batched }.forEach { launchAlone(it) }
+        GoogleBatch.chunks(viaGoogle.map { trimmed[it] }).forEach { chunk ->
+            val indices = chunk.map { viaGoogle[it] }
+            launch {
+                val answers = translateViaGoogleBatch(indices.map { trimmed[it] }, from, to)
+                if (answers == null) {
+                    indices.forEach { launchAlone(it) }
+                } else {
+                    indices.forEachIndexed { position, index -> launchAlone(index) { answers[position] } }
+                }
+            }
+        }
+    }
+
+    private fun cacheKey(text: String, from: String, to: String) = "$from:$to:${text.lowercase()}"
+
+    /**
+     * The cached translation of [text], from memory or disk. Logged because a
+     * cached answer survives fixes to the providers: a bubble re-tested after
+     * a change can still show the old result.
+     */
+    private fun cached(key: String, text: String): String? {
         cache.get(key)?.let {
-            if (!isStaleLetterless(trimmed, it)) {
-                logcat(LogPriority.DEBUG) { "Translated (cached): '$trimmed' -> '$it'" }
+            if (!isStaleLetterless(text, it)) {
+                logcat(LogPriority.DEBUG) { "Translated (cached): '$text' -> '$it'" }
                 return it
             }
         }
         diskGet(key)?.let {
-            if (!isStaleLetterless(trimmed, it)) {
-                logcat(LogPriority.DEBUG) { "Translated (disk cache): '$trimmed' -> '$it'" }
+            if (!isStaleLetterless(text, it)) {
+                logcat(LogPriority.DEBUG) { "Translated (disk cache): '$text' -> '$it'" }
                 cache.put(key, it)
                 return it
             }
         }
+        return null
+    }
 
-        val selectedProvider = translationPreferences.translationProvider.get()
-            .let {
-                // A DeepL selection that cannot run — no key, or the monthly
-                // character budget is spent — falls back to the automatic chain
-                if (it == TranslationProvider.DEEPL &&
-                    (translationPreferences.deeplApiKey.get().isBlank() || !deeplQuota.canSpend(trimmed.length))
-                ) {
-                    TranslationProvider.AUTO
-                } else {
-                    it
-                }
-            }
+    /**
+     * The provider that translates [text]: the chosen one, except that a DeepL
+     * selection that cannot run (no key, or the monthly character budget is
+     * spent) falls back to the automatic chain.
+     */
+    private fun providerFor(text: String): TranslationProvider {
+        val chosen = translationPreferences.translationProvider.get()
+        val deeplUnusable = translationPreferences.deeplApiKey.get().isBlank() || !deeplQuota.canSpend(text.length)
+        return if (chosen == TranslationProvider.DEEPL && deeplUnusable) TranslationProvider.AUTO else chosen
+    }
 
-        val result = when (selectedProvider) {
-            TranslationProvider.AUTO -> translateAutomatically(trimmed, from, to)
-            TranslationProvider.GOOGLE -> translateViaGoogle(trimmed, from, to)
-            TranslationProvider.DEEPL -> translateViaDeepL(trimmed, from, to, context)
-            TranslationProvider.LINGVA -> translateViaLingva(trimmed, from, to)
-            TranslationProvider.MYMEMORY -> translateViaMyMemory(trimmed, from, to)
-        }?.takeUnless { answer ->
-            // The Auto chain already skips these; a provider the user chose
-            // has no one to fall back to, so its dot is simply no translation
-            OcrText.isLetterlessAnswer(trimmed, answer).also { letterless ->
-                if (letterless) {
-                    logcat(LogPriority.WARN) {
-                        "${selectedProvider.displayName} answered '$answer' for '$trimmed', no letters: ignored"
-                    }
+    /**
+     * [text] through [provider], uncached. [google] is how Google's answer is
+     * had: a request of its own, unless a batch already brought it.
+     */
+    private suspend fun translateWith(
+        provider: TranslationProvider,
+        text: String,
+        from: String,
+        to: String,
+        context: String?,
+        google: suspend () -> String? = { translateViaGoogle(text, from, to) },
+    ): String? = when (provider) {
+        TranslationProvider.AUTO -> translateAutomatically(text, from, to, google)
+        TranslationProvider.GOOGLE -> google()
+        TranslationProvider.DEEPL -> translateViaDeepL(text, from, to, context)
+        TranslationProvider.LINGVA -> translateViaLingva(text, from, to)
+        TranslationProvider.MYMEMORY -> translateViaMyMemory(text, from, to)
+    }?.takeUnless { answer ->
+        // The Auto chain already skips these; a provider the user chose
+        // has no one to fall back to, so its dot is simply no translation
+        OcrText.isLetterlessAnswer(text, answer).also { letterless ->
+            if (letterless) {
+                logcat(LogPriority.WARN) {
+                    "${provider.displayName} answered '$answer' for '$text', no letters: ignored"
                 }
             }
         }
+    }
 
+    /** Logs which provider said what, caches a translation, and returns it. */
+    private fun remember(
+        key: String,
+        text: String,
+        provider: TranslationProvider,
+        from: String,
+        to: String,
+        result: String?,
+    ): String? {
         if (result != null) {
             // Which provider said what: a wrong word in a bubble cannot be
             // traced to Google or MyMemory after the fact otherwise
             val via = when {
-                selectedProvider != TranslationProvider.AUTO -> selectedProvider.displayName
-                OcrText.isUntranslated(trimmed, result) -> "Auto, untranslated"
+                provider != TranslationProvider.AUTO -> provider.displayName
+                OcrText.isUntranslated(text, result) -> "Auto, untranslated"
                 else -> lastAutoProvider.value?.displayName ?: "Auto"
             }
-            logcat(LogPriority.DEBUG) { "Translated via $via: '$trimmed' -> '$result'" }
+            logcat(LogPriority.DEBUG) { "Translated via $via: '$text' -> '$result'" }
             cache.put(key, result)
             diskPut(key, result)
         } else {
-            logcat(LogPriority.WARN) {
-                "No translation for '$trimmed' ($from to $to, ${selectedProvider.displayName})"
-            }
+            logcat(LogPriority.WARN) { "No translation for '$text' ($from to $to, ${provider.displayName})" }
         }
         return result
     }
@@ -236,9 +352,14 @@ class TextTranslator(
      * in MyMemory's "." for `THE'`. An answer with no letters is no answer at
      * all, and the chain goes on past it.
      */
-    private suspend fun translateAutomatically(text: String, from: String, to: String): String? {
+    private suspend fun translateAutomatically(
+        text: String,
+        from: String,
+        to: String,
+        google: suspend () -> String?,
+    ): String? {
         val chain = listOf<Pair<TranslationProvider, suspend () -> String?>>(
-            TranslationProvider.GOOGLE to { translateViaGoogle(text, from, to) },
+            TranslationProvider.GOOGLE to google,
             TranslationProvider.LINGVA to { translateViaLingva(text, from, to) },
             TranslationProvider.MYMEMORY to { translateViaMyMemory(text, from, to) },
         )
@@ -268,27 +389,62 @@ class TextTranslator(
      * Unofficial keyless Google Translate endpoint (the same one browser
      * extensions use). Fast and reliable, but not an official API.
      */
-    private suspend fun translateViaGoogle(text: String, from: String, to: String): String? {
+    private suspend fun translateViaGoogle(text: String, from: String, to: String): String? =
+        requestGoogle(text, from, to)?.takeIf { it.isNotBlank() }
+
+    /**
+     * Several texts in one Google request ([GoogleBatch]): one answer per text,
+     * null where Google gave none. Every one is null when the request failed,
+     * as each would have alone. The whole is null when the answer has a
+     * different number of lines: then nothing says which line is whose.
+     */
+    private suspend fun translateViaGoogleBatch(texts: List<String>, from: String, to: String): List<String?>? {
+        if (texts.size == 1) return listOf(translateViaGoogle(texts.single(), from, to))
+        val answer = requestGoogle(GoogleBatch.join(texts), from, to) ?: return List(texts.size) { null }
+        val parts = GoogleBatch.split(answer, texts.size)
+        if (parts == null) {
+            logcat(LogPriority.WARN) {
+                "Google answered ${answer.lines().size} lines for ${texts.size} texts: asking one by one"
+            }
+        } else {
+            logcat(LogPriority.DEBUG) { "Google translated ${texts.size} texts in one request" }
+        }
+        return parts
+    }
+
+    /** Google's translation of [query], its segments joined; null when the request failed. */
+    private suspend fun requestGoogle(query: String, from: String, to: String): String? {
         return try {
             val url = "https://translate.googleapis.com/translate_a/single".toHttpUrl().newBuilder()
                 .addQueryParameter("client", "gtx")
                 .addQueryParameter("sl", from)
                 .addQueryParameter("tl", to)
                 .addQueryParameter("dt", "t")
-                .addQueryParameter("q", text)
+                .addQueryParameter("q", query)
                 .build()
             val body = client.newCall(GET(url)).awaitSuccess().body.string()
             json.parseToJsonElement(body)
                 .jsonArray[0]
                 .jsonArray
-                .joinToString("") { segment -> segment.jsonArray[0].jsonPrimitive.content }
-                .takeIf { it.isNotBlank() }
+                .joinToString("") { segment ->
+                    (segment.jsonArray.getOrNull(0) as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content.orEmpty()
+                }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logcat(LogPriority.WARN, e) { "Google translation failed" }
+            // Reports say this endpoint has answered 429 to many users since
+            // about 2026-09; the kind tells a refusal from a slow network
+            logcat(LogPriority.WARN, e) { "Google translation failed: ${failureKind(e)}" }
             null
         }
+    }
+
+    /** "HTTP 429", "timeout" or the exception's name: what a failed request ran into. */
+    private fun failureKind(e: Throwable): String {
+        val causes = generateSequence(e) { it.cause }.take(MAX_CAUSES).toList()
+        causes.firstNotNullOfOrNull { it as? HttpException }?.let { return "HTTP ${it.code}" }
+        if (causes.any { it is java.io.InterruptedIOException }) return "timeout"
+        return e::class.simpleName ?: "error"
     }
 
     /**
@@ -341,7 +497,7 @@ class TextTranslator(
                     .addPathSegment(to)
                     .addPathSegment(text)
                     .build()
-                val response = client.newCall(GET(url)).awaitSuccess()
+                val response = fallbackClient.newCall(GET(url)).awaitSuccess()
                 val translation = with(json) { response.parseAs<LingvaResponse>() }.translation
                 if (!translation.isNullOrBlank()) {
                     return translation
@@ -349,7 +505,7 @@ class TextTranslator(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logcat(LogPriority.WARN, e) { "Lingva translation failed on $instance" }
+                logcat(LogPriority.WARN, e) { "Lingva translation failed on $instance: ${failureKind(e)}" }
                 synchronized(instanceBackoffUntil) {
                     instanceBackoffUntil[instance] = System.currentTimeMillis() + INSTANCE_BACKOFF_MS
                 }
@@ -364,7 +520,7 @@ class TextTranslator(
                 .addQueryParameter("q", text)
                 .addQueryParameter("langpair", "$from|$to")
                 .build()
-            val response = client.newCall(GET(url)).awaitSuccess()
+            val response = fallbackClient.newCall(GET(url)).awaitSuccess()
             val parsed = with(json) { response.parseAs<MyMemoryResponse>() }
             // An exhausted daily quota still arrives as HTTP 200, with the
             // warning text in the translation field — shown as-is, it would put
@@ -382,7 +538,7 @@ class TextTranslator(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logcat(LogPriority.WARN, e) { "MyMemory translation failed" }
+            logcat(LogPriority.WARN, e) { "MyMemory translation failed: ${failureKind(e)}" }
             null
         }
     }
@@ -421,6 +577,9 @@ class TextTranslator(
         private const val DISK_CACHE_VERSION = 1
         private const val DISK_CACHE_SIZE_BYTES = 4L * 1024 * 1024
         private const val MAX_VARIANTS = 8
+        private const val FALLBACK_TIMEOUT_MS = 2500L
+        private const val MAX_PARALLEL_TEXTS = 4
+        private const val MAX_CAUSES = 8
 
         private val LINGVA_INSTANCES = listOf(
             "https://lingva.ml",
