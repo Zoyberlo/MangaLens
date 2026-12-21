@@ -64,7 +64,34 @@ they are ready.
    - the licence: reported MIT in AOSP, while upstream ukrhyph on CTAN is LPPL;
    - whether `StaticLayout` breaks at soft hyphens with hyphenation frequency
      NONE (the two reports disagree).
-4. **Later, decided by the set's results:**
+4. **Gemini translation on the user's own key** (the owner agreed the design
+   and the place in the queue, 2026-12-21):
+   - The Gemini key that already exists (`pref_gemini_api_key`, used today
+     for the recognition retry) also turns on translation. With a key, Auto
+     translates through Gemini; without one, through free Google as now. There
+     is no separate service choice.
+   - The whole page goes in one request, on top of the per-page batch, so
+     Gemini sees the context: names, gender, a sentence split across bubbles.
+   - It falls back to Google silently when Gemini fails, gives no answer in
+     about 5 s, or hits its daily quota.
+   - The model is chosen automatically, by the recognition path's logic. No
+     counters or limits on screen.
+   - Settings: Translation shows only Language, "Better translation: add a
+     Gemini key", Display, and "Advanced", which holds services, DeepL, limits
+     and recognition. The key dialog has one line ("Free, needs a Google
+     account"), an "Open AI Studio" button and a paste field. The key is
+     checked at once, with "Works" or what is wrong.
+   - Text only at first. Sending the block's image, so Gemini also fixes
+     misreads like WOLVED, is a later step: slower, and more quota.
+   - Facts as of 2026-12-21, from the aistudio.google.com docs:
+     - Free Flash-Lite models, no card needed, Ukraine supported.
+     - Daily limits per project; the numbers are only on the live dashboard.
+     - On the unpaid tier, Google may use the content to improve its products,
+       and human reviewers may read it. The app already says so.
+     - The terms allow only paid services for API clients made available to
+       users in the EEA, Switzerland or the UK. The app cannot check this; the
+       key's owner carries it.
+5. **Later, decided by the set's results:**
    - **ML Kit on-device translation:** ~30 MB per language, downloaded on
      demand, not in the APK, proprietary. Compare its en→uk quality with
      online Google on the set first.
@@ -137,7 +164,8 @@ users since about 2026-09 (eeeXun/gtt issue #43). It answered us on
   it translate directly would read for context (onomatopoeia, ALL-CAPS, split
   bubbles) but breaks the uniform "engine returns source text" contract and
   bypasses the translation cache. Worth revisiting once the transcription path
-  has been used in anger.
+  has been used in anger. Gemini translating recognized *text* is queued
+  ("Translation quality queue", item 4); sending it the image stays here.
 
 - **CI signing secrets — done, no longer pending.** `STORE_FILE_BASE64` /
   `STORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD` were uploaded 2026-08-03 and
