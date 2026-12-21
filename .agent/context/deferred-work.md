@@ -31,6 +31,70 @@ per-block on-demand translation) and More → Migrate from another app
 (`mihon.feature.migratefromapp`, manifest `<queries>` for Mihon-family
 packages, `.tachibk` folder scan → `RestoreBackupScreen`).
 
+## Translation quality queue (agreed 2026-12-21)
+
+The owner agreed this order after two web-research reports on DEF-14…16
+(2026-12-21; the reports are not in the repo, their key facts are here). It
+follows DEF-14/16 (`32a8d3505`) and faster page translation (in progress):
+one Google request per page, 2.5 s fallback timeouts, boxes shown as soon as
+they are ready.
+
+1. **A regression set and a debug view.** 20–30 pages with their ML Kit and
+   PP-OCRv5 output saved as fixtures (narrow bubbles, narration columns, sound
+   effects, a webtoon), the expected blocks written down, JVM tests on them.
+   A debug overlay with the line boxes, the clusters, the reading order and why
+   a block was dropped. It comes before 2 and 4: grouping tuned on one page
+   overfits that page.
+2. **DEF-15 without a model.**
+   - Flood-fill the white inside a bubble from each line: an own BFS on a
+     downscaled region, no OpenCV. Lines in one fill belong together. A fill
+     that touches the panel's edges, or is far larger than the text, means the
+     text is outside a bubble. The fill also bounds how far DEF-14 may widen a
+     box.
+   - Merge pairs of the original line boxes (union-find), never the grown
+     union box. Constraints: line heights within 1.3×, a shared axis, a
+     vertical gap under 0.9 of a line, nothing dark between the two.
+   - Rejoin a hyphenated word ("DANGER-" + "OUS") when the joined word is in
+     the dictionary, looking straight below the line even outside its block.
+3. **Ukrainian hyphenation with soft hyphens.** Insert U+00AD with a Liang
+   hyphenator over `hyph-uk.pat.txt` from AOSP
+   `external/hyphenation-patterns/TeX/uk`: words over 5 letters, at least 2
+   letters on each side. The system's own `hyph-uk` is most likely missing on
+   API 26–28. Verify first:
+   - the licence: reported MIT in AOSP, while upstream ukrhyph on CTAN is LPPL;
+   - whether `StaticLayout` breaks at soft hyphens with hyphenation frequency
+     NONE (the two reports disagree).
+4. **Later, decided by the set's results:**
+   - **ML Kit on-device translation:** ~30 MB per language, downloaded on
+     demand, not in the APK, proprietary. Compare its en→uk quality with
+     online Google on the set first.
+   - **SymSpellKt (MIT):** with OCR confusions (W↔INV, RN↔M, CL↔D) and
+     bigrams. WOLVED → INVOLVED is edit distance 3, past SymSpell's default
+     of 2. Flag a block as uncertain when any of its words is unknown.
+   - **`ogkalu/comic-text-and-bubble-detector`:** RT-DETR-v2, Apache-2.0,
+     classes bubble / text_bubble / text_free; its training data is
+     unpublished. `detector-v4-s_int8.onnx` is 11,120,765 bytes (checked
+     2026-12-21). Its speed was measured only on an emulator, 64–92 ms a page
+     (Yomu ADR-0020). It would group ML Kit's lines, not replace ML Kit.
+
+Not taken:
+
+- **Hedged or parallel fallback requests.** Public Lingva is dead (our log of
+  2026-12-20 and its issue tracker), and anonymous MyMemory allows 5000
+  characters a day. There is nothing to hedge with until there is an on-device
+  translator.
+- **Super-resolution before OCR** (realesr-animevideov3, 1.2 MB in ncnn). No
+  measured OCR gain on Latin comic lettering, and the contrast pass already
+  measured harmful.
+- **GPL code and models** (comic-text-detector, manga-image-translator,
+  BallonsTranslator, kitsumed yolov8m-seg): their ideas only. Models trained on
+  the full Manga109 are for academic use only.
+
+Watch: the reports say Google's `client=gtx` has answered HTTP 429 to many
+users since about 2026-09 (eeeXun/gtt issue #43). It answered us on
+2026-12-20. If the log starts showing 429s, the reported workarounds are
+`client=at` and `client=dict-chrome-ex`, both unofficial.
+
 ## Discussed, not built
 
 - **Replacing ML Kit entirely — decided against.** PaddleOCR shipped and is the
