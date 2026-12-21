@@ -284,3 +284,54 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
   switched with the toast. Series already switched by mistake can't be told
   apart from a manual choice, so they are not migrated: the owner resets them
   by hand. Delete this entry on the next pass.
+
+Evidence for DEF-14…16: the owner's whole-screen translation of *The World God
+Only Knows* Vol.1 Ch.1 page 25 (830×1300 PNG, English → Ukrainian, PaddleOCR,
+Auto provider) on the dev app, 2026-12-20 21:59. The dev log
+`mangalens-2026-12-20.log`, lines 474–587, has the region read and every
+translation. The page came from the app's `cache/chapter_cache/images`.
+
+### DEF-14 — Translations break words mid-word in narrow bubbles (2026-12-20)
+
+- **What:** `TranslationOverlayView.drawBlock` picks the largest text size whose
+  layout fits the box's **height**. A word wider than the box is then split by
+  `StaticLayout` at any letter: "назива / ється", "елегантн / о", "обережн /
+  і!!". A box grows only when the height overflows at the minimum size. English
+  bubbles in a scanlation are narrow, and Ukrainian words are longer.
+- **Evidence:** three of the page's eleven boxes, in the owner's screenshots.
+- **Files a fix would touch:** `TranslationOverlayView.kt` (`drawBlock`,
+  `buildLayout`).
+- **Status:** open.
+
+### DEF-15 — Separate bubbles merge into one box, and a split word loses its end (2026-12-20)
+
+- **What:** the page's last panel has four texts: the narration "IT'S BEST NOT
+  TO GET INVOLVED.", the bubbles "I SHOULD GO BUY A GAME." and "NOW THEN, TODAY
+  IS THURSDAY.", and the narration "A MAN OF WISDOM AVOIDS DANGER- / OUS 3D /
+  GIRLS.". They came out as one block covering the panel, "…MAN/OF A WISDOM
+  AVOIDS DANGER", and a separate "GIRLS.". "OUS 3D" was lost, so the sentence
+  became "avoids danger" plus "girls".
+- **Evidence:** the region read in the log; the original page next to the
+  overlay.
+- **Files a fix would touch:** `OcrLayout.kt` (`merge` / `shouldMerge`, the
+  hyphen rejoin), `PageTranslator.mergeBlocks`, with a case in
+  `OcrLayoutTest`. The line boxes are not logged, so a test case needs them
+  captured first.
+- **Status:** open.
+
+### DEF-16 — One junk block shows "." and holds up the whole page for ~10 s (2026-12-20)
+
+- **What:** the outlined SFX "WHAT THE" was read as `THE'`. The dictionary knows
+  "THE", so the block counted as confident and was not dropped. In the Auto
+  chain, Google handed it back unchanged, Lingva timed out (8 s on lingva.ml,
+  then plausibility.cloud failed), and MyMemory answered `.`. Nothing rejects a
+  translation without letters, so the page got a box with a dot. The page shows
+  only after every block is done, so the whole translation took 12.8 s. The
+  owner long-pressed again in the meantime and started a second run.
+- **Evidence:** log lines 498–587: "Google returned the source untranslated",
+  the Lingva timeout, "Translated via MyMemory: 'THE'' -> '.'", and two
+  "Translate area" lines (4842 ms and 12816 ms).
+- **Files a fix would touch:** `TextTranslator.kt` (`translateAutomatically`:
+  a result with no letters is not an answer), `PageTranslator.kt` (the block
+  filter), possibly the reader's double-start guard.
+- **Status:** open.
