@@ -281,6 +281,28 @@ because it now carries the whole page in one request.
 save more time. MyMemory's anonymous daily quota is small, and spending it on
 races would leave nothing for the blocks that need it.
 
+## Google's 429 rests that client, and the request moves to the next
+
+**What:** every `translate_a/single` call (the page batch, a text alone,
+`lookupVariants`'s `dt=bd`) goes through `GoogleClients`: `client=gtx`, then
+`at`, then `dict-chrome-ex`. A client that answers HTTP 429 rests for 10
+minutes and is not asked again until then; the same request goes on to the
+next. With all three resting, Google counts as failed and the Auto chain goes
+on to Lingva and MyMemory as before. A timeout or any other error is not a 429:
+no rest, no other client.
+**Why:** reports since about 2026-09 say `gtx` answers 429 to many users
+(seen here on 2026-12-21). The three clients take the same parameters and
+return byte-identical JSON (`dt=t` one line and a two-line batch, `dt=bd`,
+Japanese and English sources, checked against the real endpoint on
+2026-12-21), so switching costs nothing. Ten minutes keeps a refused client
+from being hammered on every bubble and lets it back in once Google relents.
+**It is a patch, not a fix:** all three are the same unofficial keyless
+endpoint, and Google can refuse them together or retire one. The real answer
+is an official API or another provider, which this does not choose.
+**Don't:** retry a resting client sooner, or treat a timeout as a 429 (a slow
+network would rest all three for ten minutes). Re-check the three clients
+against the real endpoint when Google's answers change shape.
+
 ## A page's texts go to Google in one request
 
 **What:** `TextTranslator.translateAll` sends every block of a selection that is

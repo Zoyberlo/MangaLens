@@ -5,7 +5,7 @@
 - **Touches:** [`features/translate.md`](../context/features/translate.md),
   [`defects.md`](../context/defects.md) (DEF-15, DEF-18, DEF-19),
   [`deferred-work.md`](../context/deferred-work.md) ("Translation quality
-  queue", item 1)
+  queue", its regression set item)
 
 ## Problem / goal
 
@@ -30,8 +30,8 @@ In:
 Out:
 - Page images in git. The repo is public and the pages are other people's
   work (requirement 3).
-- Changing the grouping itself: that is DEF-15 (queue item 2), which this
-  prepares.
+- Changing the grouping itself: that is DEF-15 (its own item in the queue),
+  which this prepares.
 - Replaying recognition or translation: the fixture holds their output.
 - The ML Kit engine's line structure: it returns paragraph blocks, not lines,
   and the fixture records them as they come. The set was captured with

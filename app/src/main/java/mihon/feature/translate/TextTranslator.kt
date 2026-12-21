@@ -121,6 +121,14 @@ class TextTranslator(
     // Instances that recently failed are skipped for a cooldown period
     private val instanceBackoffUntil = mutableMapOf<String, Long>()
 
+    // Google's keyless clients, each resting 10 minutes after an HTTP 429
+    private val googleClients = GoogleClients(
+        now = System::currentTimeMillis,
+        onCooldown = { googleClient ->
+            logcat(LogPriority.INFO) { "Google client=$googleClient answered HTTP 429: resting it for 10 min" }
+        },
+    )
+
     /**
      * [context] is optional surrounding text (the other bubbles of the page);
      * only DeepL consumes it, but callers may always pass it. It is not part
@@ -298,25 +306,23 @@ class TextTranslator(
 
     /**
      * Word/phrase lookup with alternatives: the main translation first, then
-     * dictionary variants from Google's gtx endpoint (dt=bd). Falls back to
-     * just the main translation when the dictionary section is unavailable.
+     * dictionary variants from Google's keyless endpoint (dt=bd), through the
+     * same clients as a translation. Falls back to just the main translation
+     * when the dictionary section is unavailable.
      */
     suspend fun lookupVariants(text: String, from: String, to: String): List<String> {
         val variants = mutableListOf<String>()
         translate(text, from, to)?.let { variants += it }
         try {
-            val url = "https://translate.googleapis.com/translate_a/single".toHttpUrl().newBuilder()
-                .addQueryParameter("client", "gtx")
-                .addQueryParameter("sl", from)
-                .addQueryParameter("tl", to)
-                .addQueryParameter("dt", "bd")
-                .addQueryParameter("q", OcrText.normalizeForTranslation(text))
-                .build()
-            val body = client.newCall(GET(url)).awaitSuccess().body.string()
-            val root = json.parseToJsonElement(body).jsonArray
-            (root.getOrNull(1) as? kotlinx.serialization.json.JsonArray)?.forEach { entry ->
-                (entry.jsonArray.getOrNull(1) as? kotlinx.serialization.json.JsonArray)?.forEach { term ->
-                    term.jsonPrimitive.content.takeIf { it.isNotBlank() }?.let { variants += it }
+            val body = googleGet(OcrText.normalizeForTranslation(text), from, to, "bd")
+            if (body == null) {
+                logcat(LogPriority.WARN) { "Variant lookup failed: HTTP 429, every Google client resting" }
+            } else {
+                val root = json.parseToJsonElement(body).jsonArray
+                (root.getOrNull(1) as? kotlinx.serialization.json.JsonArray)?.forEach { entry ->
+                    (entry.jsonArray.getOrNull(1) as? kotlinx.serialization.json.JsonArray)?.forEach { term ->
+                        term.jsonPrimitive.content.takeIf { it.isNotBlank() }?.let { variants += it }
+                    }
                 }
             }
         } catch (e: CancellationException) {
@@ -415,14 +421,10 @@ class TextTranslator(
     /** Google's translation of [query], its segments joined; null when the request failed. */
     private suspend fun requestGoogle(query: String, from: String, to: String): String? {
         return try {
-            val url = "https://translate.googleapis.com/translate_a/single".toHttpUrl().newBuilder()
-                .addQueryParameter("client", "gtx")
-                .addQueryParameter("sl", from)
-                .addQueryParameter("tl", to)
-                .addQueryParameter("dt", "t")
-                .addQueryParameter("q", query)
-                .build()
-            val body = client.newCall(GET(url)).awaitSuccess().body.string()
+            val body = googleGet(query, from, to, "t") ?: run {
+                logcat(LogPriority.WARN) { "Google translation failed: HTTP 429, every client resting" }
+                return null
+            }
             json.parseToJsonElement(body)
                 .jsonArray[0]
                 .jsonArray
@@ -438,6 +440,32 @@ class TextTranslator(
             null
         }
     }
+
+    /**
+     * The body of a `translate_a/single` request for [dt] ("t" a translation,
+     * "bd" dictionary variants), through the first Google client not resting
+     * after an HTTP 429 ([GoogleClients]). Null when every client is resting.
+     * A failure other than 429 is thrown, as from a single request.
+     */
+    private suspend fun googleGet(query: String, from: String, to: String, dt: String): String? {
+        val answer = googleClients.call(::isRateLimit) { googleClient ->
+            val url = "https://translate.googleapis.com/translate_a/single".toHttpUrl().newBuilder()
+                .addQueryParameter("client", googleClient)
+                .addQueryParameter("sl", from)
+                .addQueryParameter("tl", to)
+                .addQueryParameter("dt", dt)
+                .addQueryParameter("q", query)
+                .build()
+            client.newCall(GET(url)).awaitSuccess().body.string()
+        } ?: return null
+        if (answer.client != GoogleClients.CLIENTS.first()) {
+            logcat(LogPriority.INFO) { "Google answered through client=${answer.client}" }
+        }
+        return answer.value
+    }
+
+    private fun isRateLimit(e: Throwable): Boolean =
+        generateSequence(e) { it.cause }.take(MAX_CAUSES).any { (it as? HttpException)?.code == 429 }
 
     /** "HTTP 429", "timeout" or the exception's name: what a failed request ran into. */
     private fun failureKind(e: Throwable): String {

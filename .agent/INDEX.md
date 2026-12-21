@@ -90,6 +90,7 @@ more than a line.
 
 - All-caps lettering turned to sentence case before translating — `OcrText.kt` (`normalizeForTranslation`)
 - Providers: the Auto chain (Google → Lingva → MyMemory), DeepL, dead-instance backoff — `TextTranslator.kt`
+- Google's HTTP 429: a refusing `client=` rests 10 min, the request goes to the next client — `GoogleClients.kt`, `TextTranslator.kt` (`googleGet`)
 - Translations cached in memory and on disk — `TextTranslator.kt`
 - Monthly limits and warnings for paid services — `TranslationQuota.kt`, `ReaderTranslationController.kt` (`quotaMessage`)
 
@@ -183,7 +184,7 @@ The upstream sync is also a Claude Code skill, `.claude/skills/sync-upstream/`
 
 | Spec | Status |
 |------|--------|
-| `specs/translation-regression-set.md` — translation fixtures captured in dev builds, a JVM score on real pages, and a debug view of lines, clusters and drops (quality queue item 1, prepares DEF-15) | Built (23 pages) |
+| `specs/translation-regression-set.md` — translation fixtures captured in dev builds, a JVM score on real pages, and a debug view of lines, clusters and drops (the quality queue's regression set item, prepares DEF-15) | Built (23 pages) |
 | `specs/webgpu-translation.md` — translation in the WebGPU reader: Part 1 panel-only (all modes), Part 2 overlay (deferred until WebGPU is in a Mihon release) | Part 1 built, device check pending |
 
 New work goes in `specs/<feature-name>.md` (structure: `specs/README.md`,

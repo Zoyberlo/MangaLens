@@ -144,7 +144,7 @@ On every bump of `webgpuviewer` or `imagedecoder`, or a Mihon merge that touches
 | Value | Notes |
 |-------|-------|
 | `AUTO` | Google → Lingva → MyMemory, first real answer wins. A page's blocks go to Google in one request, and only the blocks it fails go on to Lingva and MyMemory, one by one. Records which one worked in `TextTranslator.lastAutoProvider`, shown in settings as "Auto (Google)". The source handed back (`OcrText.isUntranslated`) walks on down the chain and stands only if every provider echoes, except **one word echoed by Google**, taken at once as a name or a sound effect (`OcrText.isSingleWord`). An answer with no letters (`OcrText.isLetterlessAnswer`) is skipped. Why: `decisions.md`. |
-| `GOOGLE` | Keyless `translate.googleapis.com/translate_a/single` (`client=gtx`). Unofficial. |
+| `GOOGLE` | Keyless `translate.googleapis.com/translate_a/single`, unofficial: `client=gtx`, then `at`, then `dict-chrome-ex` (`GoogleClients`). A client that answers HTTP 429 rests 10 minutes and the same request goes to the next; with all three resting Google counts as failed. Why: `decisions.md`. |
 | `DEEPL` | Needs `TranslationPreferences.deeplApiKey`. Host is `api-free.deepl.com` when the key ends in `:fx`, else `api.deepl.com`. Disabled in the UI until a key exists, and falls back to `AUTO` if selected without one. |
 | `LINGVA` | Public Lingva instances; a failing instance is skipped for 5 minutes. |
 | `MYMEMORY` | Slow but keyless fallback. |
@@ -153,6 +153,9 @@ The OkHttp client is `NetworkHelper.client` with an **8s call timeout** for
 Google and DeepL, and **2.5 s** for Lingva and MyMemory (`fallbackClient`), which
 are asked only after Google failed a block, so a dead instance costs the page
 little. A failure logs its kind: `HTTP 429`, `timeout`, or the exception's name.
+A Google client starting its rest logs at INFO (`Google client=gtx answered
+HTTP 429: resting it for 10 min`), and so does an answer through another client
+than `gtx` (`Google answered through client=at`).
 
 An answer with no letters for a source with letters is no translation from any
 provider, the one the user chose included: MyMemory answered "." for the sound
