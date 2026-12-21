@@ -45,12 +45,12 @@ checks until Mihon ships it in a release or makes it the default. Shared code
 only has to keep compiling, with the gate green. DEF-8 and DEF-9 stay open
 until then.
 
-1. **A regression set and a debug view.** 20–30 pages with their ML Kit and
-   PP-OCRv5 output saved as fixtures (narrow bubbles, narration columns, sound
-   effects, a webtoon), the expected blocks written down, JVM tests on them.
-   A debug overlay with the line boxes, the clusters, the reading order and why
-   a block was dropped. It comes before 2 and 4: grouping tuned on one page
-   overfits that page.
+1. **Done (`c85785f61`, 2026-12-21): a regression set and a debug view.**
+   23 pages (`specs/translation-regression-set.md`), page images outside git.
+   Baseline: 113 of 191 expected blocks grouped right, every failure a known
+   DEF-15 case. Its findings changed item 2: "OUS 3D" is never recognized by
+   ML Kit, so grouping cannot bring it back, and ML Kit's box for "INVOLVED"
+   starts at the V, which explains "WOLVED" (see DEF-15).
 2. **DEF-15 without a model.**
    - Flood-fill the white inside a bubble from each line: an own BFS on a
      downscaled region, no OpenCV. Lines in one fill belong together. A fill
@@ -62,6 +62,10 @@ until then.
      vertical gap under 0.9 of a line, nothing dark between the two.
    - Rejoin a hyphenated word ("DANGER-" + "OUS") when the joined word is in
      the dictionary, looking straight below the line even outside its block.
+   - Two recognition gaps the set found (DEF-15): widen a line's crop before
+     PaddleOCR reads it, since ML Kit's box can cut off the first letters
+     ("INVOLVED" read from "VOLVED"); and a lost line ("OUS 3D") needs a
+     second detection pass over the gap, or the detector in item 5.
 3. **Ukrainian hyphenation with soft hyphens.** Insert U+00AD with a Liang
    hyphenator over `hyph-uk.pat.txt` from AOSP
    `external/hyphenation-patterns/TeX/uk`: words over 5 letters, at least 2

@@ -327,7 +327,7 @@ translation. The page came from the app's `cache/chapter_cache/images`.
     and not for a selection of just that narration column (3×). The dedupe
     keeps all 45 lines and no merge or filter touches it, so no grouping fix
     can bring it back. It needs a second detection pass over the gap (queue
-    item 2) or another detector (item 4). The tight selection also showed ML
+    item 2) or another detector (item 5). The tight selection also showed ML
     Kit joining a bubble's "TODAY IS" and the narration's "A" into one line.
   - **The four texts join through block boxes, not lines.** `shouldMerge`
     compares two blocks' union boxes and sizes its tolerance by the smaller
