@@ -110,7 +110,9 @@ until then.
    Latin. On the paper's English benchmark: ours 86.0, v6 small 86.3, v6
    medium 88.4 (arXiv 2606.13108, Table 11). Take the most accurate on the
    set, the stylised lines above all.
-6. **Ukrainian hyphenation with soft hyphens.** Insert U+00AD with a Liang
+6. **Ukrainian hyphenation with soft hyphens.** Matters more since the owner's
+   rule of 2026-12-21: a box never grows past its text area, so a long word
+   now shrinks the whole block's text. Insert U+00AD with a Liang
    hyphenator over `hyph-uk.pat.txt` from AOSP
    `external/hyphenation-patterns/TeX/uk`: words over 5 letters, at least 2
    letters on each side. The system's own `hyph-uk` is most likely missing on
