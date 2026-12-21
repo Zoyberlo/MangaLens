@@ -282,7 +282,7 @@ class TranslationOverlayView(context: Context) : View(context) {
             // translation; untranslated blocks (original-first mode) always
             // show the original
             val text = if (isSelected || block.translatedText.isBlank()) block.sourceText else block.translatedText
-            val drawnRect = drawBlock(canvas, text, rect, cornerRadius, isSelected, block.confident)
+            val drawnRect = drawBlock(canvas, text, rect, cornerRadius, page.boxLimit, isSelected, block.confident)
             hitRects += drawnRect to block
 
             if (isSelected) {
@@ -405,13 +405,16 @@ class TranslationOverlayView(context: Context) : View(context) {
      * starts at the OCR bounds. It widens until its widest word fits at the
      * minimum readable size, so no word is cut mid-letter unless the screen
      * itself is too narrow, and grows (wider up to [MAX_WIDTH_GROWTH], and as
-     * tall as needed) when the text doesn't fit its height at that size.
+     * tall as needed) when the text doesn't fit its height at that size. A
+     * grown box is centred on its bubble, moved to stay inside [limit] when
+     * there is one (the long strip's page, `PageCoordinates.boxLimit`).
      */
     private fun drawBlock(
         canvas: Canvas,
         text: String,
         rect: RectF,
         cornerRadius: Float,
+        limit: RectF?,
         isSelected: Boolean = false,
         confident: Boolean = true,
     ): RectF {
@@ -460,7 +463,10 @@ class TranslationOverlayView(context: Context) : View(context) {
             layout = buildLayout(text, minTextPx, (grownWidth - 2 * padding).toInt())
             val newHeight = layout.height + 2 * padding
             val left = OverlayTextFit.keptOnScreen(rect.centerX(), grownWidth, width.toFloat(), margin)
-            drawRect = RectF(left, rect.centerY() - newHeight / 2, left + grownWidth, rect.centerY() + newHeight / 2)
+            val top = limit
+                ?.let { OverlayTextFit.keptWithin(rect.centerY(), newHeight, it.top, it.bottom, margin) }
+                ?: (rect.centerY() - newHeight / 2)
+            drawRect = RectF(left, top, left + grownWidth, top + newHeight)
         } else if (boxWidth > rect.width()) {
             // Widened for its widest word only: same height, centred, on screen
             val left = OverlayTextFit.keptOnScreen(rect.centerX(), boxWidth, width.toFloat(), margin)

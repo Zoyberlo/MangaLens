@@ -87,5 +87,22 @@ class OverlayTextFitTest {
         fun `wider than the screen, it keeps its right edge on screen`() {
             OverlayTextFit.keptOnScreen(500f, 1200f, 1000f, 4f) shouldBe -204f
         }
+
+        @Test
+        fun `a grown box near the bottom of its strip page moves up onto it`() {
+            // DEF-17: the page spans 2000..3000 in the strip; a 300 tall box
+            // centred at 2950 would reach 3100, under the next page
+            OverlayTextFit.keptWithin(2950f, 300f, 2000f, 3000f, 4f) shouldBe 2696f
+        }
+
+        @Test
+        fun `near the top of its page it moves down`() {
+            OverlayTextFit.keptWithin(2050f, 300f, 2000f, 3000f, 4f) shouldBe 2004f
+        }
+
+        @Test
+        fun `inside its page it stays centred`() {
+            OverlayTextFit.keptWithin(2500f, 300f, 2000f, 3000f, 4f) shouldBe 2350f
+        }
     }
 }

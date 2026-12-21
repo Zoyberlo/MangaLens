@@ -80,6 +80,10 @@ class OcrTextTest {
             "learn", "learned", "reason", "hunting", "wanted", "said", "just", "dust",
             "instead", "knew", "moment", "hunter", "sword", "swordsmanship", "the", "you",
             "for", "not", "note", "no", "so", "son", "sun", "insist",
+            // The real word list has these, which is how DEF-19's fragments
+            // became words: RELA- -> RELAY-, TION- -> STION-, DORO -> DORA,
+            // SAMA -> SOMA, TERS -> FERS, IAM -> EAM, IGOR -> I GOR
+            "relay", "stion", "dora", "soma", "fers", "eam", "am", "gor",
         )
         private val isWord: (String) -> Boolean = { it.lowercase() in dictionary }
 
@@ -164,6 +168,50 @@ class OcrTextTest {
         fun `preserves punctuation around a repaired word`() {
             repair("ZEASON...") shouldBe "REASON..."
             repair("\"VEARN\"") shouldBe "\"LEARN\""
+        }
+
+        @Test
+        fun `leaves the halves of a word split across lines alone`() {
+            // DEF-19, The World God Only Knows Ch.1 page 41: became "RELAY- STION- SHIP"
+            repair("RELA- TION- SHIP") shouldBe "RELA- TION- SHIP"
+            // The word after the hyphen too: became "ENCOUN- FERS!!"
+            repair("ENCOUN- TERS!!") shouldBe "ENCOUN- TERS!!"
+            repair("K-KAMI- SAMA...") shouldBe "K-KAMI- SAMA..."
+            // A misread half stays misread; the rejoin needs it as it was
+            repair("VEARN-") shouldBe "VEARN-"
+        }
+
+        @Test
+        fun `protects only the word right after a hyphen`() {
+            repair("RELA- TION- SHIP TO VEARN") shouldBe "RELA- TION- SHIP TO LEARN"
+        }
+
+        @Test
+        fun `leaves a token with a hyphen inside alone`() {
+            repair("KAMI-SAMA") shouldBe "KAMI-SAMA"
+        }
+
+        @Test
+        fun `leaves a repeated sound alone`() {
+            // DEF-19, page 29: the sound effect became "DORA, DORA, DORA"
+            repair("DORO, DORO, DORO") shouldBe "DORO, DORO, DORO"
+            repair("doro DORO") shouldBe "doro DORO"
+            // Once, it is just an unknown word, and the repair may take it
+            repair("DORO") shouldBe "DORA"
+        }
+
+        @Test
+        fun `puts back the space recognition lost after I`() {
+            // DEF-19, page 19: both recognizers read "I AM" as "IAM", which
+            // the lookalike I/E then turned into the archaic word "EAM"
+            repair("IAM") shouldBe "I AM"
+            repair("IAM.") shouldBe "I AM."
+        }
+
+        @Test
+        fun `splits I off only before the words that follow it`() {
+            // The word list would split a name: "GOR" is in it
+            repair("IGOR") shouldBe "IGOR"
         }
     }
 
@@ -346,6 +394,39 @@ class OcrTextTest {
         fun `a one-word echo goes, a sentence echo stays`() {
             OcrText.echoDropReason("BOOM", "BOOM", confident = true) shouldBe "one untranslated word"
             OcrText.echoDropReason("WHAT THE", "WHAT THE", confident = true) shouldBe null
+        }
+    }
+
+    @Nested
+    inner class PaddleChoice {
+
+        @Test
+        fun `a horizontal line takes PaddleOCR's reading`() {
+            OcrText.prefersPaddleReading("SDANGER", "DANGER", width = 120, height = 20) shouldBe true
+            OcrText.prefersPaddleReading("VIN YOU", "IN YOU", width = 80, height = 22) shouldBe true
+        }
+
+        @Test
+        fun `a column of vertical lettering keeps ML Kit's`() {
+            // DEF-18, The World God Only Knows Ch.1 page 6: a 22 x 766 px column
+            val mlKit = "A NOTICE FOR THOSE WHO ARE TROUBLED BY LOVE ABRAND NEW SERIES."
+            OcrText.prefersPaddleReading(mlKit, "1", width = 22, height = 766) shouldBe false
+            // Whatever PaddleOCR answers: it reads one horizontal line
+            OcrText.prefersPaddleReading(mlKit, mlKit, width = 22, height = 766) shouldBe false
+        }
+
+        @Test
+        fun `an answer under half as long keeps ML Kit's`() {
+            OcrText.prefersPaddleReading("WITH THE COVER", "5", width = 300, height = 20) shouldBe false
+            OcrText.prefersPaddleReading("ABCDEFGH", "ABC", width = 300, height = 20) shouldBe false
+            // Half is enough: PaddleOCR often drops ML Kit's junk characters
+            OcrText.prefersPaddleReading("ABCDEFGH", "ABCD", width = 300, height = 20) shouldBe true
+        }
+
+        @Test
+        fun `a single tall letter still counts as a line`() {
+            // An I or a J is taller than wide, but not three times
+            OcrText.prefersPaddleReading("J", "J", width = 12, height = 22) shouldBe true
         }
     }
 }

@@ -262,7 +262,12 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
   and 130. Found in passing by the WebGPU translation work; not checked which
   text the app shows.
 - **Files a fix would touch:** `strings_mangalens.xml` (keep one entry).
-- **Status:** open.
+- **Fix:** kept the shorter, accurate "Recognized blocks appear untranslated;
+  tap + on one to translate it" (word lookup is not specific to this mode).
+  The generated resources showed the build had been using the other, the last
+  one.
+- **Status:** fixed (2026-12-21). Settings → Translation on the dev app shows
+  the kept text under "Show original text first".
 
 ### DEF-13 — Webtoon auto-detection switches manga with wide pages to webtoon (2026-12-20)
 
@@ -326,9 +331,10 @@ translation. The page came from the app's `cache/chapter_cache/images`.
     (line 43) and "GIRLS." (line 44): not for the whole page (read at 1.5×),
     and not for a selection of just that narration column (3×). The dedupe
     keeps all 45 lines and no merge or filter touches it, so no grouping fix
-    can bring it back. It needs a second detection pass over the gap (queue
-    item 2) or another detector (item 5). The tight selection also showed ML
-    Kit joining a bubble's "TODAY IS" and the narration's "A" into one line.
+    can bring it back. It needs a second detection pass over the gap or
+    another detector (both in the queue's item 3). The tight selection also
+    showed ML Kit joining a bubble's "TODAY IS" and the narration's "A" into
+    one line.
   - **The four texts join through block boxes, not lines.** `shouldMerge`
     compares two blocks' union boxes and sizes its tolerance by the smaller
     box's height. Once "I SHOULD / GO BUY A" was one block, its box was 28 px
@@ -374,7 +380,19 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 - **Files a fix would touch:** `PageTranslator.recognizeWithPaddle` (keep ML
   Kit's reading for a box much taller than wide, or when PaddleOCR's answer is
   far shorter than ML Kit's).
-- **Status:** open.
+- **Fix:** `OcrText.prefersPaddleReading`, called by `recognizeWithPaddle` and
+  by the replay (`TraceLine.text`): ML Kit's reading stays for a box at least
+  3× taller than wide, or when PaddleOCR's answer has under half of ML Kit's
+  characters. Thresholds from the set: `decisions.md`.
+- **Score:** page 6's text score went from 18% to 17%, accepted as an artifact
+  of the measure. Lines 12 and 13 now read right, but they sit inside DEF-15's
+  57-line block, and the text score compares each expected block with the
+  whole block that holds its lines: a longer block scores lower for every text
+  it swallowed. DEF-15's regrouping settles it.
+- **Status:** fixed (2026-12-21). Dev app, page 6 in paged mode: the log shows
+  `Kept ML Kit's reading 'A NOTICE FOR THOSE WHO ARE TROUBLED BY LOVE…' over
+  PaddleOCR's '1'` and the same for "WITH THE COVER…" over '5'; the text is now
+  translated, inside DEF-15's one block.
 
 ### DEF-19 — The dictionary repair turns sound effects, names and word halves into other words (2026-12-21)
 
@@ -386,10 +404,23 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 - **Evidence:** the `repaired` field of those blocks in the fixtures
   `wgok-c1-p29-narrow-bubbles`, `wgok-c1-p41-many-hyphens`,
   `wgok-c1-p19-small-and-outlined`. The regression set's text score shows it.
-- **Files a fix would touch:** `OcrText.repairLetterConfusions` (leave a word
-  that ends in a hyphen, a repeated sound, or a name-like token alone), with
-  cases in `OcrTextTest`.
-- **Status:** open.
+- **Cause of "EAM":** both recognizers read "I AM" as one token "IAM" (the
+  narrow pronoun close to the next word). Not a word, so the repair tried its
+  lookalikes; I/E is one (from "HUNTENG"), and the 370k-word list holds the
+  archaic "EAM", the only candidate. "SAMA" and "TERS" were the halves after a
+  hyphen ("K-KAMI- SAMA", "ENCOUN- TERS"), not a token with a hyphen inside,
+  which was already left alone.
+- **Fix:** `OcrText.repairLetterConfusions` leaves alone a token ending in a
+  hyphen and the one after it, a token with a hyphen inside, and a token
+  repeated in the block; "IAM" becomes "I AM" (the split happens only before
+  a closed list of words, `decisions.md`). Cases in `OcrTextTest`.
+- **Not fixed by this** (out of the agreed rules, seen in the set): "KAKE" →
+  "KAKI" (PaddleOCR dropped the hyphen of "KAKE- / RU"), "YOO" → "YAO", "YUR" →
+  "YURT", "CRET" → "CRIT" (*Kaze* Ch.6 pages 8 and 10, *World God* page 2):
+  misreadings repaired into other words. They need a decision on how far the
+  repair should go on 3–4 letter tokens.
+- **Status:** fixed (2026-12-21, JVM tests and the regression set: text on
+  pages 19, 29 and 41 up, the halves on pages 8, 14 and 41 kept).
 
 ### DEF-16 — One junk block shows "." and holds up the whole page for ~10 s (2026-12-20)
 
@@ -430,4 +461,11 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   next to the same run in paged mode.
 - **Files a fix would touch:** `TranslationOverlayView.kt` (keep a grown box
   inside the page, e.g. move it up instead of centring it past the edge).
-- **Status:** open.
+- **Fix:** `PageCoordinates.boxLimit` is the page's rect in the long strip
+  (null in paged); `drawBlock` moves a grown box inside it with
+  `OverlayTextFit.keptWithin`, up near the page's bottom, down near its top.
+  Paged mode places boxes as before (`decisions.md`).
+- **Status:** fixed (2026-12-21). Dev app, page 25: in long strip the "PR
+  NOTE" box ends just above page 26 with its last line ("біса»."), for the
+  restored boxes and a fresh translation; in paged mode it shows whole, where
+  it was.

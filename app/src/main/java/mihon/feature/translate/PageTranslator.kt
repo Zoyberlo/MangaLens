@@ -247,7 +247,7 @@ class PageTranslator(
                 TraceLine(
                     box = line.bounds.asTextBox().toTrace(),
                     mlKit = line.mlKitText ?: line.text,
-                    paddle = line.text.takeIf { line.mlKitText != null },
+                    paddle = line.paddleText,
                 )
             }
             recorder.deduped = layout.deduped
@@ -553,7 +553,15 @@ class PageTranslator(
             } finally {
                 crop.recycle()
             }
-            if (text.isNullOrBlank()) line else line.copy(text = text, mlKitText = line.text)
+            if (text.isNullOrBlank()) return@map line
+            val box = line.bounds
+            val chosen = if (OcrText.prefersPaddleReading(line.text, text, box.width(), box.height())) {
+                text
+            } else {
+                logcat(LogPriority.DEBUG) { "Kept ML Kit's reading '${line.text}' over PaddleOCR's '$text'" }
+                line.text
+            }
+            line.copy(text = chosen, mlKitText = line.text, paddleText = text)
         }
         return RecognitionResult(read, language)
     }

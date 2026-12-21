@@ -107,9 +107,14 @@ data class RecognizedBlock(
     val confident: Boolean = true,
     /**
      * ML Kit's own reading of a line PaddleOCR then read again, or null when
-     * [text] is ML Kit's. Only the translation fixtures use it.
+     * PaddleOCR did not. Only the translation fixtures use it.
      */
     val mlKitText: String? = null,
+    /**
+     * PaddleOCR's reading of the line, whether or not it replaced ML Kit's in
+     * [text] (`OcrText.prefersPaddleReading`). Only the fixtures use it.
+     */
+    val paddleText: String? = null,
 )
 
 /**

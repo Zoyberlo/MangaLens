@@ -217,7 +217,17 @@ good (see `context/deferred-work.md`):
 - candidates are **tiered**: a substitution from the confusion table is tried
   before an inserted letter, and only the best tier that yields exactly one word
   is used. Treating them as equals let a Bloom false positive ("WVEARN") tie
-  with the obvious "LEARN" and block the repair entirely.
+  with the obvious "LEARN" and block the repair entirely;
+- **never touched** (DEF-19): the halves of a word split across lines, the one
+  ending in a hyphen and the one after it ("RELA- TION- SHIP" had become
+  "RELAY- STION- SHIP"), a token with a hyphen inside ("KAMI-SAMA"), and a
+  sound repeated in the block ("DORO, DORO, DORO" had become "DORA…"). The
+  word list has a "word" one letter away from almost any short fragment.
+
+One lost space is put back instead of repaired: "IAM", where both recognizers
+ran the narrow pronoun into the next word, becomes "I AM", only before a short
+closed list of words that follow "I" (so "IGOR" never becomes "I GOR"). Before,
+the lookalike I/E made it the archaic word "EAM".
 
 So "TO VEARN HUNTENG FOR NO ZEASON" becomes "TO LEARN HUNTING FOR NO REASON",
 while an invented name stays exactly as it was. It cannot catch everything, and the limits are worth knowing:
@@ -276,7 +286,10 @@ untranslated word '…'`. A selection with nothing else left is "No text".
   kept on screen. Only a word wider than the screen is still cut mid-letter
   (`StaticLayout` cuts any word wider than its line: DEF-14 in `defects.md`).
 - If the text cannot fit even at 11sp, the box grows (up to 1.6× wider, taller as
-  needed) and is clamped to stay on screen.
+  needed), centred on its bubble and clamped to stay on screen sideways. In the
+  long strip it also stays on its own page (`PageCoordinates.boxLimit`): near
+  the page's bottom it moves up rather than reach under the next page (DEF-17).
+  The paged view has no such limit, so a box there keeps its place.
 - Tap a box → selected: the box turns warm-tinted and **shows the original text**,
   plus up to four corner buttons:
 
@@ -459,6 +472,13 @@ cannot read, so PP-OCR's detection stage is not carried. `recognizeWithPaddle`
 takes `PageTextRecognizer.recognizeLines()`, crops each line, and replaces the
 text; a line PaddleOCR declines keeps its ML Kit reading, so the worst case is
 what came before.
+
+PaddleOCR reads one horizontal line. Its answer is not taken
+(`OcrText.prefersPaddleReading`, DEF-18) for a box at least 3× taller than
+wide, a column of vertical lettering it answers with one character ("1" for a
+whole sentence), nor when the answer has under half of ML Kit's characters. The
+log says `Kept ML Kit's reading '…' over PaddleOCR's '…'`, and the fixture keeps
+both readings. Thresholds: `decisions.md`.
 
 The contract was verified against the real model on a desktop before any Kotlin
 was written, which is worth repeating for any future model:

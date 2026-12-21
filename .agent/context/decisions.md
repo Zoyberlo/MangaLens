@@ -113,6 +113,61 @@ people's work. The folder's own `.gitignore` keeps upstream's root one untouched
 covering them), or commit a page image. A `knownFailure` block the report says
 passes now has had its defect fixed: remove the marker, don't ignore it.
 
+## In the translation pipeline, accuracy comes first, then speed; size matters little
+
+**What:** the owner's rule (2026-12-21). A model or method is chosen by its
+accuracy on the regression set (`specs/translation-regression-set.md`); speed
+decides only between options about equally accurate. One that is more
+accurate but makes a page clearly slower (about 1 s more) goes to the owner.
+APK size counts for little.
+**Why:** the owner's priority for this feature. It undoes the size argument
+against a PaddleOCR detector ("Three times the size for the privilege",
+`deferred-work.md`): size now ranks last.
+**Don't:** turn down a more accurate model for its size, pick a faster one
+without the set's score, or ship a change that adds about a second to a page
+without asking the owner.
+
+## The dictionary repair leaves split halves, hyphens and repeated sounds alone
+
+**What:** `OcrText.repairLetterConfusions` skips a token ending in a hyphen,
+the token after one, a token with a hyphen inside, and a token repeated in the
+block. It splits "I" off only before a closed list of words (`WORDS_AFTER_I`).
+**Why:** the word list holds ~370k entries, with a "word" one letter away
+from almost any short fragment: "RELA- TION-" became "RELAY- STION-", "DORO"
+became "DORA", "IAM" became "EAM" (DEF-19). The halves must stay as read for a
+later rejoin. A misreading does not repeat letter for letter in one bubble; a
+sound effect does. Splitting "I" off any lexicon word would turn "IGOR" into
+"I GOR".
+**Don't:** check the word list for the split instead of `WORDS_AFTER_I`, or
+narrow the repeat rule to adjacent tokens: any repeat in the block is the rule
+agreed for DEF-19.
+
+## PaddleOCR's reading is not taken for a column, or when it is far shorter
+
+**What:** `OcrText.prefersPaddleReading` keeps ML Kit's reading for a box at
+least 3× taller than wide (`VERTICAL_LINE_ASPECT`), or when PaddleOCR's answer
+has under half of ML Kit's characters (DEF-18).
+**Why:** the thresholds come from the regression set's 633 lines read by both.
+The two vertical columns are 27× and 35× taller than wide and PaddleOCR
+answered "1" and "5" (2% of ML Kit's length). Every horizontal line is at most
+1.8× (one letter, "J"); the only box between, a 3.5× motion line, has no
+letters either way. On length, nothing falls between 0.02 and 0.71, and from
+0.71 to 0.9 PaddleOCR is right about as often as ML Kit (it drops ML Kit's
+junk: "SDANGER" → "DANGER"), so a higher cut would lose good readings.
+**Don't:** raise the length cut to catch "OVEREX-" read as "EREX-" (0.71): at
+that ratio PaddleOCR more often fixes ML Kit. `TraceLine.text` applies the same
+rule, so old fixtures replay it: keep them one function.
+
+## A grown box stays on its page in the long strip only
+
+**What:** `PageCoordinates.boxLimit` is the page's rect for the long strip and
+null for the paged view; `drawBlock` moves a grown box inside it (DEF-17).
+**Why:** in the strip, the overlay belongs to one page, and what reaches past
+its edge is under the next page. The paged view zooms and pans, so a box past
+the screen is only scrolled away; clamping it to the view would pull boxes of
+bubbles panned off-screen into sight. The owner asked for paged mode unchanged.
+**Don't:** clamp to the overlay's own height in paged mode.
+
 ## All-caps text is converted to sentence case before translating
 
 **What:** `TextTranslator.normalizeForTranslation()`.

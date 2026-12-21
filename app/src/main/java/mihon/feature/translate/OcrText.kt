@@ -74,10 +74,35 @@ object OcrText {
      *
      * So "VEARN" becomes "LEARN" and "ZEASON" becomes "REASON", while a name
      * the dictionary has never heard of is left exactly as it was.
+     *
+     * Never touched, because a word list of 370k entries has a "word" one
+     * letter away from almost any short fragment (DEF-19):
+     * - half of a word split across lines: one that ends in a hyphen and the
+     *   one after it ("RELA- TION- SHIP" became "RELAY- STION- SHIP"); a later
+     *   step rejoins them, and needs them as they were;
+     * - a token with a hyphen inside ("KAMI-SAMA");
+     * - a sound repeated in the block ("DORO, DORO, DORO" became "DORA…"): a
+     *   misreading does not come back letter for letter three times, a sound
+     *   effect does.
+     *
+     * One lost space is put back instead: "I AM" read as "IAM" (both
+     * recognizers, the narrow pronoun close to the next word), which the
+     * lookalike I/E had turned into the archaic word "EAM".
      */
-    fun repairLetterConfusions(text: String, isWord: (String) -> Boolean): String =
-        WORD_LIKE.replace(text) { match ->
+    fun repairLetterConfusions(text: String, isWord: (String) -> Boolean): String {
+        val repeated = WORD_LIKE.findAll(text)
+            .map { match -> match.value.filter { it.isLetter() }.uppercase() }
+            .filter { it.isNotEmpty() }
+            .groupingBy { it }
+            .eachCount()
+            .filterValues { it > 1 }
+            .keys
+        var afterHyphen = false
+        return WORD_LIKE.replace(text) { match ->
             val token = match.value
+            val splitAcrossLines = afterHyphen || token.endsWith('-')
+            afterHyphen = token.endsWith('-')
+            if (splitAcrossLines) return@replace token
             // No letters means nothing to repair — and "12" or "--" would make
             // prefix and suffix both the whole token, and the substring below
             // throw. That took down every bubble with a number in it.
@@ -85,17 +110,30 @@ object OcrText {
             val prefix = token.takeWhile { !it.isLetter() }
             val suffix = token.takeLastWhile { !it.isLetter() }
             val core = token.substring(prefix.length, token.length - suffix.length)
-            // A word with punctuation *inside* it ("YOU'E") is left alone: the
-            // repair works on letters, and there is no safe way to splice the
-            // apostrophe back into a word that changed length
+            // A word with punctuation *inside* it ("YOU'E", "KAMI-SAMA") is
+            // left alone: the repair works on letters, and there is no safe way
+            // to splice the punctuation back into a word that changed length
             if (core.length < MIN_REPAIRED_LENGTH || !core.all { it.isLetter() }) return@replace token
-            if (isWord(core)) return@replace token
+            if (core.uppercase() in repeated || isWord(core)) return@replace token
 
+            splitAfterPronoun(core)?.let { return@replace prefix + it + suffix }
             val repaired = repairCandidates(core).firstNotNullOfOrNull { tier ->
                 tier.filter(isWord).distinct().singleOrNull()
             } ?: return@replace token
             prefix + matchCase(repaired, core) + suffix
         }
+    }
+
+    /**
+     * "I" and the word after it, when recognition lost the space between them
+     * ("IAM"). Only before the words that commonly follow the pronoun: the
+     * word list would also split a name, "IGOR" into "I GOR".
+     */
+    private fun splitAfterPronoun(core: String): String? {
+        if (core.first() != 'I') return null
+        val rest = core.substring(1)
+        return if (rest.lowercase() in WORDS_AFTER_I) "I $rest" else null
+    }
 
     /**
      * Candidate repairs in order of how likely they are, most likely first.
@@ -145,6 +183,22 @@ object OcrText {
      * so a third being unknown is normal; half is not.
      */
     const val MAX_UNKNOWN_WORDS = 0.5f
+
+    /**
+     * Whether PaddleOCR's reading of a line, in a box [width] × [height],
+     * replaces ML Kit's (DEF-18). PaddleOCR reads one horizontal line: handed
+     * a column of vertical lettering it answers a character ("1" for "A NOTICE
+     * FOR THOSE WHO ARE TROUBLED BY LOVE…"). ML Kit's reading stays when the
+     * box is a column, at least [VERTICAL_LINE_ASPECT] times taller than wide,
+     * or when PaddleOCR's answer has under half of ML Kit's characters.
+     * Thresholds from the regression set: `decisions.md`.
+     */
+    fun prefersPaddleReading(mlKit: String, paddle: String, width: Int, height: Int): Boolean {
+        if (height >= width * VERTICAL_LINE_ASPECT) return false
+        return paddle.count { !it.isWhitespace() } * 2 >= mlKit.count { !it.isWhitespace() }
+    }
+
+    const val VERTICAL_LINE_ASPECT = 3
 
     /**
      * Comic lettering is typically all-caps and hard-wrapped, both of which
@@ -300,6 +354,15 @@ object OcrText {
     private val LEADING_LETTERS = listOf('i', 'l', 't', 'a', 's', 'b', 'w', 'h')
 
     private const val MIN_REPAIRED_LENGTH = 3
+
+    // Auxiliaries and the commonest verbs after "I": a closed list, so the
+    // split cannot reach a name
+    private val WORDS_AFTER_I = setOf(
+        "am", "was", "will", "can", "could", "would", "should", "shall", "must", "may", "might",
+        "have", "had", "did", "dont", "didnt", "cant", "wont", "wasnt", "know", "knew", "think",
+        "thought", "said", "see", "saw", "got", "want", "need", "guess", "mean", "just", "never",
+        "also", "really", "love", "like", "feel", "told", "heard", "hope",
+    )
 
     private val TRIMMED_PUNCTUATION = charArrayOf('.', ',', '!', '?', '"', '\'', '’', '-', '…')
 

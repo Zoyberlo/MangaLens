@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonObject
+import mihon.feature.translate.OcrText
 import mihon.feature.translate.TextBox
 
 /**
@@ -45,8 +46,13 @@ data class TranslationTrace(
 /** One line as recognition returned it: ML Kit's box and reading, and PaddleOCR's where it read the line. */
 @Serializable
 data class TraceLine(val box: List<Int>, val mlKit: String, val paddle: String? = null) {
-    /** What the pipeline went on with. */
-    val text: String get() = paddle ?: mlKit
+    /**
+     * What the pipeline went on with: the same choice the app makes, so a
+     * fixture captured before a change to it replays the new rule.
+     */
+    val text: String get() = paddle
+        ?.takeIf { OcrText.prefersPaddleReading(mlKit, it, box[2] - box[0], box[3] - box[1]) }
+        ?: mlKit
 }
 
 /**

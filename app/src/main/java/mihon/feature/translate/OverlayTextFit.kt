@@ -56,10 +56,19 @@ object OverlayTextFit {
      * stay [margin] inside a screen [screenWidth] wide. A box wider than the
      * screen keeps its right edge on screen.
      */
-    fun keptOnScreen(centerX: Float, boxWidth: Float, screenWidth: Float, margin: Float): Float {
-        var left = centerX - boxWidth / 2
-        if (left < margin) left = margin
-        if (left + boxWidth > screenWidth - margin) left = screenWidth - margin - boxWidth
-        return left
+    fun keptOnScreen(centerX: Float, boxWidth: Float, screenWidth: Float, margin: Float): Float =
+        keptWithin(centerX, boxWidth, 0f, screenWidth, margin)
+
+    /**
+     * The start of a box [size] long centred on [center], moved to stay
+     * [margin] inside [start]..[end]. A box longer than that keeps its far end
+     * inside. Vertically, in the long strip: a grown box stays on its own page
+     * rather than reach under the next one (DEF-17).
+     */
+    fun keptWithin(center: Float, size: Float, start: Float, end: Float, margin: Float): Float {
+        var low = center - size / 2
+        if (low < start + margin) low = start + margin
+        if (low + size > end - margin) low = end - margin - size
+        return low
     }
 }

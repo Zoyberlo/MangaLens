@@ -113,8 +113,9 @@ data class ExpectedBlock(val lines: List<Int>, val text: String, val knownFailur
 
 Android:
 - `PageTranslator.translateRegion(…, trace: TraceRecorder?)` fills a recorder
-  as it goes; `RecognizedBlock.mlKitText` keeps ML Kit's reading next to
-  PaddleOCR's.
+  as it goes; `RecognizedBlock.mlKitText` and `paddleText` keep both
+  readings, and `TraceLine.text` picks between them with the app's own rule
+  (`OcrText.prefersPaddleReading`, DEF-18), so old fixtures replay it.
 - `PageTranslationBinder` creates the recorder when a switch is on, writes the
   fixture (`debug/FixtureWriter`), and hands the trace to the overlay inside
   `PageTranslation.debug`, so `ReaderPageImageView` (upstream) is not edited.

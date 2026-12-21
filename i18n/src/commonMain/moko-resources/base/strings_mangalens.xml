@@ -127,7 +127,6 @@ Got:
     <string name="pref_category_translation_service">Translation service</string>
     <string name="pref_translate_original_first">Show original text first</string>
     <string name="pref_translate_original_first_summary">Recognized blocks appear untranslated; tap + on one to translate it</string>
-    <string name="pref_translate_original_first_summary">Selections show recognized text untranslated; tap a block\'s + to translate it, tap words to look them up</string>
     <string name="pref_translate_result_display">Translation display</string>
     <string name="pref_category_translation_developer">Developer (debug builds only)</string>
     <string name="pref_translate_debug_fixtures">Save translation fixtures</string>

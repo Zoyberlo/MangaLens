@@ -1,6 +1,7 @@
 package mihon.feature.translate
 
 import android.graphics.PointF
+import android.graphics.RectF
 import android.view.View
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonStripImageView
@@ -28,11 +29,20 @@ sealed interface PageCoordinates {
 
     fun sourceToView(x: Float, y: Float): PointF?
 
+    /**
+     * Where a translation box must stay, in view coordinates, or null for no
+     * limit. In the long strip it is the page: past its edge a box is under
+     * the next page (DEF-17). The paged view zooms and pans, so a box past the
+     * screen is only off-screen for now, and keeps its place.
+     */
+    val boxLimit: RectF?
+
     private class Zoomable(private val view: SubsamplingScaleImageView) : PageCoordinates {
         override val sourceWidth get() = view.sWidth
         override val sourceHeight get() = view.sHeight
         override fun viewToSource(x: Float, y: Float) = view.viewToSourceCoord(x, y)
         override fun sourceToView(x: Float, y: Float) = view.sourceToViewCoord(x, y)
+        override val boxLimit: RectF? get() = null
     }
 
     private class Strip(private val view: WebtoonStripImageView) : PageCoordinates {
@@ -40,6 +50,8 @@ sealed interface PageCoordinates {
         override val sourceHeight get() = view.height
         override fun viewToSource(x: Float, y: Float) = PointF(x - view.left, y - view.top)
         override fun sourceToView(x: Float, y: Float) = PointF(x + view.left, y + view.top)
+        override val boxLimit
+            get() = RectF(view.left.toFloat(), view.top.toFloat(), view.right.toFloat(), view.bottom.toFloat())
     }
 
     companion object {
