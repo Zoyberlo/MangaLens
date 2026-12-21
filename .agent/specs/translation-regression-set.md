@@ -106,10 +106,21 @@ data class TranslationTrace(
     val lines: List<TraceLine>,        // box, mlKit, paddle
     val deduped: List<Int>,
     val clusters: List<TraceCluster>,  // lines (indices into lines), box, text, repaired, confident, translation, dropped
+    val bubbles: List<TraceBubble> = emptyList(), // added 2026-12-21: BubbleDetector's shapes
+    val bubbleOf: List<Int?> = emptyList(),       // the bubble of each line, null for none
+    val inkBetween: List<List<Int>> = emptyList(), // pairs of lines with ink between
     val expected: List<ExpectedBlock> = emptyList(), // written by hand
 )
-data class ExpectedBlock(val lines: List<Int>, val text: String, val knownFailure: String? = null)
+data class ExpectedBlock(
+    val lines: List<Int>, val text: String, val knownFailure: String? = null,
+    val bubble: Boolean? = null, // added 2026-12-21: in a speech bubble or closed light box
+)
 ```
+
+The bubble fields are the detector's output, so CI replays the grouping
+without the images (`specs/speech-bubbles.md`). `BubblePagesTest` reruns the
+detector on the local images and, through the init script with
+`-PtranslationRefresh`, rewrites them.
 
 Android:
 - `PageTranslator.translateRegion(…, trace: TraceRecorder?)` fills a recorder

@@ -52,19 +52,27 @@
     {"lines":[21],"box":[744,834,819,845],"text":"SFX: PIIIN","repaired":null,"confident":false,"translation":"Звуковий ефект: пі-і-ін","dropped":null},
     {"lines":[22,23,24,25,26],"box":[662,859,759,984],"text":"WHAT'S WITH THIS HAS THE SCENT OF PROVOCA-","repaired":null,"confident":true,"translation":"Що з цього має запах провокації-","dropped":null}
   ],
+  "bubbles": [
+    {"outline":[72,882,136,882,135,1083,72,1083],"inner":[72,882,136,1084]},
+    {"outline":[343,627,471,628,472,667,469,670,345,670,341,667,341,629],"inner":[342,628,472,670]},
+    {"outline":[326,872,385,872,385,1010,325,1010],"inner":[326,872,386,1011]},
+    {"outline":[699,134,723,136,740,142,748,147,755,155,764,171,768,182,771,199,771,218,768,235,765,243,762,246,756,258,745,268,733,275,712,281,696,281,687,279,668,272,656,264,652,264,653,262,644,252,637,239,633,219,633,195,635,185,638,176,649,156,655,149,669,141,688,135],"inner":[653,151,753,263]}
+  ],
+  "bubbleOf": [null,null,null,null,null,null,0,0,0,0,1,null,null,2,null,null,3,null,null,null,null,null,null,null,null,null,null],
+  "inkBetween": [],
   "expected": [
-    {"lines":[16],"text":"HM?"},
-    {"lines":[0],"text":"TO THE GOD OF CONQUEST"},
-    {"lines":[1,2,3,4,5],"text":"I HAVE HEARD RUMORS THAT YOU CAN CONQUER ANY GIRL YOU WANT. THAT IS QUITE UNBELIEVABLE, BUT IF IT IS TRUE, THEN THERE IS A GIRL THAT I WOULD LIKE YOU TO CONQUER. IF YOU ARE CONFIDENT THAT YOU CAN DO IT, PRESS THE \"REPLY\" BUTTON."},
-    {"lines":[10],"text":"REPLY"},
-    {"lines":[12],"text":"PS: IF IT IS IMPOSSIBLE, DON'T EVER PRESS THE BUTTON!!"},
-    {"lines":[15],"text":"DOKUROU SKULL"},
-    {"lines":[21],"text":"SFX: PIIIN"},
-    {"lines":[13],"text":"GOD"},
-    {"lines":[6,7,8,9],"text":"WILL NOT RUN AWAY!!","knownFailure":"DEF-15"},
-    {"lines":[11],"text":"REPLY","knownFailure":"DEF-15"},
-    {"lines":[14],"text":"SFX: BEEP"},
-    {"lines":[17,18,19,20],"text":"WHO DOES HE THINK I AM?!"},
-    {"lines":[22,23,24,25,26],"text":"WHAT'S WITH THIS MAIL? IT HAS THE SCENT OF PROVOCATION!!"}
+    {"lines":[16],"text":"HM?","bubble":true},
+    {"lines":[0],"text":"TO THE GOD OF CONQUEST","bubble":false},
+    {"lines":[1,2,3,4,5],"text":"I HAVE HEARD RUMORS THAT YOU CAN CONQUER ANY GIRL YOU WANT. THAT IS QUITE UNBELIEVABLE, BUT IF IT IS TRUE, THEN THERE IS A GIRL THAT I WOULD LIKE YOU TO CONQUER. IF YOU ARE CONFIDENT THAT YOU CAN DO IT, PRESS THE \"REPLY\" BUTTON.","bubble":false},
+    {"lines":[10],"text":"REPLY","bubble":true},
+    {"lines":[12],"text":"PS: IF IT IS IMPOSSIBLE, DON'T EVER PRESS THE BUTTON!!","bubble":false},
+    {"lines":[15],"text":"DOKUROU SKULL","bubble":false},
+    {"lines":[21],"text":"SFX: PIIIN","bubble":false},
+    {"lines":[13],"text":"GOD","bubble":true},
+    {"lines":[6,7,8,9],"text":"WILL NOT RUN AWAY!!","bubble":true},
+    {"lines":[11],"text":"REPLY","bubble":false},
+    {"lines":[14],"text":"SFX: BEEP","bubble":false},
+    {"lines":[17,18,19,20],"text":"WHO DOES HE THINK I AM?!","bubble":false},
+    {"lines":[22,23,24,25,26],"text":"WHAT'S WITH THIS MAIL? IT HAS THE SCENT OF PROVOCATION!!","bubble":false}
   ]
 }

@@ -3,8 +3,12 @@ package mihon.feature.translate.debug
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import mihon.feature.translate.BubbleShape
 import mihon.feature.translate.OcrText
+import mihon.feature.translate.PageInk
 import mihon.feature.translate.TextBox
 
 /**
@@ -35,9 +39,25 @@ data class TranslationTrace(
     /** The lines `OcrLayout.dedupeIndices` kept, in order. */
     val deduped: List<Int>,
     val clusters: List<TraceCluster>,
+    /**
+     * What `BubbleDetector` read in the pixels around the lines, so the
+     * grouping replays without the image: each bubble's shape, each line's
+     * bubble (null for none) and the pairs of lines outside bubbles with ink
+     * between them. Empty in a fixture from before the detector.
+     */
+    val bubbles: List<TraceBubble> = emptyList(),
+    val bubbleOf: List<Int?> = emptyList(),
+    val inkBetween: List<List<Int>> = emptyList(),
     /** Written by hand: the blocks a reader would see on the page. */
     val expected: List<ExpectedBlock> = emptyList(),
 ) {
+    /** The [bubbles], [bubbleOf] and [inkBetween] recorded, as the layout takes them. */
+    fun ink(): PageInk = PageInk(
+        bubbles = bubbles.map { BubbleShape(it.outline, it.inner.toTextBox()) },
+        bubbleOf = bubbleOf,
+        inkBetween = inkBetween.map { (a, b) -> a to b }.toSet(),
+    )
+
     companion object {
         const val VERSION = 1
     }
@@ -71,12 +91,23 @@ data class TraceCluster(
     val dropped: String? = null,
 )
 
+/** A bubble `BubbleDetector` found: its outline as x, y pairs, and the rectangle the text goes in. */
+@Serializable
+data class TraceBubble(val outline: List<Int>, val inner: List<Int>)
+
 /**
  * A block the page should give: its [lines] in reading order and its true
  * [text]. [knownFailure] names the defect that keeps it failing today.
+ * [bubble], written by hand: whether the block sits inside a speech bubble
+ * or a closed box, so the detector's misses can be counted.
  */
 @Serializable
-data class ExpectedBlock(val lines: List<Int>, val text: String, val knownFailure: String? = null)
+data class ExpectedBlock(
+    val lines: List<Int>,
+    val text: String,
+    val knownFailure: String? = null,
+    val bubble: Boolean? = null,
+)
 
 fun TextBox.toTrace(): List<Int> = listOf(left, top, right, bottom)
 
@@ -97,7 +128,17 @@ fun TranslationTrace.toFixtureJson(): String {
     val fields = FixtureJson.encodeToJsonElement(TranslationTrace.serializer(), this).jsonObject
     return fields.entries.joinToString(",\n", prefix = "{\n", postfix = "\n}\n") { (key, value) ->
         val printed = if (value is JsonArray && value.isNotEmpty() && key in ROW_LISTS) {
-            value.joinToString(",\n", prefix = "[\n", postfix = "\n  ]") { "    $it" }
+            value.joinToString(",\n", prefix = "[\n", postfix = "\n  ]") { row ->
+                // Expected blocks are written by hand: only the keys that say something
+                val shown = if (key == "expected" &&
+                    row is JsonObject
+                ) {
+                    JsonObject(row.filterValues { it != JsonNull })
+                } else {
+                    row
+                }
+                "    $shown"
+            }
         } else {
             value.toString()
         }
@@ -105,7 +146,7 @@ fun TranslationTrace.toFixtureJson(): String {
     }
 }
 
-private val ROW_LISTS = setOf("lines", "clusters", "expected")
+private val ROW_LISTS = setOf("lines", "clusters", "bubbles", "expected")
 
 /**
  * Collects a [TranslationTrace] while `PageTranslator.translateRegion` runs.
@@ -120,6 +161,7 @@ class TraceRecorder(private val page: String, private val title: String) {
     var selection: TextBox? = null
     var lines: List<TraceLine> = emptyList()
     var deduped: List<Int> = emptyList()
+    var ink: PageInk = PageInk.NONE
     private val clusters = mutableListOf<TraceCluster>()
 
     fun setClusters(all: List<TraceCluster>) = synchronized(this) {
@@ -146,6 +188,9 @@ class TraceRecorder(private val page: String, private val title: String) {
             lines = lines,
             deduped = deduped,
             clusters = clusters.toList(),
+            bubbles = ink.bubbles.map { TraceBubble(it.outline, it.inner.toTrace()) },
+            bubbleOf = ink.bubbleOf,
+            inkBetween = ink.inkBetween.map { (a, b) -> listOf(a, b) }.sortedWith(compareBy({ it[0] }, { it[1] })),
         )
     }
 }

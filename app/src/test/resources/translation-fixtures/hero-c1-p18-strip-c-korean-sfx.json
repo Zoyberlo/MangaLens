@@ -27,7 +27,14 @@
     {"lines":[6,7],"box":[94,6489,412,6604],"text":"HOW-D IPuLl THAT OFF?","repaired":null,"confident":true,"translation":"Як я це зняв?","dropped":null},
     {"lines":[8,9,10],"box":[384,8083,774,8268],"text":"FUCK IF I KNOW. HOW WOULD I KNOW?","repaired":null,"confident":true,"translation":null,"dropped":"outside the selection"}
   ],
+  "bubbles": [
+    {"outline":[201,5202,688,5202,688,5744,201,5744],"inner":[201,5202,689,5745]},
+    {"outline":[42,6349,465,6349,465,6744,42,6744],"inner":[42,6349,466,6745]},
+    {"outline":[339,7956,818,7956,818,8392,339,8392],"inner":[339,7956,819,8393]}
+  ],
+  "bubbleOf": [0,0,0,0,0,0,1,1,2,2,2],
+  "inkBetween": [],
   "expected": [
-    {"lines":[6,7],"text":"HOW'D I PULL THAT OFF?"}
+    {"lines":[6,7],"text":"HOW'D I PULL THAT OFF?","bubble":true}
   ]
 }

@@ -30,6 +30,7 @@ object FixtureReplay {
             trace.lines.map { TextItem(it.text, it.box.toTextBox()) },
             language,
             trace.selection.toTextBox(),
+            trace.ink(),
         )
         val captured = trace.clusters.associateBy { it.repaired ?: it.text }
         val translation = translationOf ?: { text: String -> captured[text]?.translation }

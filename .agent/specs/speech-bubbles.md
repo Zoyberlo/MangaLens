@@ -1,0 +1,124 @@
+# Spec: speech bubbles: detect, group and draw by bubble
+
+- **Status:** built 2026-12-21, awaiting owner review on the device
+- **Date:** 2026-12-21
+- **Touches:** [`features/translate.md`](../context/features/translate.md),
+  [`defects.md`](../context/defects.md) (DEF-15),
+  [`decisions.md`](../context/decisions.md) ("Speech bubbles are found by
+  flood fill, before any model"),
+  [`translation-regression-set.md`](./translation-regression-set.md) (the
+  fixtures carry the bubble data)
+
+## Problem / goal
+
+Lines were grouped by growing a block's box and joining whatever it reached
+(DEF-15): on page 6 one box swallowed eleven bubbles, and on Kaze page 8 three
+bubbles became one sentence. The translation box then covered only the OCR'd
+text (`8f6e26a11`), so in narrow lettering the text came out tiny and the
+English showed through and round its edges. A bubble's white inside holds no
+art: knowing the bubble lets the grouping stop at its outline, and lets the
+translation use the whole inside, painted over.
+
+## Scope
+
+In:
+- The classic readers (paged and long strip). The WebGPU reader passes no
+  bubbles (`PageTranslator.translateRegion(..., bubbles = false)`).
+- Detection by flood fill on the page's own pixels: no model, no OpenCV.
+- Grouping: lines in one bubble are one block; lines outside bubbles join box to
+  box.
+- Drawing: the bubble painted opaque white, the text in the largest rectangle
+  inside it; outside bubbles an opaque box with a margin.
+- The debug view draws each bubble and its inner rectangle.
+
+Out: the hyphen rejoin, crop widening, a second (model) detector, the
+recognizer A/B; text on art still gets a box, not inpainting.
+
+## Requirements
+
+1. Detection runs at recognition time on the padded region the recognizer
+   read, as pure Kotlin over grey levels (`Luma`), so the JVM tests run it on
+   the local page images and skip without them.
+2. A line's bubble is the light area its box's background floods to. A fill that
+   reaches the region's edge, passes 30 line sizes squared, covers more than 40
+   times its text's box, or encloses art (over 5% of its inside neither fill nor
+   near a line) has leaked: that text is in no bubble.
+3. Lines whose fills meet share a bubble, unless the fill is two bubbles drawn
+   joined: two groups of lines are cut apart when the widest path between them
+   is under 0.88 of the narrower part's own width.
+4. A bubble's text is near its centre (within 0.25 of its size) or it is a
+   panel's background, not a bubble.
+5. Lines in one bubble are one block; lines in different bubbles, or one in a
+   bubble and one not, never are.
+6. Lines outside bubbles join pairwise (union-find over the original boxes, never
+   a grown box) when heights are within 1.6×, they share an axis (left, centre
+   or right within a line), the gap is under 0.9 of a line (or a word on one
+   row), and no line of ink crosses the gap.
+7. In a bubble the overlay paints the shape (pulled in 2 px) opaque white and
+   lays the text out in the inner rectangle, 1 to 40 sp. Outside bubbles: the
+   text's box, opaque, grown by 0.2 of a line.
+8. Selection (showing the original), hit testing and the ✕/+ buttons work on the
+   drawn area.
+9. The fixtures record the detector's output, so CI replays the grouping without
+   the images; `-PtranslationRefresh` rewrites it from the local images.
+
+## Design
+
+```kotlin
+// BubbleDetector.kt (pure)
+class Luma(left, top, width, height, values: ByteArray)  // grey levels, full-image coordinates
+data class BubbleShape(val outline: List<Int>, val inner: TextBox)  // x,y pairs; text rectangle
+data class PageInk(val bubbles: List<BubbleShape>, val bubbleOf: List<Int?>, val inkBetween: Set<Pair<Int, Int>>)
+object BubbleDetector { fun detect(luma: Luma, lines: List<TextBox>): PageInk }
+
+// OcrLayout.kt
+fun layOut(lines, language, selection, ink: PageInk = PageInk.NONE): SelectionLayout
+fun canJoin(a: TextBox, b: TextBox): Boolean   // requirement 6 without the ink
+
+// TranslationModels.kt: carried from recognition to the overlay
+data class TranslatedBlock(..., val bubble: BubbleShape? = null, val margin: Int = 0)
+```
+
+The steps of `detect`:
+- binarize at grey 200;
+- seed from each line box's light pixels when the ring just outside the box
+  (other boxes skipped) is at least 45% light;
+- fill 4-connected;
+- drop leaks (requirement 2);
+- fill each kept fill's enclosed holes into a solid;
+- give a line with no fill of its own to the solid enclosing its centre;
+- split joined bubbles with a 3-4 chamfer distance transform and a widest-path
+  union-find;
+- erode by 2 px, keep the largest piece, trace its outline (Moore) and simplify
+  it (Douglas-Peucker, 1 px);
+- take the largest rectangle of the mask (histogram stack);
+- test the ink between line pairs outside bubbles: a chain of pixels unlike the
+  lines' backgrounds crossing the facing gap.
+
+Device: `PageTranslator` decodes the padded region once more after recognition
+(`Bitmap.getPixels` row by row into `Luma`), runs the detector, logs
+`Bubbles: n for m lines, x ms`, and hands the `PageInk` to `layOut` and the
+trace.
+
+Fixtures: `TranslationTrace` gains `bubbles`, `bubbleOf`, `inkBetween`, and
+`ExpectedBlock` a hand-written `bubble` marker (in a speech bubble or a closed
+light box). `BubblePagesTest` reports the detector against the markers.
+
+Upstream files: none. Preferences, strings, dependencies: none.
+
+## Acceptance criteria
+
+- [x] `BubbleDetectorTest` (drawn pages) and `BubblePagesTest` (local pages) pass
+- [x] Grouping on the set: 113/191 before, 173/191 after; no block fails without
+      a marker
+- [ ] Before and after screenshots on the device: page 25 paged, long strip and
+      zoomed; page 6; a Kaze page; a Hero strip piece
+- [ ] Fill time per page on the device reported; stop if clearly over 1 s
+- [ ] The gate in `processes/verify.md` passes
+
+## Open questions
+
+- The owner judges the look on the device (white bubble, text in the inner
+  rectangle).
+- Misses: see the detector report in `defects.md` DEF-15. Whether a model
+  detector (ascon-bubble, ogkalu) is worth an A/B is decided on that data.

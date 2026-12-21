@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.text.Layout
 import android.text.StaticLayout
@@ -169,16 +170,20 @@ class TranslationOverlayView(context: Context) : View(context) {
     private val density = context.resources.displayMetrics.density
     private val touchSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop
 
+    // Opaque: the original's letters must not show through (DEF-15's first step)
     private val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xF2FFFFFF.toInt()
+        color = 0xFFFFFFFF.toInt()
         style = Paint.Style.FILL
     }
 
     // Warm tint marks a selected block, which shows the original text
     private val selectedBoxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xF2FFF3D8.toInt()
+        color = 0xFFFFF3D8.toInt()
         style = Paint.Style.FILL
     }
+
+    /** A bubble's outline in view pixels, rebuilt for each block drawn. */
+    private val bubblePath = Path()
 
     private val translateCirclePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFF2E7D32.toInt()
@@ -263,17 +268,33 @@ class TranslationOverlayView(context: Context) : View(context) {
         val scaleY = page.sourceHeight.toFloat() / imageHeight
         val cornerRadius = 3 * density
 
-        for (block in blocks) {
-            val topLeft = page.sourceToView(
-                block.bounds.left * scaleX,
-                block.bounds.top * scaleY,
-            ) ?: continue
-            val bottomRight = page.sourceToView(
-                block.bounds.right * scaleX,
-                block.bounds.bottom * scaleY,
-            ) ?: continue
+        fun toView(left: Int, top: Int, right: Int, bottom: Int): RectF? {
+            val topLeft = page.sourceToView(left * scaleX, top * scaleY) ?: return null
+            val bottomRight = page.sourceToView(right * scaleX, bottom * scaleY) ?: return null
+            return RectF(topLeft.x, topLeft.y, bottomRight.x, bottomRight.y)
+        }
 
-            val rect = RectF(topLeft.x, topLeft.y, bottomRight.x, bottomRight.y)
+        for (block in blocks) {
+            // In a bubble: its shape, the text in its inner rectangle. Outside
+            // one: the text's box, a fifth of a line bigger
+            val bubble = block.bubble
+            val outline = bubble?.let { bubbleOutline(it, page, scaleX, scaleY) }
+            val rect: RectF
+            val textRect: RectF
+            if (bubble != null && outline != null) {
+                rect = RectF().also { outline.computeBounds(it, true) }
+                textRect =
+                    toView(bubble.inner.left, bubble.inner.top, bubble.inner.right, bubble.inner.bottom) ?: continue
+            } else {
+                val margin = block.margin
+                rect = toView(
+                    block.bounds.left - margin,
+                    block.bounds.top - margin,
+                    block.bounds.right + margin,
+                    block.bounds.bottom + margin,
+                ) ?: continue
+                textRect = rect
+            }
             if (rect.width() < 8 * density || rect.height() < 8 * density) continue
             if (rect.right < 0 || rect.bottom < 0 || rect.left > width || rect.top > height) continue
 
@@ -282,7 +303,7 @@ class TranslationOverlayView(context: Context) : View(context) {
             // translation; untranslated blocks (original-first mode) always
             // show the original
             val text = if (isSelected || block.translatedText.isBlank()) block.sourceText else block.translatedText
-            val drawnRect = drawBlock(canvas, text, rect, cornerRadius, isSelected, block.confident)
+            val drawnRect = drawBlock(canvas, text, rect, textRect, outline, cornerRadius, isSelected, block.confident)
             hitRects += drawnRect to block
 
             if (isSelected) {
@@ -401,18 +422,38 @@ class TranslationOverlayView(context: Context) : View(context) {
     }
 
     /**
-     * Draws one translation box and returns the rect it occupied: always
-     * [rect], the text's bounds on the page. The picture comes first (the
-     * owner's rule, `decisions.md`): the box never grows, and the text takes
-     * the largest size, up to [MAX_TEXT_SP], at which its lines fit the box's
+     * [bubble]'s outline in view pixels, in [bubblePath]; null when a point
+     * does not map (the page view is not laid out).
+     */
+    private fun bubbleOutline(bubble: BubbleShape, page: PageCoordinates, scaleX: Float, scaleY: Float): Path? {
+        val points = bubble.outline
+        if (points.size < 6) return null
+        bubblePath.rewind()
+        for (i in points.indices step 2) {
+            val point = page.sourceToView(points[i] * scaleX, points[i + 1] * scaleY) ?: return null
+            if (i == 0) bubblePath.moveTo(point.x, point.y) else bubblePath.lineTo(point.x, point.y)
+        }
+        bubblePath.close()
+        return bubblePath
+    }
+
+    /**
+     * Draws one translation and returns the rect it occupies, for touches and
+     * the corner buttons: [rect]. In a bubble [outline] is painted (the
+     * bubble's white inside, its outline left showing) and the text goes in
+     * [textRect], the largest rectangle inside it; outside one the box is
+     * [rect] and so is [textRect]. Opaque either way. The text takes the
+     * largest size, up to [MAX_TEXT_SP], at which its lines fit [textRect]'s
      * height and its widest word a line, down to a technical floor
-     * ([MIN_TEXT_SP]). [rect] is in view coordinates, so zooming in refits the
-     * text larger.
+     * ([MIN_TEXT_SP]). All in view coordinates, so zooming in refits the text
+     * larger.
      */
     private fun drawBlock(
         canvas: Canvas,
         text: String,
         rect: RectF,
+        textRect: RectF,
+        outline: Path?,
         cornerRadius: Float,
         isSelected: Boolean = false,
         confident: Boolean = true,
@@ -420,8 +461,8 @@ class TranslationOverlayView(context: Context) : View(context) {
         val padding = 3 * density
         val minTextPx = MIN_TEXT_SP * density
         val pieces = piecesCache.getOrPut(text) { OverlayTextFit.unbreakablePieces(text) }
-        val availableWidth = (rect.width() - 2 * padding).toInt()
-        val availableHeight = rect.height() - 2 * padding
+        val availableWidth = (textRect.width() - 2 * padding).toInt()
+        val availableHeight = textRect.height() - 2 * padding
         if (availableWidth <= 0) return rect
 
         // The largest size that still fits: the lines within the height, and
@@ -445,15 +486,17 @@ class TranslationOverlayView(context: Context) : View(context) {
             }
         }
 
-        canvas.drawRoundRect(rect, cornerRadius, cornerRadius, if (isSelected) selectedBoxPaint else boxPaint)
-        canvas.drawRoundRect(
-            rect,
-            cornerRadius,
-            cornerRadius,
-            if (confident) borderPaint else uncertainBorderPaint,
-        )
-        val textLeft = rect.left + padding
-        val textTop = rect.top + ((rect.height() - layout.height) / 2).coerceAtLeast(padding)
+        val fill = if (isSelected) selectedBoxPaint else boxPaint
+        if (outline != null) {
+            // The bubble's own outline frames it; only a guess gets a border
+            canvas.drawPath(outline, fill)
+            if (!confident) canvas.drawPath(outline, uncertainBorderPaint)
+        } else {
+            canvas.drawRoundRect(rect, cornerRadius, cornerRadius, fill)
+            canvas.drawRoundRect(rect, cornerRadius, cornerRadius, if (confident) borderPaint else uncertainBorderPaint)
+        }
+        val textLeft = textRect.left + padding
+        val textTop = textRect.top + ((textRect.height() - layout.height) / 2).coerceAtLeast(padding)
         if (isSelected) {
             selectedLayout = layout
             selectedLayoutLeft = textLeft
@@ -461,7 +504,7 @@ class TranslationOverlayView(context: Context) : View(context) {
             selectedLayoutText = text
         }
         canvas.withSave {
-            clipRect(rect)
+            clipRect(textRect)
             translate(textLeft, textTop)
             if (isSelected) {
                 drawPhraseHighlight(this, layout)

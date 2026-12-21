@@ -44,6 +44,16 @@ system `java` is 17, see [`context/pitfalls.md`](../context/pitfalls.md)):
   Then run the second gate command again and compare the columns.
   `-PtranslationLive=<provider>` picks another provider once one exists (Google
   only so far).
+- **Bubble detection.** Changed `BubbleDetector`? `BubblePagesTest` (in the
+  second gate command) reports it against the fixtures' `bubble` marks in
+  `app/build/reports/translation-bubbles.txt`, when the page images are in
+  `app/src/test/translation-pages/`. The fixtures keep the detector's output, so
+  rewrite it from the images, then run the gate's test command again (the
+  fixtures are read once per run):
+
+  ```powershell
+  .\gradlew.bat --init-script app/src/test/translation-live.init.gradle.kts -PtranslationRefresh :app:testDebugUnitTest --tests "mihon.feature.translate.BubblePagesTest"
+  ```
 - Don't add compiler warnings. The unused-return-value warnings already in fork
   code are known ([`context/pitfalls.md`](../context/pitfalls.md) #8).
 - One Gradle run per folder at a time.

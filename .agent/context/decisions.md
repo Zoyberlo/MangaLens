@@ -87,15 +87,23 @@ a line makes ML Kit see half-words; without the filter afterwards, a padded regi
 would pull in neighbouring bubbles.
 **Don't:** Drop either half — they only work as a pair.
 
-## Adjacent OCR blocks are merged before translating
+## Adjacent OCR lines are grouped before translating, line to line
 
-**What:** `OcrLayout.merge` (through `layOut`) unions blocks whose gap is under
-~one line height and joins their text.
+**What:** `OcrLayout.cluster` (through `layOut`) groups the recognized lines
+into blocks and joins their text. Lines in one speech bubble are one block;
+lines in different bubbles never join. Lines outside bubbles join by
+union-find over pairs of the original line boxes (`canJoin`: heights within
+1.6×, a shared axis, under 0.9 of a line apart, no ink between).
 **Why:** ML Kit returns one block per *line* for comic lettering. Translating lines
 separately produced garbage ("HE DIDN'T" → "ВІН НІ"). One bubble must reach the
-translator as one sentence.
-**Don't:** Assume block order equals reading order — Japanese vertical columns are
-ordered right-to-left in `orderForReading()`.
+translator as one sentence. The joining used to compare growing block boxes,
+with a tolerance from the block's height (`shouldMerge`). A block two lines
+tall then reached a column 38 px away, and one box swallowed eleven bubbles
+on page 6 (DEF-15). Pairs of lines can't snowball: a block is only as wide as
+its lines' own reach.
+**Don't:** compare a grown union box again. Don't assume block order equals
+reading order: a block's lines are put in reading order by row, and Japanese
+columns run right to left.
 
 ## The regression set replays the app's own layout step, and holds no pixels
 
@@ -219,11 +227,16 @@ turns, zoom and the menu toggle.
 
 ## A box covers only its text, and the text shrinks to fit
 
-**What:** a translation box is the block's OCR bounds on the page, never more.
-The text takes the largest size up to 40sp at which its lines fit the box's
-height and its widest word fits a line (`OverlayTextFit.unbreakablePieces`,
-`fitsLine`), down to a 1sp floor that only keeps the size above zero.
-**Why:** the owner's rule (2026-12-21): the picture comes first. Until then a
+**What:** a block outside a speech bubble is drawn over its OCR bounds plus a
+fifth of a line, never more; a block in a bubble paints the bubble (next
+section). The text takes the largest size up to 40sp at which its lines fit
+the text area's height and its widest word fits a line
+(`OverlayTextFit.unbreakablePieces`, `fitsLine`), down to a 1sp floor that
+only keeps the size above zero. Both are opaque.
+**Why:** the owner's rule (2026-12-21): the picture comes first. The fifth of a
+line came with the bubbles (same day, the owner's brief): boxes cut tight to
+the OCR bounds let the original's letter edges show round the translation, and
+at 95% white the letters showed through it too. Until then a
 box too narrow for its widest word at 11sp widened to it (DEF-14's fix), and a
 text that did not fit at 11sp grew its box up to 1.6× wider and as tall as
 needed, kept on its strip page (DEF-17's fix). Both covered the art around the
@@ -237,12 +250,64 @@ only when the widest word fits; only at the floor can a word still be cut. The
 pieces come from the platform's line-break rules, not from splitting at spaces:
 Thai and Japanese have no spaces, and a sentence taken for one word would sink
 to the floor.
-**Don't:** widen, grow or move a box past its text's area, or bring back a
-readable-size floor (it was 11sp): either trades the picture for text the owner
-can zoom into. Don't find the pieces by splitting at spaces. A box as big as
+**Don't:** widen, grow or move a box past its text's area and margin, or bring
+back a readable-size floor (it was 11sp): either trades the picture for text
+the owner can zoom into. Don't find the pieces by splitting at spaces. A box as big as
 several bubbles comes from the grouping (DEF-15): fix it there, not here.
 Hyphenating Ukrainian is a separate question (`deferred-work.md`); if it lands,
 it lets text stay larger in narrow boxes.
+
+## Speech bubbles are found by flood fill, before any model
+
+**What:** `BubbleDetector` finds the bubble around each line by flood-filling
+the light background of its box, at recognition time, on the region already
+decoded for OCR (classic readers only). In a bubble the overlay paints the
+bubble's shape opaque white, pulled in 2 px, and lays the text out in the
+largest rectangle inside it.
+**Why flood fill first:** no model to download or license, no native library,
+and every decision has a reason a test can state. It runs as pure Kotlin, so
+the JVM tests replay it on the local page images. A model detector
+(ascon-bubble, ogkalu) is the next step only if the misses below justify it;
+the owner decides that A/B on the data, accuracy first.
+**Thresholds** (tuned on the regression set's 23 pages, 112 hand-marked bubble
+blocks, 2026-12-21):
+- light = grey ≥ 200. A line's ring (a quarter of its height outside its box)
+  must be ≥ 45% light, or the line has no fill: light text on dark art.
+- leaked = touches the region's edge, passes 30 line sizes squared, or covers
+  over 40× its text's box. Real bubbles in the set fill up to 21× their
+  text's box; 40× leaves room for a short line in a big bubble.
+- art share > 5%: a fill that encloses art is a panel's sky, not a bubble
+  (Kaze page 11).
+- the fill must surround its line (contain its centre, reach 80% of its width
+  and height). A fill beside the text is a gap in the art (Hero strips b, g).
+- text within 0.25 of the shape's centre: text off to one side lies on a
+  panel's white corner.
+- neck 0.88: two parts of one fill stay one bubble only where the widest
+  path between them is at least 0.88 of the narrower part's own width.
+  Separate bubbles drawn touching measured 0.03 to 0.87; parts of one bubble
+  0.99 to 1.0. Three pairs marked as two bubbles share one shape with no
+  neck at all (1.0): those stay joined, and are among the misses (DEF-15).
+
+**Where it departs from the brief**, each time because the set said so:
+- heights within 1.6×, not 1.3×: same-paragraph lines measured up to 1.55×;
+- a shared axis within one line, not tighter;
+- "ink between" is a chain of unlike pixels crossing the gap, not "anything
+  dark": text over art has dark pixels between every pair of its lines;
+- a line's background compared with its neighbour's was dropped: touching
+  lines in one box differed.
+
+**Opaque, pulled in 2 px:** at 95% white the English showed through (page 25's
+"HECK?!" under "Чорт?!"). The brief asked for a pixel or two inside the
+outline so the bubble keeps its shape; at 2 px the outline still shows on the
+phone, paged, zoomed and in the long strip.
+**The inner rectangle, not the bounding box:** an oval's bounding box has its
+corners on the outline and the art outside it. Text there spills out of the
+bubble.
+**Cost:** 20–50 ms a page on the JVM, warm. On the phone (debug build): 133–161
+ms a full page warm, about 700 ms on the first call after the app starts.
+**Don't:** take a bigger fill for a better bubble: an open shape floods the
+page, and the caps are what stop it. Don't paint a leaked fill. Don't drop the
+fixtures' bubble data: CI replays the grouping from it without the images.
 
 ## An echo walks the Auto chain, unless Google echoes one word
 

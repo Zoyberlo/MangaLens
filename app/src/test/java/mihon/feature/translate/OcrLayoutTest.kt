@@ -27,32 +27,54 @@ class OcrLayoutTest {
         TextItem(text, line(left, top, width, height))
 
     @Nested
-    inner class ShouldMerge {
+    inner class CanJoin {
 
         @Test
-        fun `joins consecutive lines of one bubble`() {
-            OcrLayout.shouldMerge(line(0, 0), line(0, 25)) shouldBe true
+        fun `joins consecutive lines of one block`() {
+            OcrLayout.canJoin(line(0, 0), line(0, 25)) shouldBe true
         }
 
         @Test
-        fun `keeps separate bubbles apart`() {
-            OcrLayout.shouldMerge(line(0, 0), line(0, 100)) shouldBe false
+        fun `keeps lines a line apart or more as two blocks`() {
+            OcrLayout.canJoin(line(0, 0), line(0, 100)) shouldBe false
+            OcrLayout.canJoin(line(0, 0), line(0, 38)) shouldBe false
         }
 
         @Test
         fun `joins boxes side by side on the same line`() {
-            OcrLayout.shouldMerge(line(0, 0, width = 50), line(60, 0, width = 50)) shouldBe true
+            OcrLayout.canJoin(line(0, 0, width = 50), line(60, 0, width = 50)) shouldBe true
         }
 
         @Test
-        fun `keeps boxes apart when the horizontal gap exceeds the threshold`() {
-            // Gap of 50 against a 20px line: over the 1.5x allowance
-            OcrLayout.shouldMerge(line(0, 0, width = 50), line(100, 0, width = 50)) shouldBe false
+        fun `keeps boxes apart when the gap on a row passes a line`() {
+            OcrLayout.canJoin(line(0, 0, width = 50), line(80, 0, width = 50)) shouldBe false
         }
 
         @Test
-        fun `joins overlapping boxes`() {
-            OcrLayout.shouldMerge(line(0, 0), line(10, 10)) shouldBe true
+        fun `joins stacked lines centred on one axis`() {
+            OcrLayout.canJoin(line(0, 0, width = 200), line(60, 25, width = 80)) shouldBe true
+        }
+
+        @Test
+        fun `joins stacked lines sharing a left edge`() {
+            OcrLayout.canJoin(line(0, 0, width = 200), line(5, 25, width = 60)) shouldBe true
+        }
+
+        @Test
+        fun `keeps stacked lines sharing no axis apart`() {
+            // Close enough for the old rule, but side by side columns: two captions
+            OcrLayout.canJoin(line(0, 0, width = 100), line(150, 25, width = 100)) shouldBe false
+        }
+
+        @Test
+        fun `keeps a heading and its text apart by their heights`() {
+            OcrLayout.canJoin(line(0, 0, height = 36), line(0, 40, height = 20)) shouldBe false
+        }
+
+        @Test
+        fun `measures vertical text a quarter turned`() {
+            OcrLayout.canJoin(TextBox(0, 0, 20, 100), TextBox(25, 0, 45, 100)) shouldBe true
+            OcrLayout.canJoin(TextBox(0, 0, 20, 100), TextBox(60, 0, 80, 100)) shouldBe false
         }
 
         @Test
@@ -63,22 +85,76 @@ class OcrLayoutTest {
                     .let { TextBox(it.left, it.top, it.left + random.nextInt(1, 200), it.top + random.nextInt(1, 60)) }
                 val b = TextBox(random.nextInt(0, 500), random.nextInt(0, 500), 0, 0)
                     .let { TextBox(it.left, it.top, it.left + random.nextInt(1, 200), it.top + random.nextInt(1, 60)) }
-                OcrLayout.shouldMerge(a, b) shouldBe OcrLayout.shouldMerge(b, a)
+                OcrLayout.canJoin(a, b) shouldBe OcrLayout.canJoin(b, a)
             }
         }
 
         @Test
         fun `scales with lettering size rather than absolute pixels`() {
-            // The same layout at 4x zoom must decide the same way
-            val small = OcrLayout.shouldMerge(line(0, 0, 100, 20), line(0, 25, 100, 20))
-            val large = OcrLayout.shouldMerge(line(0, 0, 400, 80), line(0, 100, 400, 80))
+            val small = OcrLayout.canJoin(line(0, 0, 100, 20), line(0, 25, 100, 20))
+            val large = OcrLayout.canJoin(line(0, 0, 400, 80), line(0, 100, 400, 80))
             small shouldBe true
             large shouldBe small
         }
 
         @Test
         fun `survives a zero-height box without dividing by zero`() {
-            OcrLayout.shouldMerge(TextBox(0, 0, 100, 0), line(0, 0)) shouldBe true
+            OcrLayout.canJoin(TextBox(0, 0, 100, 0), line(0, 0))
+        }
+    }
+
+    @Nested
+    inner class Bubbles {
+
+        private fun ink(vararg bubbleOf: Int?, ink: Set<Pair<Int, Int>> = emptySet()) =
+            PageInk(emptyList(), bubbleOf.toList(), ink)
+
+        @Test
+        fun `joins every line of one bubble, however they sit`() {
+            val items = listOf(item("FAR", 0, 0), item("APART", 300, 200))
+            OcrLayout.cluster(items, TranslationSourceLanguage.ENGLISH, ink(0, 0)).map { it.members } shouldBe
+                listOf(listOf(0, 1))
+        }
+
+        @Test
+        fun `never joins lines of two bubbles, however close`() {
+            val items = listOf(item("CLOSE", 0, 0), item("LINES", 0, 25))
+            OcrLayout.cluster(items, TranslationSourceLanguage.ENGLISH, ink(0, 1)).map { it.members } shouldBe
+                listOf(listOf(0), listOf(1))
+        }
+
+        @Test
+        fun `never joins a line in a bubble with one outside`() {
+            val items = listOf(item("CLOSE", 0, 0), item("LINES", 0, 25))
+            OcrLayout.cluster(items, TranslationSourceLanguage.ENGLISH, ink(0, null)).map { it.members } shouldBe
+                listOf(listOf(0), listOf(1))
+        }
+
+        @Test
+        fun `keeps lines outside bubbles apart with ink between them`() {
+            val items = listOf(item("CLOSE", 0, 0), item("LINES", 0, 25))
+            OcrLayout.cluster(items, TranslationSourceLanguage.ENGLISH, ink(null, null, ink = setOf(0 to 1)))
+                .map { it.members } shouldBe listOf(listOf(0), listOf(1))
+        }
+
+        @Test
+        fun `does not chain through a grown box`() {
+            // A joined to B and B to C, box to box; D is near the union of A and B only
+            val items = listOf(item("A", 0, 0), item("B", 0, 25), item("D", 120, 50))
+            OcrLayout.cluster(items, TranslationSourceLanguage.ENGLISH).map { it.members } shouldBe
+                listOf(listOf(0, 1), listOf(2))
+        }
+
+        @Test
+        fun `layOut maps the bubbles past the dedupe`() {
+            val items = listOf(item("SAME", 0, 0), item("SAME", 2, 2), item("OTHER", 0, 25))
+            val layout = OcrLayout.layOut(
+                items,
+                TranslationSourceLanguage.ENGLISH,
+                TextBox(0, 0, 10_000, 10_000),
+                ink(0, 0, 1),
+            )
+            layout.blocks.map { it.members } shouldBe listOf(listOf(0), listOf(2))
         }
     }
 
@@ -188,7 +264,7 @@ class OcrLayoutTest {
 
         @Test
         fun `the merged box covers every box it came from`() {
-            val result = merge(listOf(item("A", 0, 0, width = 100), item("B", 40, 25, width = 100)))
+            val result = merge(listOf(item("A", 0, 0, width = 100), item("B", 10, 25, width = 130)))
             result.single().box shouldBe TextBox(0, 0, 140, 45)
         }
 

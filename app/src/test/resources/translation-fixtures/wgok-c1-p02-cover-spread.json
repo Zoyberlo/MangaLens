@@ -51,16 +51,19 @@
     {"lines":[19],"box":[1704,1157,1778,1176],"text":"comics","repaired":null,"confident":true,"translation":"комікси","dropped":null},
     {"lines":[20,21,22,23,24],"box":[1840,720,1995,771],"text":"LARGE FINANCIAL GROUP. CRET DOES THIS RUDE ANDE HAUGHTY GIRL HIDE?","repaired":"LARGE FINANCIAL GROUP. CRIT DOES THIS RUDE ANDE HAUGHTY GIRL HIDE?","confident":true,"translation":"Велика фінансова група. Чи приховує критику ця груба та гордовита дівчина?","dropped":null}
   ],
+  "bubbles": [],
+  "bubbleOf": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+  "inkBetween": [],
   "expected": [
-    {"lines":[0],"text":"Tamiki Wakaki"},
-    {"lines":[1,2],"text":"COVER ILLUSTRATION LOGO & COVER DESIGN"},
-    {"lines":[3],"text":"Tamiki Wakaki Presents"},
-    {"lines":[6],"text":"Epi. 1 Ayumi Takahara","knownFailure":"DEF-15"},
-    {"lines":[7,11,8,9,10],"text":"THE STAR OF THE TRACK TEAM. WHAT LURKS BENEATH THE SURFACE OF THIS HYPERACTIVE AND FEARLESS GIRL...!?","knownFailure":"DEF-15"},
-    {"lines":[12,13],"text":"Ayumi Takahara","knownFailure":"DEF-15"},
-    {"lines":[14,15],"text":"Mio Aoyama"},
-    {"lines":[17],"text":"Epi.2 Mio Aoyama"},
-    {"lines":[20,21,22,23,24],"text":"SHE IS THE DAUGHTER OF THE PRESIDENT OF A LARGE FINANCIAL GROUP. WHAT UNEXPECTED SECRET DOES THIS RUDE AND HAUGHTY GIRL HIDE?"},
-    {"lines":[18,25,26,16],"text":"A TEENAGER CALLED THE \"GOD OF CONQUEST\" IN DATING SIMULATION GAMES IS NOW CONQUERING GIRLS IN REALITY!! HIS NAME IS KEIMA KATSURAGI, HIS LEGEND STARTS HERE!!","knownFailure":"DEF-15"}
+    {"lines":[0],"text":"Tamiki Wakaki","bubble":false},
+    {"lines":[1,2],"text":"COVER ILLUSTRATION LOGO & COVER DESIGN","bubble":false},
+    {"lines":[3],"text":"Tamiki Wakaki Presents","bubble":false},
+    {"lines":[6],"text":"Epi. 1 Ayumi Takahara","bubble":false},
+    {"lines":[7,11,8,9,10],"text":"THE STAR OF THE TRACK TEAM. WHAT LURKS BENEATH THE SURFACE OF THIS HYPERACTIVE AND FEARLESS GIRL...!?","knownFailure":"DEF-15","bubble":false},
+    {"lines":[12,13],"text":"Ayumi Takahara","bubble":false},
+    {"lines":[14,15],"text":"Mio Aoyama","bubble":false},
+    {"lines":[17],"text":"Epi.2 Mio Aoyama","bubble":false},
+    {"lines":[20,21,22,23,24],"text":"SHE IS THE DAUGHTER OF THE PRESIDENT OF A LARGE FINANCIAL GROUP. WHAT UNEXPECTED SECRET DOES THIS RUDE AND HAUGHTY GIRL HIDE?","knownFailure":"DEF-15","bubble":false},
+    {"lines":[18,25,26,16],"text":"A TEENAGER CALLED THE \"GOD OF CONQUEST\" IN DATING SIMULATION GAMES IS NOW CONQUERING GIRLS IN REALITY!! HIS NAME IS KEIMA KATSURAGI, HIS LEGEND STARTS HERE!!","knownFailure":"DEF-15","bubble":false}
   ]
 }

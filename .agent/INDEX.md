@@ -77,7 +77,7 @@ more than a line.
 
 - Region padded, decoded at full resolution, tall regions split into overlapping bands — `PageTranslator.kt` (`translateRegion`), `OcrLayout.kt` (`splitIntoBands`, `dedupeOverlapping`)
 - Which decoder supplies the pixels: `BitmapRegionDecoder` (classic) or the WebGPU reader's own — `PageImage.kt`
-- Per-line boxes merged into one bubble, in reading order, then filtered and capped — `OcrLayout.kt` (`layOut`, `cluster`, `orderForReading`)
+- Speech bubbles found by flood fill on the region read; lines grouped by bubble, else line to line, in reading order, then filtered and capped — `BubbleDetector.kt` (`detect`), `OcrLayout.kt` (`layOut`, `cluster`, `canJoin`); spec `specs/speech-bubbles.md`
 - On-device OCR with ML Kit; a wrong-script reading retried with another model — `PageTextRecognizer.kt`, `OcrText.kt` (`fallbackLanguageFor`)
 - PaddleOCR English recognition, the default engine, and its self-test — `PaddleTextRecognizer.kt`, `PaddleSelfTest.kt`
 - Cloud OCR on the user's own keys (Google Vision, Azure, Gemini) — `CloudTextRecognizer.kt`
@@ -186,6 +186,7 @@ The upstream sync is also a Claude Code skill, `.claude/skills/sync-upstream/`
 |------|--------|
 | `specs/translation-regression-set.md` — translation fixtures captured in dev builds, a JVM score on real pages, and a debug view of lines, clusters and drops (the quality queue's regression set item, prepares DEF-15); a chrF++ translation score against references kept outside git (its translation score item) | Built (23 pages) |
 | `specs/webgpu-translation.md` — translation in the WebGPU reader: Part 1 panel-only (all modes), Part 2 overlay (deferred until WebGPU is in a Mihon release) | Part 1 built, device check pending |
+| `specs/speech-bubbles.md` — DEF-15's first step: speech bubbles found by flood fill, lines grouped by bubble (box-to-box union-find outside them), the bubble painted white with the text in its largest inner rectangle | Built, awaiting owner review |
 
 New work goes in `specs/<feature-name>.md` (structure: `specs/README.md`,
 scaffold: `templates/spec.md`). Add a row here when you start one, flip it when

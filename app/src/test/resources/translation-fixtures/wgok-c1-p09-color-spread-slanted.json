@@ -27,12 +27,15 @@
     {"lines":[8],"box":[1774,1217,1832,1234],"text":"FLAG.1","repaired":null,"confident":true,"translation":"Прапор.1","dropped":null},
     {"lines":[9],"box":[1550,1250,1828,1265],"text":"LOVE MAKES THE WORLD GO 'ROUND.","repaired":null,"confident":true,"translation":"Любов змушує світ обертатися.","dropped":null}
   ],
+  "bubbles": [],
+  "bubbleOf": [null,null,null,null,null,null,null,null,null,null],
+  "inkBetween": [],
   "expected": [
-    {"lines":[0],"text":"LOVE, THAT ANCIENT WAR BETWEEN MAN AND WOMAN... IS JUST A GAME TO THIS GUY!!"},
-    {"lines":[1],"text":"IS IT OKAY LIKE THAT? NO, THAT'S FINE!!","knownFailure":"DEF-15"},
-    {"lines":[2,3,4,6],"text":"A TEENAGER WHO HAS MASTERED 2D DATING SIMULATION GAMES IN A STORY ABOUT HIS STRUGGLES TO CONQUER THE HEARTS OF REAL GIRLS.","knownFailure":"DEF-15"},
-    {"lines":[5],"text":"A NEW SERIES STARTS!!","knownFailure":"DEF-15"},
-    {"lines":[8],"text":"FLAG. 1"},
-    {"lines":[9],"text":"LOVE MAKES THE WORLD GO 'ROUND."}
+    {"lines":[0],"text":"LOVE, THAT ANCIENT WAR BETWEEN MAN AND WOMAN... IS JUST A GAME TO THIS GUY!!","bubble":false},
+    {"lines":[1],"text":"IS IT OKAY LIKE THAT? NO, THAT'S FINE!!","knownFailure":"DEF-15","bubble":false},
+    {"lines":[2,3,4,6],"text":"A TEENAGER WHO HAS MASTERED 2D DATING SIMULATION GAMES IN A STORY ABOUT HIS STRUGGLES TO CONQUER THE HEARTS OF REAL GIRLS.","knownFailure":"DEF-15","bubble":false},
+    {"lines":[5],"text":"A NEW SERIES STARTS!!","knownFailure":"DEF-15","bubble":false},
+    {"lines":[8],"text":"FLAG. 1","bubble":false},
+    {"lines":[9],"text":"LOVE MAKES THE WORLD GO 'ROUND.","bubble":false}
   ]
 }

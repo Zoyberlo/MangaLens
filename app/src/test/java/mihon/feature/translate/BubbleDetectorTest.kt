@@ -1,0 +1,214 @@
+package mihon.feature.translate
+
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.ints.shouldBeLessThan
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Test
+
+/**
+ * [BubbleDetector] on drawn pages: ovals with an outline and striped "text"
+ * (letters with gaps, as lettering has), so each case is known exactly. The
+ * same detector on the real pages: `BubblePagesTest`.
+ */
+class BubbleDetectorTest {
+
+    private val white = 255
+    private val black = 0
+    private val grey = 128
+
+    private class Oval(val cx: Int, val cy: Int, val a: Int, val b: Int) {
+        fun inside(x: Int, y: Int, grow: Int = 0): Boolean {
+            val dx = (x - cx).toDouble() / (a + grow)
+            val dy = (y - cy).toDouble() / (b + grow)
+            return dx * dx + dy * dy <= 1.0
+        }
+    }
+
+    /** A page [background] coloured, with [ovals] white inside a 3-pixel black outline, and [text] striped. */
+    private fun page(
+        width: Int = 300,
+        height: Int = 260,
+        background: Int = grey,
+        ovals: List<Oval> = emptyList(),
+        text: List<TextBox> = emptyList(),
+        extra: (x: Int, y: Int) -> Int? = { _, _ -> null },
+    ): Luma {
+        val values = ByteArray(width * height)
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                val level = extra(x, y) ?: when {
+                    text.any { x in it.left until it.right && y in it.top until it.bottom && (x / 3) % 2 == 0 } -> black
+                    ovals.any { it.inside(x, y) } -> white
+                    ovals.any { it.inside(x, y, 3) } -> black
+                    else -> background
+                }
+                values[y * width + x] = level.toByte()
+            }
+        }
+        return Luma(0, 0, width, height, values)
+    }
+
+    @Test
+    fun `finds the oval around its lines and keeps its shape inside it`() {
+        val oval = Oval(150, 130, 90, 60)
+        val lines = listOf(TextBox(110, 112, 190, 124), TextBox(118, 131, 182, 143))
+        val ink = BubbleDetector.detect(page(ovals = listOf(oval), text = lines), lines)
+        ink.bubbleOf shouldBe listOf(0, 0)
+        val bubble = ink.bubbles.single()
+        bubble.outline.chunked(2).filterNot { (x, y) -> oval.inside(x, y) }.shouldBeEmpty()
+        bubble.outline.size / 2 shouldBeLessThan 80
+        // The inner rectangle stays in the oval, corners and all
+        with(bubble.inner) {
+            listOf(left to top, right - 1 to top, left to bottom - 1, right - 1 to bottom - 1)
+                .filterNot { (x, y) -> oval.inside(x, y) }.shouldBeEmpty()
+        }
+    }
+
+    @Test
+    fun `text on an open page is in no bubble`() {
+        val lines = listOf(TextBox(110, 112, 190, 124))
+        val ink = BubbleDetector.detect(page(background = white, text = lines), lines)
+        ink.bubbleOf shouldBe listOf(null)
+        ink.bubbles.shouldBeEmpty()
+    }
+
+    @Test
+    fun `light text on a dark box is in no bubble`() {
+        val lines = listOf(TextBox(110, 112, 190, 124))
+        val box = TextBox(90, 100, 210, 140)
+        val luma = page(background = white) { x, y ->
+            when {
+                x !in box.left until box.right || y !in box.top until box.bottom -> null
+                x in 110 until 190 && y in 112 until 124 && (x / 3) % 2 == 0 -> white
+                else -> black
+            }
+        }
+        BubbleDetector.detect(luma, lines).bubbleOf shouldBe listOf(null)
+    }
+
+    @Test
+    fun `lines in two bubbles are in two`() {
+        val ovals = listOf(Oval(70, 130, 55, 50), Oval(230, 130, 55, 50))
+        val lines = listOf(TextBox(40, 124, 100, 136), TextBox(200, 124, 260, 136))
+        val ink = BubbleDetector.detect(page(ovals = ovals, text = lines), lines)
+        ink.bubbleOf shouldBe listOf(0, 1)
+    }
+
+    @Test
+    fun `two bubbles drawn joined are cut at the neck`() {
+        val ovals = listOf(Oval(90, 130, 60, 50), Oval(205, 130, 60, 50))
+        val lines = listOf(TextBox(65, 124, 115, 136), TextBox(180, 124, 230, 136))
+        val ink = BubbleDetector.detect(page(ovals = ovals, text = lines), lines)
+        ink.bubbleOf shouldBe listOf(0, 1)
+    }
+
+    @Test
+    fun `two paragraphs of one tall bubble stay one`() {
+        val oval = Oval(150, 130, 60, 110)
+        val lines = listOf(TextBox(120, 60, 180, 72), TextBox(120, 180, 180, 192))
+        val ink = BubbleDetector.detect(page(ovals = listOf(oval), text = lines), lines)
+        ink.bubbleOf shouldBe listOf(0, 0)
+    }
+
+    @Test
+    fun `a line too dark around to fill from joins the bubble enclosing it`() {
+        val oval = Oval(150, 130, 90, 70)
+        // The middle line's ring falls on its neighbours' letters and a heavy underline
+        val lines = listOf(TextBox(110, 105, 190, 117), TextBox(110, 119, 190, 131), TextBox(110, 133, 190, 145))
+        val luma = page(ovals = listOf(oval), text = lines) { x, y ->
+            if (y in 116..134 && (x == 107 || x == 108 || x == 192 || x == 193)) black else null
+        }
+        BubbleDetector.detect(luma, lines).bubbleOf shouldBe listOf(0, 0, 0)
+    }
+
+    @Test
+    fun `a spiky bubble's shape stays inside its spikes`() {
+        val center = 150 to 130
+
+        // A star: radius 70 at the points, 45 between them
+        fun inside(x: Int, y: Int, grow: Double = 0.0): Boolean {
+            val dx = (x - center.first).toDouble()
+            val dy = (y - center.second).toDouble()
+            val angle = kotlin.math.atan2(dy, dx)
+            val radius = 57.5 + 12.5 * kotlin.math.cos(angle * 9) + grow
+            return dx * dx + dy * dy <= radius * radius
+        }
+        val lines = listOf(TextBox(125, 122, 175, 134))
+        val luma = page(text = lines) { x, y ->
+            when {
+                lines.any { x in it.left until it.right && y in it.top until it.bottom && (x / 3) % 2 == 0 } -> black
+                inside(x, y) -> white
+                inside(x, y, 3.0) -> black
+                else -> null
+            }
+        }
+        val bubble = BubbleDetector.detect(luma, lines).bubbles.single()
+        bubble.outline.chunked(2).filterNot { (x, y) -> inside(x, y) }.shouldBeEmpty()
+    }
+
+    @Test
+    fun `a panel's background holding art is no bubble`() {
+        // A white panel with the text in its corner and a figure in the middle
+        val lines = listOf(TextBox(20, 20, 90, 32))
+        val luma = page(text = lines) { x, y ->
+            when {
+                x < 5 || y < 5 || x >= 295 || y >= 255 -> grey
+                x < 8 || y < 8 || x >= 292 || y >= 252 -> black
+                lines.any { x in it.left until it.right && y in it.top until it.bottom && (x / 3) % 2 == 0 } -> black
+                (x - 180) * (x - 180) + (y - 150) * (y - 150) < 50 * 50 -> if ((x + y) % 4 == 0) white else black
+                else -> white
+            }
+        }
+        BubbleDetector.detect(luma, lines).bubbleOf shouldBe listOf(null)
+    }
+
+    @Test
+    fun `sees ink between two lines outside bubbles`() {
+        val lines = listOf(TextBox(110, 100, 190, 112), TextBox(110, 122, 190, 134))
+        val plain = page(background = white, text = lines)
+        BubbleDetector.inkBetween(plain, lines[0], lines[1]) shouldBe false
+        val ruled = page(background = white, text = lines) { _, y -> if (y == 117) black else null }
+        BubbleDetector.inkBetween(ruled, lines[0], lines[1]) shouldBe true
+        val detected = BubbleDetector.detect(ruled, lines)
+        detected.bubbleOf shouldBe listOf(null, null)
+        detected.hasInkBetween(1, 0) shouldBe true
+    }
+
+    @Test
+    fun `measures nothing between lines too far apart to join`() {
+        val lines = listOf(TextBox(110, 20, 190, 32), TextBox(110, 200, 190, 212))
+        BubbleDetector.inkBetween(page(background = white, text = lines), lines[0], lines[1]) shouldBe null
+    }
+
+    @Test
+    fun `reads a region placed anywhere in the image`() {
+        val oval = Oval(150, 130, 90, 60)
+        val lines = listOf(TextBox(110, 112, 190, 124))
+        val local = page(ovals = listOf(oval), text = lines)
+        // The same pixels, as the region (1000, 2000) of a larger image
+        val values = ByteArray(local.width * local.height) { local.at(it % local.width, it / local.width).toByte() }
+        val placed = Luma(1000, 2000, local.width, local.height, values)
+        val ink = BubbleDetector.detect(
+            placed,
+            lines.map {
+                TextBox(
+                    it.left + 1000,
+                    it.top + 2000,
+                    it.right + 1000,
+                    it.bottom + 2000,
+                )
+            },
+        )
+        ink.bubbleOf shouldBe listOf(0)
+        val bubble = ink.bubbles.single().shouldNotBeNull()
+        bubble.box.left shouldBe BubbleDetector.detect(local, lines).bubbles.single().box.left + 1000
+    }
+
+    @Test
+    fun `converts ARGB to grey levels`() {
+        Luma.of(0xFFFFFFFF.toInt()) shouldBe 255
+        Luma.of(0xFF000000.toInt()) shouldBe 0
+        Luma.of(0xFF808080.toInt()) shouldBe 128
+    }
+}

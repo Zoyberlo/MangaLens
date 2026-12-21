@@ -50,7 +50,7 @@ Upstream call-outs are listed in `context/fork-vs-upstream.md`.
      coordinates, maps the rect through the recycler's zoom matrix, finds the
      children under it, and converts to each holder's coordinates.
    - WebGPU reader: `webgpu/WebGpuPanelTranslation`, with no holder; see
-     "WebGPU reader" below. Steps 4 and 8 do not apply there.
+     "WebGPU reader" below. Steps 4, 6 and 9 do not apply there.
 4. **Coordinates** — the holder converts view → *displayed source* coordinates with
    `ReaderPageImageView.viewToSourceRect()` (through `PageCoordinates`, which
    covers both page views — see `features/reader.md`), and passes
@@ -69,19 +69,33 @@ Upstream call-outs are listed in `context/fork-vs-upstream.md`.
    `OcrLayout.dedupeOverlapping` drops the lines two bands both caught.
    Blocks are merged first and filtered against the selection after, so a
    sloppy selection still captures a whole bubble.
-6. **Merge** — `OcrLayout.layOut()` is the whole pure step: it drops the band
-   repeats, unions lines whose gap is under ~one line height (`cluster`), so a
-   multi-line bubble is translated as one sentence (Japanese vertical columns are
-   ordered right-to-left), then skips the blocks outside the selection, without
-   letters, or past 24 (`skipReason`). The regression set replays this same
-   function (see "Regression fixtures and the debug view").
-7. **Translate** — `TextTranslator.translateAll()` normalizes each block's text
+6. **Bubbles** (classic readers only) — `PageTranslator.findBubbles` decodes
+   the padded region once more and `BubbleDetector.detect` finds the speech
+   bubble around each line by flood fill (see "Speech bubbles" below). The log
+   gives `Bubbles: 10 for 37 of 60 lines in 899x1300, 133 ms (decode …, grey
+   …, fill …)`. Any failure means no bubbles, and the lines group by their
+   boxes alone. The WebGPU reader skips this step.
+7. **Group** — `OcrLayout.layOut()` is the whole pure step: it drops the band
+   repeats and groups the lines (`cluster`), so a multi-line bubble is
+   translated as one sentence. Lines in one bubble are one block, and lines in
+   different bubbles never join. Lines outside bubbles join pairwise
+   (union-find over the original line boxes, never a grown block box):
+   - heights within 1.6×;
+   - on one row a word apart, or under 0.9 of a line apart sharing a left,
+     centre or right axis;
+   - no line of ink crossing the gap (`OcrLayout.canJoin`).
+
+   A block's lines are in reading order: rows top to bottom, right to left for
+   Japanese. Then it skips the blocks outside the selection, without letters,
+   or past 24 (`skipReason`). The regression set replays this same function
+   (see "Regression fixtures and the debug view").
+8. **Translate** — `TextTranslator.translateAll()` normalizes each block's text
    and checks the caches. With Auto or Google, the blocks not cached go to
    Google in **one request** (`GoogleBatch`: joined with a newline, at most 1500
    characters or 8000 URL-encoded bytes a request). A block Google does not
    settle, and every block of the other providers, is translated on its own,
    4 at a time (`Semaphore`). Each block is reported the moment it is final.
-8. **Draw** — `ReaderPageImageView.setTranslation()` attaches/updates a
+9. **Draw** — `ReaderPageImageView.setTranslation()` attaches/updates a
    `TranslationOverlayView`, invalidated on every scale/center change. In
    overlay display the binder draws the boxes ready so far each time another
    block is final (`PageTranslator.previewOverlay`), checking first that the
@@ -277,14 +291,56 @@ one word, whatever its confidence (a name or a sound effect: the box would only
 repeat the word under it). The log says `Dropped unreadable '…'` or `Dropped one
 untranslated word '…'`. A selection with nothing else left is "No text".
 
+## Speech bubbles (`BubbleDetector`)
+
+Spec: [`specs/speech-bubbles.md`](../../specs/speech-bubbles.md); the
+thresholds and why they are what they are: `decisions.md` ("Speech bubbles are
+found by flood fill, before any model").
+
+- Pure Kotlin over a byte of grey a pixel (`Luma`), so the JVM tests run it on
+  the local page images. A pixel is light at grey 200 or more.
+- A line's fill starts from the light pixels of its box, when at least 45% of
+  the ring just outside the box is light. It is 4-connected, so it goes round
+  the letters up to the bubble's outline.
+- **Leaks:** a fill has leaked, so that text is in no bubble, when it:
+  - touches the region's edge;
+  - passes 30 line sizes squared;
+  - covers over 40× its text's box;
+  - encloses art: over 5% of what it surrounds is neither fill nor near a line.
+- Lines whose fills meet share a bubble. A line with no fill of its own (bold
+  letters, a neighbour too close) joins the bubble enclosing its centre.
+- Two bubbles drawn joined are cut at the neck. The groups of lines inside one
+  fill are cut apart where the widest path between them is under 0.88 of the
+  narrower part's own width (a distance transform and a widest-path union-find).
+- A bubble's text sits near its centre (within 0.25 of its size); text off to
+  the side is on a panel's background.
+- The shape: the bubble eroded by 2 px (so its outline stays visible when
+  painted), traced and simplified to a polygon, plus its largest upright
+  inner rectangle.
+- Between two lines outside bubbles, **ink** is a chain of pixels unlike both
+  lines' backgrounds crossing the gap from side to side: a panel border or a
+  bubble's outline.
+- Cost on the phone (debug build, 2026-12-21): 133–161 ms per full page warm,
+  about 700 ms on the first call after the app starts.
+
+On the regression set it finds 102 of the 112 hand-marked bubble blocks whole,
+and one false positive; the misses are in `defects.md` (DEF-15).
+
 ## Overlay behavior
 
 - Box positions come from `PageCoordinates.sourceToView`, so they track pan/zoom.
-- **A box covers only its text:** the block's OCR bounds, never more (the
-  owner's rule, 2026-12-21: the picture comes first). It never widens, grows
-  or moves.
+- **In a bubble, the bubble is painted:** its shape, opaque white, with the
+  text laid out in its largest inner rectangle (an oval's corners are outline
+  and art, so the bounding box would spill over them). The bubble's own outline
+  frames it; only an uncertain reading gets the amber border.
+- **Outside a bubble, a box covers its text:** the block's OCR bounds plus a
+  fifth of a line (`TranslatedBlock.margin`), opaque, with a thin border. It
+  never widens, grows or moves further (the owner's rule, 2026-12-21: the
+  picture comes first).
+- Taps, selection and the corner buttons use the drawn area: the bubble's
+  bounding box, or the box with its margin.
 - Text size is chosen by binary search: the **largest** size up to 40sp at
-  which the lines fit the box's height **and its widest word fits a line**
+  which the lines fit the text area's height **and its widest word fits a line**
   (`OverlayTextFit.fitsLine`), down to a 1sp floor that only keeps the size
   above zero. The owner zooms in to read small text: in paged mode the box is
   mapped through the zoomed view on every frame, so the text refits larger; in
@@ -294,7 +350,8 @@ untranslated word '…'`. A selection with nothing else left is "No text".
   is not taken for one long word. A word is cut mid-letter only at the floor
   (`StaticLayout` cuts any word wider than its line: DEF-14 in `defects.md`).
 - A box as big as several bubbles or the whole page comes from the grouping
-  (DEF-15), not from the overlay.
+  (DEF-15), not from the overlay. Narrow bubbles get small text: Ukrainian runs
+  longer than the English it replaces, and nothing hyphenates it yet.
 - Tap a box → selected: the box turns warm-tinted and **shows the original text**,
   plus up to four corner buttons:
 
@@ -345,12 +402,23 @@ Two switches under Settings → Translation → **Developer**, shown only when
 - **Show recognition debug view.** The overlay draws the trace instead of the
   boxes (`debug/TraceOverlayPainter`): the selection (dashed cyan), every line,
   each kept block in its own colour with its lines numbered `block.line`, each
-  dropped block in red with its reason. It replaces the boxes until the page is
-  translated again or re-entered; touches fall through to the page.
+  dropped block in red with its reason, and each speech bubble found: its
+  outline in blue, its inner rectangle dashed magenta, labelled `b1`, `b2`…. It
+  replaces the boxes until the page is translated again or re-entered; touches
+  fall through to the page.
+
+The trace also holds what `BubbleDetector` found (`bubbles`, `bubbleOf`,
+`inkBetween`), so the grouping replays without the image.
 
 The JSON goes into `app/src/test/resources/translation-fixtures/` with the
 expected blocks written by hand (`expected`: lines in reading order, the true
-text, and `knownFailure` with a defect id where it fails today).
+text, `bubble` for a block in a speech bubble or closed light box, and
+`knownFailure` with a defect id where it fails today). `BubblePagesTest`
+reruns the detector on the local page images and reports it against the
+`bubble` marks (`app/build/reports/translation-bubbles.txt`, pictures in
+`app/build/reports/bubbles/`); run through the init script with
+`-PtranslationRefresh`, it rewrites the fixtures' bubble data
+(`processes/verify.md`).
 `TranslationFixtureTest` replays `OcrLayout.layOut`, the dictionary repair and
 the echo filter (with the captured translation) on each, and writes the score
 to `app/build/reports/translation-fixtures.txt`. **Images never go into git**:

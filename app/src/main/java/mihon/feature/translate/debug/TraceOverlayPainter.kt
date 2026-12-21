@@ -3,6 +3,7 @@ package mihon.feature.translate.debug
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import mihon.feature.translate.PageCoordinates
 
@@ -15,7 +16,10 @@ import mihon.feature.translate.PageCoordinates
  *   removed is dashed grey;
  * - each kept block: its own colour, its lines labelled `block.line` in
  *   reading order;
- * - each dropped block: a red frame with the reason under it.
+ * - each dropped block: a red frame with the reason under it;
+ * - each speech bubble `BubbleDetector` found: its outline in blue and the
+ *   rectangle its text goes in dashed magenta, labelled `b1`, `b2`… in the
+ *   fixture's order.
  *
  * Labels are debug text, never shown in a release build, so they are not in
  * `MR.strings`.
@@ -34,6 +38,11 @@ internal class TraceOverlayPainter(private val density: Float) {
     private val linePaint = stroke(0, 1f)
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val labelBackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val bubblePaint = stroke(BUBBLE, 2f)
+    private val innerPaint = stroke(INNER, 1.5f).apply {
+        pathEffect = DashPathEffect(floatArrayOf(5 * density, 4 * density), 0f)
+    }
+    private val outline = Path()
     private val labelTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFFFFFFFF.toInt()
         textSize = LABEL_SP * density
@@ -50,6 +59,20 @@ internal class TraceOverlayPainter(private val density: Float) {
         }
 
         rect(trace.selection)?.let { canvas.drawRect(it, selectionPaint) }
+        trace.bubbles.forEachIndexed { index, bubble ->
+            outline.rewind()
+            val mapped = bubble.outline.chunked(2).all { (x, y) ->
+                val point = page.sourceToView(x * scaleX, y * scaleY) ?: return@all false
+                if (outline.isEmpty) outline.moveTo(point.x, point.y) else outline.lineTo(point.x, point.y)
+                true
+            }
+            if (!mapped) return@forEachIndexed
+            outline.close()
+            canvas.drawPath(outline, bubblePaint)
+            val inner = rect(bubble.inner) ?: return@forEachIndexed
+            canvas.drawRect(inner, innerPaint)
+            label(canvas, "b${index + 1}", inner.left, inner.bottom, INNER)
+        }
         val kept = trace.deduped.toSet()
         trace.lines.forEachIndexed { index, line ->
             if (index !in kept) rect(line.box)?.let { canvas.drawRect(it, removedLinePaint) }
@@ -109,6 +132,8 @@ internal class TraceOverlayPainter(private val density: Float) {
         const val PADDING_DP = 1.5f
         const val FILL_ALPHA = 0x33000000
         const val DROPPED = 0xFFD32F2F.toInt()
+        const val BUBBLE = 0xFF0D47A1.toInt()
+        const val INNER = 0xFFC2185B.toInt()
 
         // Distinct on a black-and-white page, and none of them the dropped red
         val PALETTE = intArrayOf(

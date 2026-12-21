@@ -137,7 +137,7 @@ class PageTranslator(
         trace: TraceRecorder? = null,
         onShown: (suspend (PageTranslation) -> Unit)? = null,
     ): RegionTranslateResult = BitmapRegionPageImage(imageBytes).use { image ->
-        translateRegion(image, region, regionSpaceWidth, trace = trace, onShown = onShown)
+        translateRegion(image, region, regionSpaceWidth, trace = trace, bubbles = true, onShown = onShown)
     }
 
     /**
@@ -154,6 +154,10 @@ class PageTranslator(
      *
      * [trace] (dev builds) records every step: the lines, what was merged, what
      * was dropped and why. It is filled even when the result is no text.
+     *
+     * [bubbles] (the classic readers): find the speech bubble around each line
+     * (`BubbleDetector`) to group the lines by and to draw in. Off for the
+     * WebGPU reader, whose panel has no shapes to draw.
      */
     suspend fun translateRegion(
         image: PageImage,
@@ -161,6 +165,7 @@ class PageTranslator(
         regionSpaceWidth: Int,
         display: TranslateResultDisplay = translationPreferences.translateResultDisplay.get(),
         trace: TraceRecorder? = null,
+        bubbles: Boolean = false,
         onShown: (suspend (PageTranslation) -> Unit)? = null,
     ): RegionTranslateResult {
         if (regionSpaceWidth <= 0) return noText("the page has no measured width yet")
@@ -224,16 +229,29 @@ class PageTranslator(
             return failed("the text was read as ${recognizedLanguage.langCode}, which is the target language")
         }
 
-        // Dedupe, merge into bubbles, then filter by the selection: the order
+        val lineBoxes = recognized.map { it.bounds.asTextBox() }
+        val ink = if (bubbles) findBubbles(image, padded, lineBoxes) else PageInk.NONE
+
+        // Dedupe, group by bubble, then filter by the selection: the order
         // matters, see OcrLayout.layOut
         val selection = clamped.asTextBox()
         val layout = OcrLayout.layOut(
             recognized.map { TextItem(it.text, it.bounds.asTextBox()) },
             recognizedLanguage,
             selection,
+            ink,
         )
         val keptClusters = layout.kept
-        val merged = keptClusters.map { layout.blocks[it].let { c -> RecognizedBlock(c.text, c.box.toRect()) } }
+        val merged = keptClusters.map { index ->
+            val cluster = layout.blocks[index]
+            val bubble = ink.bubble(cluster.members.first())?.let(ink.bubbles::getOrNull)
+            RecognizedBlock(
+                text = cluster.text,
+                bounds = cluster.box.toRect(),
+                bubble = bubble,
+                margin = if (bubble != null) 0 else marginFor(cluster.members.map(lineBoxes::get)),
+            )
+        }
 
         trace?.let { recorder ->
             recorder.engine = primaryEngineFor(from).name
@@ -251,6 +269,7 @@ class PageTranslator(
                 )
             }
             recorder.deduped = layout.deduped
+            recorder.ink = ink
             recorder.setClusters(
                 layout.blocks.mapIndexed { index, cluster ->
                     TraceCluster(
@@ -308,7 +327,7 @@ class PageTranslator(
         val requested = requestedEngineFor(from)
         val used = primaryEngineFor(from)
         if (originalFirst) {
-            val blocks = candidates.map { TranslatedBlock(it.text, "", it.bounds, it.confident) }
+            val blocks = candidates.map { TranslatedBlock(it.text, "", it.bounds, it.confident, it.bubble, it.margin) }
             return RegionTranslateResult.Success(
                 PageTranslation(imageWidth, imageHeight, blocks),
                 requested,
@@ -344,6 +363,52 @@ class PageTranslator(
             requested,
             used,
         )
+    }
+
+    /**
+     * The speech bubbles around [lines] (`BubbleDetector`), read from [region]
+     * decoded once more: the recognizer's bands are recycled by now, and they
+     * were upscaled. Nothing on any failure: the lines are then grouped by
+     * their boxes alone.
+     */
+    private fun findBubbles(image: PageImage, region: android.graphics.Rect, lines: List<TextBox>): PageInk {
+        if (lines.isEmpty()) return PageInk.NONE
+        val started = System.nanoTime()
+        val bitmap = try {
+            image.decodeRegion(region)
+        } catch (e: Exception) {
+            logcat(LogPriority.WARN, e) { "Bubbles: the region could not be decoded" }
+            null
+        } ?: return PageInk.NONE
+        return try {
+            val decoded = System.nanoTime()
+            // A decoder may hand back a smaller bitmap than asked; read what came
+            val width = minOf(bitmap.width, region.width())
+            val height = minOf(bitmap.height, region.height())
+            val luma = Luma.fromRows(region.left, region.top, width, height) { y, row ->
+                bitmap.getPixels(row, 0, width, 0, y, width, 1)
+            }
+            val read = System.nanoTime()
+            BubbleDetector.detect(luma, lines).also { ink ->
+                logcat(LogPriority.DEBUG) {
+                    "Bubbles: ${ink.bubbles.size} for ${ink.bubbleOf.count { it != null }} of ${lines.size} lines " +
+                        "in ${width}x$height, ${(System.nanoTime() - started) / 1_000_000} ms " +
+                        "(decode ${(decoded - started) / 1_000_000}, grey ${(read - decoded) / 1_000_000}, " +
+                        "fill ${(System.nanoTime() - read) / 1_000_000})"
+                }
+            }
+        } catch (e: Exception) {
+            logcat(LogPriority.WARN, e) { "Bubbles: detection failed" }
+            PageInk.NONE
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    /** How far a block outside bubbles is drawn past its text: a fifth of its middle line's size. */
+    private fun marginFor(lines: List<TextBox>): Int {
+        val sizes = lines.map { minOf(it.width, it.height) }.sorted()
+        return (sizes[sizes.size / 2] * OUTSIDE_MARGIN).toInt().coerceAtLeast(1)
     }
 
     /**
@@ -651,7 +716,8 @@ class PageTranslator(
                 return@translateAll
             }
             val source = recognized[index]
-            val block = TranslatedBlock(source.text, translation, source.bounds, source.confident)
+            val block =
+                TranslatedBlock(source.text, translation, source.bounds, source.confident, source.bubble, source.margin)
             lock.withLock {
                 translatedCount++
                 val dropped = dropReason(block)
@@ -747,6 +813,9 @@ class PageTranslator(
         // Extra area around a manual selection so partially-selected text
         // blocks are still recognized in full
         private const val REGION_PADDING = 0.35f
+
+        /** A block outside bubbles is drawn this share of a line past its text. */
+        private const val OUTSIDE_MARGIN = 0.2f
         private const val MIN_REGION_PADDING_PX = 48
 
         // ML Kit accuracy degrades on very large inputs and huge bitmaps waste memory

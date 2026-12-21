@@ -365,15 +365,56 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   floating narration, a thought bubble and the caption across the seam chain
   into one block of all 54 lines. A webtoon has it too: two narration boxes
   166 px apart join because each box is ~190 px tall (`hero-c1-p18-strip-g`).
-- **Files a fix would touch:** `OcrLayout.kt` (`cluster` / `shouldMerge`:
-  measure between member lines, not union boxes; order a block's lines by
-  line, not by block), `OcrText` (rejoin a split word before the repair). The
-  regression set scores the change.
 - **Page 6 after DEF-18** (2026-12-21): the vertical blurb is now read right,
   and its translation sits inside this defect's one block, in the middle of the
   PR NOTE text, with "8S|" and "кольорі62сторінки" beside it (DEF-18). Splitting
   the block is what makes DEF-18's fix visible; check those two artifacts then.
-- **Status:** open; the cause of each part is known.
+- **First step: grouping by speech bubble** (2026-12-21,
+  `specs/speech-bubbles.md`):
+  - `BubbleDetector` finds the bubble around each line. Lines in one bubble are
+    one block; other lines join line to line, never through a grown box.
+    `shouldMerge` is gone. A block's lines are put in reading order by row.
+    Whether that settles "MAN/OF A WISDOM" is not shown yet: that block is
+    split by the false positive below.
+  - In a bubble the overlay paints the bubble white and fits the text in its
+    largest inner rectangle; other boxes are opaque with a fifth-of-a-line
+    margin.
+  - **Grouping:** 113 → 173 of 191 blocks (59% → 90%); text 66% → 92%.
+    Page 6: 2 → 17 of 17; Kaze page 10: 0 → 12 of 12.
+  - **Translation (chrF++, Google, `translations.json` refreshed):** the page
+    mean is 46.2 → 45.9. A page's score is blind to grouping: it compares the
+    page's text as a whole. Page 9 dropped 60.1 → 51.7 because the junk line
+    "LOADDAVY" now gets its own block and a translation. Per exactly grouped
+    block: 42.2 over 113 blocks → 46.1 over 173.
+  - **Detector against the hand marks:** 112 blocks are in a bubble. It finds
+    102 of them whole and misses 10.
+    - 6 are three pairs of utterances in one shape with no neck: Kaze p08
+      #8/#9, Kaze p11 #7/#8, *World God* p36 #10/#11.
+    - 4 are fills that leak:
+      - Kaze p01 #1: the bubble crosses a panel border;
+      - Kaze p01 #3: a see-through bubble over art, whose ring is dark;
+      - Kaze p08 #7 "HE'S FAST!!": a jagged bubble open to speed lines;
+      - Kaze p10 #12: soft white glow, no outline.
+    - One false positive: on *World God* p25 the white gaps in a "Z" sound
+      effect read as a bubble around lines 39–40 (painted on the phone, amber
+      for an uncertain reading).
+    - A model detector would be judged on these 10 misses (9%).
+  - **Still not grouped, 18 blocks, all marked `knownFailure: "DEF-15"`:**
+    - the 6 bubble pairs above;
+    - text on art or over colour, outside bubbles: Kaze p01 #2 and #4 (title,
+      credits), *World God* p02 #5, #9, #10 (cover blurbs), p09 #2, #3, #4
+      (slanted spread), p29 #1, #2 and p34 #15 (title and sound effects);
+    - p25 #13, split by the false positive above.
+  - **On the phone** (debug build, before/after screenshots of p25 paged,
+    zoomed and long strip, p6, Kaze p8, a Hero strip): bubbles keep their
+    outline and no English shows through.
+    - Narrow bubbles get small text: Kaze p08 "THIS GUY," has a 40×84 px
+      inner rectangle.
+    - Page 6's vertical side columns get narrow boxes of tiny text.
+  - **Not done here:** "OUS 3D" (still never recognized), "WOLVED", rejoining
+    split words (DEF-19), the second detector.
+- **Status:** partly addressed (the bubble grouping), awaiting owner review.
+  Open: the parts listed under "Not done here".
 
 ### DEF-18 — PaddleOCR replaces ML Kit's reading of a vertical line with a digit (2026-12-21)
 

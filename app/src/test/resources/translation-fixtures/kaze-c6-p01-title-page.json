@@ -30,10 +30,13 @@
     {"lines":[4,5],"box":[576,348,745,392],"text":"CHAPTER 6 THE-STRAY DOG","repaired":null,"confident":true,"translation":"Розділ 6 бродяча собака","dropped":null},
     {"lines":[6,7,8,9,10,11,12],"box":[526,1030,764,1172],"text":"ANATA NO M OTOKARE MOTOKARE.XYZ RAWS:DAS REDRAWS:VELOSIPED CLEANS:BAGANLEE PROOF: REVERSINATOR","repaired":null,"confident":false,"translation":"Anata no m otokare motokare.Xyz Рави: das Перемальовки: velosiped Кліни: baganlee Коректура: reversinator","dropped":null}
   ],
+  "bubbles": [],
+  "bubbleOf": [null,null,null,null,null,null,null,null,null,null,null,null,null],
+  "inkBetween": [[7,9],[8,9]],
   "expected": [
-    {"lines":[0],"text":"IF YOU LOSE,"},
-    {"lines":[4,5],"text":"CHAPTER 6 THE STRAY DOG"},
-    {"lines":[1,2,3],"text":"WE'LL AIM FOR HAKONE TOGETHER."},
-    {"lines":[6,7,8,9,10,11,12],"text":"ANATA NO MOTOKARE MOTOKARE.XYZ RAWS: DAS REDRAWS: VELOSIPED CLEANS: BAGANLEE PROOF: REVERSINATOR"}
+    {"lines":[0],"text":"IF YOU LOSE,","bubble":true},
+    {"lines":[4,5],"text":"CHAPTER 6 THE STRAY DOG","knownFailure":"DEF-15","bubble":false},
+    {"lines":[1,2,3],"text":"WE'LL AIM FOR HAKONE TOGETHER.","bubble":true},
+    {"lines":[6,7,8,9,10,11,12],"text":"ANATA NO MOTOKARE MOTOKARE.XYZ RAWS: DAS REDRAWS: VELOSIPED CLEANS: BAGANLEE PROOF: REVERSINATOR","knownFailure":"DEF-15","bubble":false}
   ]
 }

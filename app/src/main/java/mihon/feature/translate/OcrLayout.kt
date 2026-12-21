@@ -52,60 +52,118 @@ data class SelectionLayout(val deduped: List<Int>, val blocks: List<Cluster>, va
  */
 object OcrLayout {
 
-    /**
-     * Repeatedly unions the first pair of boxes close enough to belong to the
-     * same bubble, until nothing else can be joined. Each pass removes one
-     * item, so at most `size - 1` merges happen and the loop always ends.
-     */
-    fun merge(items: List<TextItem>, language: TranslationSourceLanguage): List<TextItem> =
-        cluster(items, language).map { TextItem(it.text, it.box) }
+    /** [cluster] without the members. */
+    fun merge(
+        items: List<TextItem>,
+        language: TranslationSourceLanguage,
+        ink: PageInk = PageInk.NONE,
+    ): List<TextItem> = cluster(items, language, ink).map { TextItem(it.text, it.box) }
 
     /**
-     * [merge], keeping which of [items] went into each block: the regression
-     * fixtures and the debug view need to say which lines a bubble was built
-     * from, and in what order they were read.
+     * Groups lines into the blocks a reader sees, keeping which of [items]
+     * went into each, in reading order: the regression fixtures and the debug
+     * view need to say which lines a block was built from.
+     *
+     * Lines in one bubble ([ink], by item index) are one block, and lines in
+     * different bubbles never are. Lines outside bubbles join pairwise when
+     * [canJoin] says so and nothing lies between them, compared box to box,
+     * never through a block's grown box: a grown box reached across the gap
+     * between two bubbles and joined them (DEF-15).
      */
-    fun cluster(items: List<TextItem>, language: TranslationSourceLanguage): List<Cluster> {
+    fun cluster(
+        items: List<TextItem>,
+        language: TranslationSourceLanguage,
+        ink: PageInk = PageInk.NONE,
+    ): List<Cluster> {
         // Japanese and Chinese do not put spaces between the lines of a bubble
         val separator = when (language) {
             TranslationSourceLanguage.JAPANESE, TranslationSourceLanguage.CHINESE -> ""
             else -> " "
         }
-        val list = items.mapIndexed { index, item -> Cluster(listOf(index), item.text, item.box) }.toMutableList()
-        var changed = true
-        while (changed) {
-            changed = false
-            outer@ for (i in list.indices) {
-                for (j in i + 1 until list.size) {
-                    if (!shouldMerge(list[i].box, list[j].box)) continue
-                    val a = TextItem(list[i].text, list[i].box)
-                    val b = TextItem(list[j].text, list[j].box)
-                    val aFirst = orderForReading(a, b, language).first() === a
-                    val (first, second) = if (aFirst) list[i] to list[j] else list[j] to list[i]
-                    list[i] = Cluster(
-                        members = first.members + second.members,
-                        text = first.text + separator + second.text,
-                        box = list[i].box.union(list[j].box),
-                    )
-                    list.removeAt(j)
-                    changed = true
-                    break@outer
+        val parent = IntArray(items.size) { it }
+        fun root(i: Int): Int = if (parent[i] == i) i else root(parent[i]).also { parent[i] = it }
+        for (i in items.indices) {
+            for (j in i + 1 until items.size) {
+                val bubbleI = ink.bubble(i)
+                val bubbleJ = ink.bubble(j)
+                val joins = if (bubbleI != null || bubbleJ != null) {
+                    bubbleI == bubbleJ
+                } else {
+                    canJoin(items[i].box, items[j].box) && !ink.hasInkBetween(i, j)
                 }
+                if (joins) parent[root(i)] = root(j)
             }
         }
-        return list
+        return items.indices.groupBy(::root).values
+            .map { group -> inReadingOrder(group, items, language) }
+            .sortedBy { it.min() }
+            .map { members ->
+                Cluster(
+                    members = members,
+                    text = members.joinToString(separator) { items[it].text },
+                    box = members.map { items[it].box }.reduce(TextBox::union),
+                )
+            }
     }
 
     /**
-     * Whether two boxes are close enough to be lines of one bubble. Distance is
-     * measured in units of the smaller box's height, so the rule holds at any
-     * zoom and for any lettering size. A negative gap means they overlap.
+     * Whether two lines outside bubbles can be lines of one block, box to box:
+     * heights within [MAX_HEIGHT_RATIO]; on one row with at most a word's gap,
+     * or stacked less than [VERTICAL_GAP_RATIO] of a line apart on a shared
+     * axis (left edges, centres or right edges aligned). Distances are in
+     * lines, so the rule holds at any zoom and lettering size; vertical text
+     * is measured the same way turned a quarter.
      */
-    fun shouldMerge(a: TextBox, b: TextBox): Boolean {
-        val lineSize = minOf(a.height, b.height).coerceAtLeast(1)
-        val verticalGap = maxOf(a.top, b.top) - minOf(a.bottom, b.bottom)
-        val horizontalGap = maxOf(a.left, b.left) - minOf(a.right, b.right)
-        return verticalGap < lineSize * VERTICAL_GAP_RATIO && horizontalGap < lineSize * HORIZONTAL_GAP_RATIO
+    fun canJoin(a: TextBox, b: TextBox): Boolean {
+        val vertical = a.height > a.width * VERTICAL_ASPECT && b.height > b.width * VERTICAL_ASPECT
+        val x = if (vertical) a.transposed() else a
+        val y = if (vertical) b.transposed() else b
+        val size = minOf(x.height, y.height).coerceAtLeast(1)
+        if (maxOf(x.height, y.height) > size * MAX_HEIGHT_RATIO) return false
+        val overlap = minOf(x.bottom, y.bottom) - maxOf(x.top, y.top)
+        if (overlap >= size * SAME_ROW_OVERLAP) {
+            return maxOf(x.left, y.left) - minOf(x.right, y.right) < size * ROW_GAP_RATIO
+        }
+        if (-overlap >= size * VERTICAL_GAP_RATIO) return false
+        val tolerance = size * AXIS_TOLERANCE
+        return kotlin.math.abs(x.left - y.left) <= tolerance ||
+            kotlin.math.abs(x.right - y.right) <= tolerance ||
+            kotlin.math.abs((x.left + x.right) - (y.left + y.right)) <= tolerance * 2
+    }
+
+    private fun TextBox.transposed() = TextBox(top, left, bottom, right)
+
+    /**
+     * A block's lines in reading order: rows top to bottom, a row right to
+     * left for Japanese, whose vertical columns run that way, and left to
+     * right otherwise. A line starting less than half a line below the row's
+     * first is on that row.
+     */
+    private fun inReadingOrder(
+        group: List<Int>,
+        items: List<TextItem>,
+        language: TranslationSourceLanguage,
+    ): List<Int> {
+        val rows = mutableListOf<MutableList<Int>>()
+        for (line in group.sortedBy { items[it].box.top }) {
+            val row = rows.lastOrNull()
+            val first = row?.first()?.let { items[it].box }
+            val box = items[line].box
+            if (first != null &&
+                kotlin.math.abs(box.top - first.top) < minOf(first.height, box.height).coerceAtLeast(1) / 2
+            ) {
+                row += line
+            } else {
+                rows += mutableListOf(line)
+            }
+        }
+        return rows.flatMap { row ->
+            if (language == TranslationSourceLanguage.JAPANESE) {
+                row.sortedByDescending { items[it].box.left }
+            } else {
+                row.sortedBy { items[it].box.left }
+            }
+        }
     }
 
     /**
@@ -186,7 +244,8 @@ object OcrLayout {
 
     /**
      * The whole pure step between recognition and translation: drop band
-     * repeats, merge the lines into blocks, then skip the blocks outside
+     * repeats, group the lines into blocks ([ink], by line index: the bubbles
+     * `BubbleDetector` found), then skip the blocks outside
      * [selection] or without letters, and those past the cap. `PageTranslator`
      * runs this, and the regression fixtures replay it.
      *
@@ -196,9 +255,24 @@ object OcrLayout {
      * make selections forgiving never gets a say. That is why "I KNEW IT" kept
      * vanishing off the top of its own bubble.
      */
-    fun layOut(lines: List<TextItem>, language: TranslationSourceLanguage, selection: TextBox): SelectionLayout {
+    fun layOut(
+        lines: List<TextItem>,
+        language: TranslationSourceLanguage,
+        selection: TextBox,
+        ink: PageInk = PageInk.NONE,
+    ): SelectionLayout {
         val deduped = dedupeIndices(lines)
-        val blocks = cluster(deduped.map(lines::get), language)
+        val position = deduped.withIndex().associate { it.value to it.index }
+        val dedupedInk = PageInk(
+            bubbles = ink.bubbles,
+            bubbleOf = deduped.map(ink::bubble),
+            inkBetween = ink.inkBetween.mapNotNull { (a, b) ->
+                val x = position[a] ?: return@mapNotNull null
+                val y = position[b] ?: return@mapNotNull null
+                minOf(x, y) to maxOf(x, y)
+            }.toSet(),
+        )
+        val blocks = cluster(deduped.map(lines::get), language, dedupedInk)
             .map { it.copy(members = it.members.map(deduped::get)) }
         var translated = 0
         val skipped = blocks.map { block ->
@@ -234,6 +308,22 @@ object OcrLayout {
     // Half of the smaller box: a repeat selection never lands pixel-perfect,
     // but the same bubble's text region overlaps far more than half
     private const val REPLACED_OVERLAP = 0.5f
-    private const val VERTICAL_GAP_RATIO = 0.9f
-    private const val HORIZONTAL_GAP_RATIO = 1.5f
+
+    /** Stacked lines further apart than this many lines are two blocks. */
+    const val VERTICAL_GAP_RATIO = 0.9f
+
+    /** Lines whose heights differ more than this are two blocks: a caption and its heading. */
+    const val MAX_HEIGHT_RATIO = 1.6f
+
+    /** Two boxes overlapping this many lines vertically are on one row. */
+    private const val SAME_ROW_OVERLAP = 0.5f
+
+    /** Pieces of one row further apart than this many lines are two blocks. */
+    const val ROW_GAP_RATIO = 1f
+
+    /** Edges or centres within this many lines of each other share an axis. */
+    const val AXIS_TOLERANCE = 1f
+
+    /** A box this much taller than wide is a line of vertical text. */
+    private const val VERTICAL_ASPECT = 1.5f
 }

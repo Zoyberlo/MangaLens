@@ -23,6 +23,14 @@ object RegressionSet {
     /** Translations from providers, so the score replays without the network ([StoredTranslations]). */
     val storedTranslations = File(pageFolder, "translations.json")
 
+    /**
+     * A fixture's page image, as `javax.imageio` can read it: a PNG first, so a
+     * WebP page (which ImageIO cannot read) works through a PNG copy beside it.
+     * Null when the image is not here, as in CI.
+     */
+    fun pageImage(name: String): File? =
+        listOf("png", "jpg", "jpeg", "gif").map { File(pageFolder, "$name.$it") }.firstOrNull { it.exists() }
+
     /** The language every reference is in. */
     const val TARGET = "uk"
 

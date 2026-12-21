@@ -115,6 +115,10 @@ data class RecognizedBlock(
      * [text] (`OcrText.prefersPaddleReading`). Only the fixtures use it.
      */
     val paddleText: String? = null,
+    /** See [TranslatedBlock.bubble]. */
+    val bubble: BubbleShape? = null,
+    /** See [TranslatedBlock.margin]. */
+    val margin: Int = 0,
 )
 
 /**
@@ -135,6 +139,14 @@ data class TranslatedBlock(
     val bounds: Rect,
     /** See [RecognizedBlock.confident]. */
     val confident: Boolean = true,
+    /**
+     * The speech bubble the block sits in, in the same pixels as [bounds]
+     * (`BubbleDetector`): the overlay paints its shape and lays the text out
+     * in its inner rectangle. Null outside bubbles, and in the WebGPU reader.
+     */
+    val bubble: BubbleShape? = null,
+    /** Outside a bubble: how far the drawn box reaches past [bounds], about a fifth of a line. */
+    val margin: Int = 0,
 )
 
 /**

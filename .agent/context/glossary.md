@@ -15,6 +15,10 @@ Terms that mean something specific in this repo. Ambiguous ones are marked.
 | **Spread anchor** | In the WebGPU reader's dual-page mode, the page a two-page spread belongs to (`ViewerReaderPage.spreadPage`); its partner is the anchor's `next`. `currentPage` is normally the anchor. |
 | **Region** | The user's selection rectangle, in whichever space the surrounding code documents. Always check which. |
 | **Block** | One unit of recognized text. `RecognizedBlock` (source text + bounds) → `TranslatedBlock` (adds the translation). ML Kit usually emits one per *line*, which is why `OcrLayout.merge()` exists. |
+| **Bubble** (detected) | A speech bubble or closed light box `BubbleDetector` found around a line: the light area the line's background floods to, inside a dark outline. A `BubbleShape`: an outline polygon and an **inner rectangle**, the largest upright rectangle inside it, where the translation is laid out. A fixture's `bubble` mark is the hand-written truth to score it against. |
+| **Leak** | A bubble fill that ran out of an open or broken outline: it reached the region's edge, grew past its caps, or enclosed art. A leaked fill means the line is in no bubble. |
+| **Neck** | Where two bubbles drawn touching meet inside one fill. The detector cuts a fill in two where the widest path between its groups of lines is under 0.88 of the narrower group's own width. |
+| **Ink between** | Between two lines outside bubbles: a chain of pixels unlike both lines' backgrounds crossing the gap from side to side (a panel border, a bubble's outline). Such lines never join. |
 | **Page translation** | `PageTranslation` — the block list plus the image dimensions its bounds are relative to. The overlay needs both to scale correctly. |
 | **Provider** | A translation backend (`TranslationProvider`): Auto, Google, DeepL, Lingva, MyMemory. |
 | **chrF++** | The translation score's metric: character 6-gram and word 2-gram F-score (β = 2) of a translation against a reference, 0–100 (`ChrF.kt`, a port of sacrebleu's). Robust to word order and inflection, which suits Ukrainian. |
