@@ -178,16 +178,6 @@ junk: "SDANGER" → "DANGER"), so a higher cut would lose good readings.
 that ratio PaddleOCR more often fixes ML Kit. `TraceLine.text` applies the same
 rule, so old fixtures replay it: keep them one function.
 
-## A grown box stays on its page in the long strip only
-
-**What:** `PageCoordinates.boxLimit` is the page's rect for the long strip and
-null for the paged view; `drawBlock` moves a grown box inside it (DEF-17).
-**Why:** in the strip, the overlay belongs to one page, and what reaches past
-its edge is under the next page. The paged view zooms and pans, so a box past
-the screen is only scrolled away; clamping it to the view would pull boxes of
-bubbles panned off-screen into sight. The owner asked for paged mode unchanged.
-**Don't:** clamp to the overlay's own height in paged mode.
-
 ## All-caps text is converted to sentence case before translating
 
 **What:** `TextTranslator.normalizeForTranslation()`.
@@ -227,25 +217,32 @@ useless for per-page geometry.
 turns, zoom and the menu toggle.
 **Don't:** Return `true` unconditionally, and do not make the view `clickable`.
 
-## Translation text size is grown, not just shrunk
+## A box covers only its text, and the text shrinks to fit
 
-**What:** Binary search for the largest size that fits (11–40sp).
-**Why:** The first version only shrank text to fit, so large bubbles got tiny text
-floating in the middle.
-
-"Fits" has two parts: the lines fit the box's height, and the widest word fits
-a line (`OverlayTextFit.unbreakablePieces`, measured at each candidate size). A
-box too narrow for its widest word even at 11sp widens to it, centred and kept
-on screen; only a word wider than the screen is still cut.
-**Why:** `StaticLayout` cuts a word wider than its line at any letter. English
-bubbles in a scanlation are narrow and Ukrainian words long, so three of one
-page's eleven boxes read "назива / ється", "елегантн / о", "обережн / і!!"
-(DEF-14). The pieces come from the platform's line-break rules, not from
-splitting at spaces: Thai and Japanese have no spaces, and a whole sentence
-taken for one word would widen its box to the screen at 11sp.
-**Don't:** Find the pieces by splitting at spaces (see Why). Hyphenating
-Ukrainian is a separate question, being researched (2026-12-21); if it lands,
-this cap is what to revisit.
+**What:** a translation box is the block's OCR bounds on the page, never more.
+The text takes the largest size up to 40sp at which its lines fit the box's
+height and its widest word fits a line (`OverlayTextFit.unbreakablePieces`,
+`fitsLine`), down to a 1sp floor that only keeps the size above zero.
+**Why:** the owner's rule (2026-12-21): the picture comes first. Until then a
+box too narrow for its widest word at 11sp widened to it (DEF-14's fix), and a
+text that did not fit at 11sp grew its box up to 1.6× wider and as tall as
+needed, kept on its strip page (DEF-17's fix). Both covered the art around the
+bubble. The owner zooms in to read small text instead: in paged mode the box is
+mapped through the zoomed view on every frame, so the text refits larger; in
+the long strip the recycler scales the overlay with the page.
+Growing to fill stays: the first version only shrank text, so large bubbles got
+tiny text floating in the middle. Words stay whole: `StaticLayout` cuts a word
+wider than its line at any letter ("назива / ється", DEF-14), so a size counts
+only when the widest word fits; only at the floor can a word still be cut. The
+pieces come from the platform's line-break rules, not from splitting at spaces:
+Thai and Japanese have no spaces, and a sentence taken for one word would sink
+to the floor.
+**Don't:** widen, grow or move a box past its text's area, or bring back a
+readable-size floor (it was 11sp): either trades the picture for text the owner
+can zoom into. Don't find the pieces by splitting at spaces. A box as big as
+several bubbles comes from the grouping (DEF-15): fix it there, not here.
+Hyphenating Ukrainian is a separate question (`deferred-work.md`); if it lands,
+it lets text stay larger in narrow boxes.
 
 ## An echo walks the Auto chain, unless Google echoes one word
 

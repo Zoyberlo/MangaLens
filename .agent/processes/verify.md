@@ -77,6 +77,19 @@ Build and install the **debug** build: [`build-and-install.md`](./build-and-inst
 (environment, which variant, `adb install`, logs). Check the areas your change
 can reach, and say which you checked.
 
+**Anything the owner can see: before and after** (the owner's rule,
+2026-12-21). The owner decides whether a visible change got better, so:
+
+- Take the **before** screenshot on the device before you change the code
+  (with the build on the phone, before you install yours).
+- Take the **after** screenshot at the same page, mode, zoom and scroll
+  position, and put both paths in your report. If they come out identical
+  (byte for byte, or to the eye), say so and why.
+- A text-only change (a translation, a repair): a table of before → after per
+  block instead.
+- Never set a defect to "fixed" on your own judgement: set it to "fixed,
+  awaiting owner review"; it moves to "fixed" once the owner has looked.
+
 ### Reader
 
 Every reader change in **paged and webtoon** mode, at least:

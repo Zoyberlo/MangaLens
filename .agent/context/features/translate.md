@@ -280,19 +280,21 @@ untranslated word '…'`. A selection with nothing else left is "No text".
 ## Overlay behavior
 
 - Box positions come from `PageCoordinates.sourceToView`, so they track pan/zoom.
-- Text size is chosen by binary search: the **largest** size in 11–40sp at
-  which the lines fit the box's height **and its widest word fits a line**.
-  The words are `OverlayTextFit.unbreakablePieces`: the platform's line-break
+- **A box covers only its text:** the block's OCR bounds, never more (the
+  owner's rule, 2026-12-21: the picture comes first). It never widens, grows
+  or moves.
+- Text size is chosen by binary search: the **largest** size up to 40sp at
+  which the lines fit the box's height **and its widest word fits a line**
+  (`OverlayTextFit.fitsLine`), down to a 1sp floor that only keeps the size
+  above zero. The owner zooms in to read small text: in paged mode the box is
+  mapped through the zoomed view on every frame, so the text refits larger; in
+  the long strip the recycler scales the overlay with the page.
+- The words are `OverlayTextFit.unbreakablePieces`: the platform's line-break
   rules, so a hyphenated word may break after its hyphen and Thai or Japanese
-  is not taken for one long word.
-- A box too narrow for its widest word even at 11sp widens to it, centred and
-  kept on screen. Only a word wider than the screen is still cut mid-letter
+  is not taken for one long word. A word is cut mid-letter only at the floor
   (`StaticLayout` cuts any word wider than its line: DEF-14 in `defects.md`).
-- If the text cannot fit even at 11sp, the box grows (up to 1.6× wider, taller as
-  needed), centred on its bubble and clamped to stay on screen sideways. In the
-  long strip it also stays on its own page (`PageCoordinates.boxLimit`): near
-  the page's bottom it moves up rather than reach under the next page (DEF-17).
-  The paged view has no such limit, so a box there keeps its place.
+- A box as big as several bubbles or the whole page comes from the grouping
+  (DEF-15), not from the overlay.
 - Tap a box → selected: the box turns warm-tinted and **shows the original text**,
   plus up to four corner buttons:
 

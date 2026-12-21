@@ -312,6 +312,10 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   ("обережні!!", "елегантно...", "називається?" whole on their lines). Not
   checked: a word wider than the screen, Thai or Japanese target text on a
   device (the unit test covers ideographs only).
+- **Superseded approach** (2026-12-21): the owner's rule "a box covers only its
+  text" replaces the widening. Words still stay whole, now by shrinking the
+  text until the widest fits the box (down to a 1sp floor). Awaiting owner
+  review (`decisions.md`, "A box covers only its text").
 
 ### DEF-15 — Separate bubbles merge into one box, and a split word loses its end (2026-12-20)
 
@@ -365,6 +369,10 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   measure between member lines, not union boxes; order a block's lines by
   line, not by block), `OcrText` (rejoin a split word before the repair). The
   regression set scores the change.
+- **Page 6 after DEF-18** (2026-12-21): the vertical blurb is now read right,
+  and its translation sits inside this defect's one block, in the middle of the
+  PR NOTE text, with "8S|" and "кольорі62сторінки" beside it (DEF-18). Splitting
+  the block is what makes DEF-18's fix visible; check those two artifacts then.
 - **Status:** open; the cause of each part is known.
 
 ### DEF-18 — PaddleOCR replaces ML Kit's reading of a vertical line with a digit (2026-12-21)
@@ -393,6 +401,13 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   `Kept ML Kit's reading 'A NOTICE FOR THOSE WHO ARE TROUBLED BY LOVE…' over
   PaddleOCR's '1'` and the same for "WITH THE COVER…" over '5'; the text is now
   translated, inside DEF-15's one block.
+- **For a reader, page 6 is not better yet** (the coordinator's review,
+  2026-12-21): the blurb's translation now lands in the middle of the PR NOTE
+  text inside DEF-15's one block ("…для тих, кого турбує любов до нових серій.
+  8S| … кольорі62сторінки!! Кандзі для кооперативної особи"). The fix shows
+  only once DEF-15 splits that block. "8S|" (a junk line read beside the blurb)
+  and "кольорі62сторінки" (the "62 PAGES" line run together with its
+  neighbours) are new artifacts to look at then. Awaiting owner review.
 
 ### DEF-19 — The dictionary repair turns sound effects, names and word halves into other words (2026-12-21)
 
@@ -469,3 +484,7 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   NOTE" box ends just above page 26 with its last line ("біса»."), for the
   restored boxes and a fresh translation; in paged mode it shows whole, where
   it was.
+- **Superseded approach** (2026-12-21): under the owner's rule "a box covers
+  only its text", a box no longer grows at all, so nothing reaches under the
+  next page; `PageCoordinates.boxLimit` and `OverlayTextFit.keptWithin` are
+  gone. The text shrinks to fit instead. Awaiting owner review.
