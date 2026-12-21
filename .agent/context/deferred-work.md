@@ -56,7 +56,7 @@ until then.
    DEF-15 case. Its findings changed the DEF-15 item: "OUS 3D" is never recognized by
    ML Kit, so grouping cannot bring it back, and ML Kit's box for "INVOLVED"
    starts at the V, which explains "WOLVED" (see DEF-15).
-2. **A guard against Google's 429.** When `client=gtx` answers HTTP 429, stop
+2. **Done (`8efcd96f5`, 2026-12-21): a guard against Google's 429.** When `client=gtx` answers HTTP 429, stop
    using it for 10 minutes and send through `client=at`, then
    `client=dict-chrome-ex`; never retry the same request. Reports say `gtx`
    has answered 429 to many users since about 2026-09 (eeeXun/gtt issue #43);
