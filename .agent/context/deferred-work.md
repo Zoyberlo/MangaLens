@@ -39,6 +39,12 @@ follows DEF-14/16 (`32a8d3505`) and faster page translation (in progress):
 one Google request per page, 2.5 s fallback timeouts, boxes shown as soon as
 they are ready.
 
+**Scope: classic readers only** (the owner, 2026-12-21). The WebGPU (high
+quality) reader gets no new translation work, fixtures, debug view or device
+checks until Mihon ships it in a release or makes it the default. Shared code
+only has to keep compiling, with the gate green. DEF-8 and DEF-9 stay open
+until then.
+
 1. **A regression set and a debug view.** 20–30 pages with their ML Kit and
    PP-OCRv5 output saved as fixtures (narrow bubbles, narration columns, sound
    effects, a webtoon), the expected blocks written down, JVM tests on them.
