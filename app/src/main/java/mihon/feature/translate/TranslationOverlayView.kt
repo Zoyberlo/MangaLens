@@ -227,6 +227,7 @@ class TranslationOverlayView(context: Context) : View(context) {
 
     fun setTranslation(translation: PageTranslation?) {
         blocks.clear()
+        piecesCache.clear()
         selectedBlock = null
         clearPhrase(notify = false)
         if (translation != null) {
@@ -389,9 +390,10 @@ class TranslationOverlayView(context: Context) : View(context) {
 
     /**
      * Draws one translation box and returns the rect it occupied. The box
-     * starts at the OCR bounds but grows (wider up to [MAX_WIDTH_GROWTH], and
-     * as tall as needed) when the text doesn't fit at the minimum readable
-     * size.
+     * starts at the OCR bounds. It widens until its widest word fits at the
+     * minimum readable size, so no word is cut mid-letter unless the screen
+     * itself is too narrow, and grows (wider up to [MAX_WIDTH_GROWTH], and as
+     * tall as needed) when the text doesn't fit its height at that size.
      */
     private fun drawBlock(
         canvas: Canvas,
@@ -403,17 +405,31 @@ class TranslationOverlayView(context: Context) : View(context) {
     ): RectF {
         val padding = 3 * density
         val minTextPx = MIN_TEXT_SP * density
-        val availableWidth = (rect.width() - 2 * padding).toInt()
+        val margin = 4 * density
+        val maxBoxWidth = width - 2 * margin
+        val pieces = piecesCache.getOrPut(text) { OverlayTextFit.unbreakablePieces(text) }
+        val boxWidth = OverlayTextFit.widthForWidestPiece(
+            rect.width(),
+            widestPiece(pieces, minTextPx),
+            padding,
+            maxBoxWidth,
+        )
+        val availableWidth = (boxWidth - 2 * padding).toInt()
         val availableHeight = rect.height() - 2 * padding
         if (availableWidth <= 0) return rect
 
-        // Pick the largest size that still fits, so text fills big bubbles
+        // Pick the largest size that still fits, so text fills big bubbles:
+        // the lines within the height, and the widest word within a line
         var layout = buildLayout(text, minTextPx, availableWidth)
         var low = minTextPx
         var high = minOf(MAX_TEXT_SP * density, availableHeight)
         repeat(FIT_SEARCH_STEPS) {
             if (high - low < 0.5f) return@repeat
             val mid = (low + high) / 2
+            if (widestPiece(pieces, mid) > availableWidth) {
+                high = mid
+                return@repeat
+            }
             val candidate = buildLayout(text, mid, availableWidth)
             if (candidate.height <= availableHeight) {
                 low = mid
@@ -426,21 +442,17 @@ class TranslationOverlayView(context: Context) : View(context) {
         val drawRect: RectF
         if (layout.height > availableHeight) {
             // Doesn't fit even at minimum size: grow the box instead of clipping
-            val margin = 4 * density
             val grownWidth = (rect.width() * MAX_WIDTH_GROWTH)
-                .coerceAtMost(width - 2 * margin)
-                .coerceAtLeast(rect.width())
+                .coerceAtMost(maxBoxWidth)
+                .coerceAtLeast(boxWidth)
             layout = buildLayout(text, minTextPx, (grownWidth - 2 * padding).toInt())
             val newHeight = layout.height + 2 * padding
-            drawRect = RectF(
-                rect.centerX() - grownWidth / 2,
-                rect.centerY() - newHeight / 2,
-                rect.centerX() + grownWidth / 2,
-                rect.centerY() + newHeight / 2,
-            )
-            // Keep the grown box on screen horizontally
-            if (drawRect.left < margin) drawRect.offset(margin - drawRect.left, 0f)
-            if (drawRect.right > width - margin) drawRect.offset(width - margin - drawRect.right, 0f)
+            val left = OverlayTextFit.keptOnScreen(rect.centerX(), grownWidth, width.toFloat(), margin)
+            drawRect = RectF(left, rect.centerY() - newHeight / 2, left + grownWidth, rect.centerY() + newHeight / 2)
+        } else if (boxWidth > rect.width()) {
+            // Widened for its widest word only: same height, centred, on screen
+            val left = OverlayTextFit.keptOnScreen(rect.centerX(), boxWidth, width.toFloat(), margin)
+            drawRect = RectF(left, rect.top, left + boxWidth, rect.bottom)
         } else {
             drawRect = rect
         }
@@ -491,6 +503,18 @@ class TranslationOverlayView(context: Context) : View(context) {
                 phrasePaint,
             )
         }
+    }
+
+    /**
+     * Each drawn text's unbreakable pieces. The boxes are redrawn on every
+     * pan and zoom frame, and the pieces only change with the text.
+     */
+    private val piecesCache = HashMap<String, List<String>>()
+
+    /** Width of the widest piece a line keeps whole, at [textSize]. */
+    private fun widestPiece(pieces: List<String>, textSize: Float): Float {
+        textPaint.textSize = textSize
+        return pieces.maxOfOrNull { textPaint.measureText(it) } ?: 0f
     }
 
     private fun buildLayout(text: String, textSize: Float, width: Int): StaticLayout {

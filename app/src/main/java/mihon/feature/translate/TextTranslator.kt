@@ -117,13 +117,17 @@ class TextTranslator(
         // Logged because a cached answer survives fixes to the providers: a
         // bubble re-tested after a change can still show the old result
         cache.get(key)?.let {
-            logcat(LogPriority.DEBUG) { "Translated (cached): '$trimmed' -> '$it'" }
-            return it
+            if (!isStaleLetterless(trimmed, it)) {
+                logcat(LogPriority.DEBUG) { "Translated (cached): '$trimmed' -> '$it'" }
+                return it
+            }
         }
         diskGet(key)?.let {
-            logcat(LogPriority.DEBUG) { "Translated (disk cache): '$trimmed' -> '$it'" }
-            cache.put(key, it)
-            return it
+            if (!isStaleLetterless(trimmed, it)) {
+                logcat(LogPriority.DEBUG) { "Translated (disk cache): '$trimmed' -> '$it'" }
+                cache.put(key, it)
+                return it
+            }
         }
 
         val selectedProvider = translationPreferences.translationProvider.get()
@@ -145,6 +149,16 @@ class TextTranslator(
             TranslationProvider.DEEPL -> translateViaDeepL(trimmed, from, to, context)
             TranslationProvider.LINGVA -> translateViaLingva(trimmed, from, to)
             TranslationProvider.MYMEMORY -> translateViaMyMemory(trimmed, from, to)
+        }?.takeUnless { answer ->
+            // The Auto chain already skips these; a provider the user chose
+            // has no one to fall back to, so its dot is simply no translation
+            OcrText.isLetterlessAnswer(trimmed, answer).also { letterless ->
+                if (letterless) {
+                    logcat(LogPriority.WARN) {
+                        "${selectedProvider.displayName} answered '$answer' for '$trimmed', no letters: ignored"
+                    }
+                }
+            }
         }
 
         if (result != null) {
@@ -198,14 +212,29 @@ class TextTranslator(
     }
 
     /**
+     * A cached answer with no letters for a source with letters: the "." that
+     * MyMemory gave for `THE'` before such answers were refused. Users' memory
+     * and disk caches still hold it, so it counts as a miss; a real answer
+     * overwrites it.
+     */
+    private fun isStaleLetterless(source: String, cached: String): Boolean =
+        OcrText.isLetterlessAnswer(source, cached).also { stale ->
+            if (stale) logcat(LogPriority.DEBUG) { "Ignored cached '$cached' for '$source': no letters" }
+        }
+
+    /**
      * The free providers in order, first real answer wins.
      *
      * "Real" matters: a provider can answer HTTP 200 with the source handed
      * back untranslated, and the chain used to stop there — so whenever Google
      * stumbled, Lingva's echo filled the bubble with English and MyMemory,
-     * which worked, was never asked. An echo now only stands if every provider
-     * returns one, because then the text is probably untranslatable on its
-     * own — a name, a sound effect.
+     * which worked, was never asked. A sentence handed back therefore walks on
+     * down the chain, and its echo only stands if every provider returns one.
+     *
+     * One word handed back by Google is taken at once: it is a name or a sound
+     * effect, and walking on cost a whole page 10 s of Lingva timeouts to end
+     * in MyMemory's "." for `THE'`. An answer with no letters is no answer at
+     * all, and the chain goes on past it.
      */
     private suspend fun translateAutomatically(text: String, from: String, to: String): String? {
         val chain = listOf<Pair<TranslationProvider, suspend () -> String?>>(
@@ -216,7 +245,15 @@ class TextTranslator(
         var echo: String? = null
         for ((provider, attempt) in chain) {
             val result = attempt() ?: continue
+            if (OcrText.isLetterlessAnswer(text, result)) {
+                logcat(LogPriority.WARN) { "${provider.displayName} answered '$result', no letters: skipped" }
+                continue
+            }
             if (OcrText.isUntranslated(text, result)) {
+                if (provider == TranslationProvider.GOOGLE && OcrText.isSingleWord(text)) {
+                    logcat(LogPriority.DEBUG) { "Google returned one word untranslated: taken as a name or a sound" }
+                    return result
+                }
                 logcat(LogPriority.WARN) { "${provider.displayName} returned the source untranslated" }
                 if (echo == null) echo = result
                 continue

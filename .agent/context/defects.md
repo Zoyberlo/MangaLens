@@ -301,7 +301,12 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 - **Evidence:** three of the page's eleven boxes, in the owner's screenshots.
 - **Files a fix would touch:** `TranslationOverlayView.kt` (`drawBlock`,
   `buildLayout`).
-- **Status:** open.
+- **Status:** fixed (commit "Keep words whole in translation boxes, and drop
+  junk and one-word echoes"), checked on the dev app 2026-12-21 on page 25 with
+  a whole-screen long-press in paged mode and in long strip: no word is cut
+  ("обережні!!", "елегантно...", "називається?" whole on their lines). Not
+  checked: a word wider than the screen, Thai or Japanese target text on a
+  device (the unit test covers ideographs only).
 
 ### DEF-15 — Separate bubbles merge into one box, and a split word loses its end (2026-12-20)
 
@@ -334,4 +339,28 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 - **Files a fix would touch:** `TextTranslator.kt` (`translateAutomatically`:
   a result with no letters is not an answer), `PageTranslator.kt` (the block
   filter), possibly the reader's double-start guard.
+- **Status:** fixed (same commit), checked on the dev app 2026-12-21 on page 25,
+  paged and long strip: the disk cache's "." for `THE'` was ignored ("Ignored
+  cached '.' for 'THE'': no letters"), Google's echo was taken at once and the
+  block dropped ("Dropped one untranslated word 'THE''"), so no "." box and no
+  box over "WHAT THE"; the other ten boxes as before. "Translate area: 10
+  blocks, … 2150 ms" paged, 2048 ms in long strip (the owner's runs: 4842 and
+  12816 ms). Not checked: a letterless answer from a provider chosen on its
+  own, and MyMemory reached past a Lingva failure. The reader's double-start
+  guard is unchanged.
+
+### DEF-17 — In long strip, a grown translation box is cut off by the next page (2026-12-21)
+
+- **What:** a box whose text does not fit at 11sp grows taller than its bubble
+  (`TranslationOverlayView.drawBlock`). Near the bottom of a page in long strip,
+  the part below the page's edge is hidden under the next page: on *The World
+  God Only Knows* Vol.1 Ch.1 page 25 the "PR NOTE" box lost its last line
+  ("біса»."). The overlay belongs to its page in the strip, so what reaches
+  past the page's edge ends up under the next page (or clipped at the edge; not
+  told apart). In paged mode the same box shows whole. The growth itself
+  predates DEF-14's fix, which only widens a box and keeps its height.
+- **Evidence:** dev app, 2026-12-21, whole-screen translation in long strip
+  next to the same run in paged mode.
+- **Files a fix would touch:** `TranslationOverlayView.kt` (keep a grown box
+  inside the page, e.g. move it up instead of centring it past the edge).
 - **Status:** open.

@@ -131,7 +131,7 @@ On every bump of `webgpuviewer` or `imagedecoder`, or a Mihon merge that touches
 
 | Value | Notes |
 |-------|-------|
-| `AUTO` | Google → Lingva → MyMemory, first success wins. Records which one worked in `TextTranslator.lastAutoProvider`, shown in settings as "Auto (Google)". |
+| `AUTO` | Google → Lingva → MyMemory, first real answer wins. Records which one worked in `TextTranslator.lastAutoProvider`, shown in settings as "Auto (Google)". The source handed back (`OcrText.isUntranslated`) walks on down the chain and stands only if every provider echoes, except **one word echoed by Google**, taken at once as a name or a sound effect (`OcrText.isSingleWord`). An answer with no letters (`OcrText.isLetterlessAnswer`) is skipped. Why: `decisions.md`. |
 | `GOOGLE` | Keyless `translate.googleapis.com/translate_a/single` (`client=gtx`). Unofficial. |
 | `DEEPL` | Needs `TranslationPreferences.deeplApiKey`. Host is `api-free.deepl.com` when the key ends in `:fx`, else `api.deepl.com`. Disabled in the UI until a key exists, and falls back to `AUTO` if selected without one. |
 | `LINGVA` | Public Lingva instances; a failing instance is skipped for 5 minutes. |
@@ -139,6 +139,10 @@ On every bump of `webgpuviewer` or `imagedecoder`, or a Mihon merge that touches
 
 The OkHttp client is `NetworkHelper.client` with an **8s call timeout** so a dead
 instance fails fast.
+
+An answer with no letters for a source with letters is no translation from any
+provider, the one the user chose included: MyMemory answered "." for the sound
+effect `THE'`, and the page got a box with a dot.
 
 ## Text normalization (quality-critical)
 
@@ -239,10 +243,24 @@ reading with `(?)`. Elsewhere every block counts as confident. A confident
 translation of an unreadable bubble is worse than none — "COWVE duST VEARNED"
 became a fluent, wrong Ukrainian sentence before this signal existed.
 
+**Echoes are dropped.** After translating, `PageTranslator.translateRegion`
+drops a block whose translation is its own text handed back when the block is
+not confident (a watermark, lettering in the art read as noise) or when it is
+one word, whatever its confidence (a name or a sound effect: the box would only
+repeat the word under it). The log says `Dropped unreadable '…'` or `Dropped one
+untranslated word '…'`. A selection with nothing else left is "No text".
+
 ## Overlay behavior
 
 - Box positions come from `PageCoordinates.sourceToView`, so they track pan/zoom.
-- Text size is chosen by binary search: the **largest** size in 11–40sp that fits.
+- Text size is chosen by binary search: the **largest** size in 11–40sp at
+  which the lines fit the box's height **and its widest word fits a line**.
+  The words are `OverlayTextFit.unbreakablePieces`: the platform's line-break
+  rules, so a hyphenated word may break after its hyphen and Thai or Japanese
+  is not taken for one long word.
+- A box too narrow for its widest word even at 11sp widens to it, centred and
+  kept on screen. Only a word wider than the screen is still cut mid-letter
+  (`StaticLayout` cuts any word wider than its line: DEF-14 in `defects.md`).
 - If the text cannot fit even at 11sp, the box grows (up to 1.6× wider, taller as
   needed) and is clamped to stay on screen.
 - Tap a box → selected: the box turns warm-tinted and **shows the original text**,
@@ -283,7 +301,10 @@ became a fluent, wrong Ukrainian sentence before this signal existed.
 Two layers in `TextTranslator`: an in-memory LRU (1000 entries) and a 4 MB
 `DiskLruCache` in `cacheDir/translations` (key = SHA-1 of `from:to:text`). The disk
 layer makes re-reading a chapter instant and offline. Region OCR itself is not
-cached — only text→translation pairs.
+cached — only text→translation pairs. An answer with no letters is never stored,
+and one stored before that rule (the "." for `THE'`) counts as a miss and is
+overwritten by the next real answer (log: `Ignored cached '…' for '…': no
+letters`).
 
 ## Text editor and manual input
 

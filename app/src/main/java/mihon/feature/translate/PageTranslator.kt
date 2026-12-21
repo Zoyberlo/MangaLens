@@ -274,16 +274,24 @@ class PageTranslator(
         }
 
         val translated = translateBlocks(candidates, recognizedLanguage, to)
-        // No dictionary knows it and no provider could translate it: a
-        // watermark ("ARVENSCANS.COM") or lettering in the art read as noise.
-        // Shown, it only covers the page with the same garbage in a box.
+        // A block that comes back as itself is dropped in two cases. No
+        // dictionary knows it and no provider could translate it: a watermark
+        // ("ARVENSCANS.COM") or lettering in the art read as noise. Or it is
+        // one word, a name or a sound effect, whatever its confidence: a box
+        // that repeats the word under it adds nothing and hides the art.
         val blocks = translated.filterNot { block ->
-            (!block.confident && OcrText.isUntranslated(block.sourceText, block.translatedText))
-                .also { unreadable ->
-                    if (unreadable) logcat(LogPriority.DEBUG) { "Dropped unreadable '${block.sourceText}'" }
-                }
+            if (!OcrText.isUntranslated(block.sourceText, block.translatedText)) return@filterNot false
+            val why = when {
+                !block.confident -> "unreadable"
+                OcrText.isSingleWord(block.sourceText) -> "one untranslated word"
+                else -> return@filterNot false
+            }
+            logcat(LogPriority.DEBUG) { "Dropped $why '${block.sourceText}'" }
+            true
         }
-        if (blocks.isEmpty() && translated.isNotEmpty()) return noText("only unreadable text in the selection")
+        if (blocks.isEmpty() && translated.isNotEmpty()) {
+            return noText("only text that came back untranslated in the selection")
+        }
         if (blocks.isEmpty()) return failed("no block could be translated")
 
         return RegionTranslateResult.Success(

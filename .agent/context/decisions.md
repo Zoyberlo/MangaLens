@@ -142,6 +142,43 @@ turns, zoom and the menu toggle.
 **Why:** The first version only shrank text to fit, so large bubbles got tiny text
 floating in the middle.
 
+"Fits" has two parts: the lines fit the box's height, and the widest word fits
+a line (`OverlayTextFit.unbreakablePieces`, measured at each candidate size). A
+box too narrow for its widest word even at 11sp widens to it, centred and kept
+on screen; only a word wider than the screen is still cut.
+**Why:** `StaticLayout` cuts a word wider than its line at any letter. English
+bubbles in a scanlation are narrow and Ukrainian words long, so three of one
+page's eleven boxes read "назива / ється", "елегантн / о", "обережн / і!!"
+(DEF-14). The pieces come from the platform's line-break rules, not from
+splitting at spaces: Thai and Japanese have no spaces, and a whole sentence
+taken for one word would widen its box to the screen at 11sp.
+**Don't:** Find the pieces by splitting at spaces (see Why). Hyphenating
+Ukrainian is a separate question, being researched (2026-12-21); if it lands,
+this cap is what to revisit.
+
+## An echo walks the Auto chain, unless Google echoes one word
+
+**What:** In the Auto chain (`TextTranslator.translateAutomatically`) a
+translation that is the source handed back (`OcrText.isUntranslated`) is not an
+answer: the next provider is asked, and an echo stands only if every provider
+returns one. Refinement (2026-12-21): when **Google** hands back a text of **one
+word** (`OcrText.isSingleWord`), that echo is taken at once. An answer with no
+letters for a source with letters (`OcrText.isLetterlessAnswer`) is no answer
+from any provider, the user's chosen one included, and is never cached; one
+already cached counts as a miss. `PageTranslator` then drops every block whose
+translation is an echo of one word, whatever its confidence, as it drops
+uncertain echoes.
+**Why:** The chain once stopped at lingva.ml's echo while Google stumbled, so
+bubbles stayed English and MyMemory, which worked, was never asked: hence walking
+on. But one word Google hands back is a name or a sound effect, and walking on
+costs time and finds junk: on one page the SFX read as `THE'` waited out Lingva's
+timeouts and ended in MyMemory's ".", so a box with a dot sat on the page and the
+whole page took 12.8 s instead of about 5 (DEF-16). A box that repeats the word
+under it adds nothing and hides the art.
+**Don't:** Take a sentence's echo at once: that is the stumble the chain exists
+for. Don't count a Japanese sentence as one word: it has no spaces, so
+`isSingleWord` is never true for CJK text.
+
 ## DeepL is gated behind an API key
 
 **What:** The chip is disabled without a key, the option is hidden from the global

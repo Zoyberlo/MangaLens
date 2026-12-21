@@ -273,4 +273,59 @@ class OcrTextTest {
             OcrText.isUntranslated("...", "...") shouldBe false
         }
     }
+
+    @Nested
+    inner class LetterlessAnswer {
+
+        @Test
+        fun `punctuation for words is no answer`() {
+            // MyMemory, for the sound effect read as THE'
+            OcrText.isLetterlessAnswer("THE'", ".") shouldBe true
+            OcrText.isLetterlessAnswer("What the heck?!", "?!") shouldBe true
+            OcrText.isLetterlessAnswer("Hello", "") shouldBe true
+        }
+
+        @Test
+        fun `an answer with letters counts, in any script`() {
+            OcrText.isLetterlessAnswer("Heck?!", "Чорт?!") shouldBe false
+            OcrText.isLetterlessAnswer("THE'", "THE'") shouldBe false
+            OcrText.isLetterlessAnswer("Thank you", "ありがとう") shouldBe false
+        }
+
+        @Test
+        fun `a source without letters may come back without them`() {
+            OcrText.isLetterlessAnswer("1999", "1999") shouldBe false
+            OcrText.isLetterlessAnswer("?!", "?!") shouldBe false
+        }
+    }
+
+    @Nested
+    inner class SingleWord {
+
+        @Test
+        fun `one word, with its punctuation`() {
+            OcrText.isSingleWord("THE'") shouldBe true
+            OcrText.isSingleWord("Elsie!!") shouldBe true
+            OcrText.isSingleWord("  BOOM  ") shouldBe true
+            OcrText.isSingleWord("DANGER-OUS") shouldBe true
+        }
+
+        @Test
+        fun `two words are not one`() {
+            OcrText.isSingleWord("WHAT THE") shouldBe false
+            OcrText.isSingleWord("Sfx: slide") shouldBe false
+        }
+
+        @Test
+        fun `no letters, no word`() {
+            OcrText.isSingleWord("1999") shouldBe false
+            OcrText.isSingleWord("?!") shouldBe false
+            OcrText.isSingleWord("") shouldBe false
+        }
+
+        @Test
+        fun `a Japanese sentence has no spaces but is not one word`() {
+            OcrText.isSingleWord("これはペンです") shouldBe false
+        }
+    }
 }

@@ -215,6 +215,30 @@ object OcrText {
         return a.isNotEmpty() && a == b
     }
 
+    /**
+     * True when [result] cannot be a translation of [source]: the source has
+     * letters and the answer has none.
+     *
+     * MyMemory answered "." for the sound effect `THE'`, and the page got a box
+     * holding a dot. No language turns words into bare punctuation, so such an
+     * answer counts as no answer, and is never cached.
+     */
+    fun isLetterlessAnswer(source: String, result: String): Boolean =
+        source.any(Char::isLetter) && result.none(Char::isLetter)
+
+    /**
+     * True when the text is one word: a name or a sound effect when a provider
+     * hands it back unchanged, while a sentence handed back is a provider that
+     * stumbled.
+     *
+     * Never true for CJK text, which has no spaces: a whole Japanese sentence
+     * would count as one word.
+     */
+    fun isSingleWord(text: String): Boolean {
+        val word = WORD_LIKE.findAll(text).singleOrNull()?.value ?: return false
+        return word.any(Char::isLetter) && !hasCjk(word)
+    }
+
     /** True when the text holds Han, kana or Hangul characters. */
     fun hasCjk(text: String): Boolean = text.any { it.isCjk() }
 

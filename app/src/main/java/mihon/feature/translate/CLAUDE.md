@@ -28,8 +28,8 @@ listed there under "Files".
 | `PaddleTextRecognizer.kt` | `preload`, `recognize(line)`, `isAvailable` | PP-OCRv5 English recognition through ONNX Runtime, one line crop at a time; model and dictionary from assets. Recognition only: the boxes come from ML Kit. |
 | `PaddleSelfTest.kt` | `PaddleSelfTest` | Renders a line and reads it back: the "Test on-device recognition" row. |
 | `CloudTextRecognizer.kt` | `recognize`, `isConfigured`, `testEngine`, `listGeminiModels`, `lastError`, `usedThisMonth` / `monthlyLimit` | Google Vision, Azure Read and Gemini on the user's own keys, each metered by a `QuotaTracker`. Returns null on any failure and keeps the service's own error text for the settings screen. |
-| `TextTranslator.kt` | `translate`, `lookupVariants`, `lastAutoProvider`, `deeplUsedThisMonth` | The providers (the Auto chain, Google, DeepL, Lingva, MyMemory), the in-memory LRU and the `DiskLruCache`, Lingva instance backoff, the 8 s call timeout. |
-| `OcrText.kt` | `normalizeForTranslation`, `repairDigitConfusions`, `repairLetterConfusions`, `unknownWordRatio`, `fallbackLanguageFor`, `isUntranslated` | Pure text rules, Android-free, covered by `OcrTextTest`. |
+| `TextTranslator.kt` | `translate`, `lookupVariants`, `lastAutoProvider`, `deeplUsedThisMonth` | The providers (the Auto chain, Google, DeepL, Lingva, MyMemory), the in-memory LRU and the `DiskLruCache`, Lingva instance backoff, the 8 s call timeout. Refuses and never caches an answer with no letters; the chain's echo rules are in `decisions.md`. |
+| `OcrText.kt` | `normalizeForTranslation`, `repairDigitConfusions`, `repairLetterConfusions`, `unknownWordRatio`, `fallbackLanguageFor`, `isUntranslated`, `isLetterlessAnswer`, `isSingleWord` | Pure text rules, Android-free, covered by `OcrTextTest`. |
 | `OcrLayout.kt` | `TextBox`, `TextItem`, `OcrLayout.merge` / `shouldMerge` / `orderForReading` / `splitIntoBands` / `dedupeOverlapping` | Pure geometry that rebuilds a bubble from per-line boxes and handles bands; covered by `OcrLayoutTest`. |
 | `WordFilter.kt` | `WordFilter` | Bloom filter "is this a word?"; Android-free, `WordFilterTest` builds it from the real asset. |
 | `EnglishLexicon.kt` | `EnglishLexicon` | Feeds the word-list asset (`ASSET`) to `WordFilter`. |
@@ -39,6 +39,7 @@ listed there under "Files".
 | `ScaledIntPreference.kt` | `ScaledIntPreference` | Shows a preference in other units (DeepL's character budget in thousands) for Mihon's slider. |
 | **Views** | | |
 | `TranslationOverlayView.kt` | `setTranslation`, `setBusyBlock`, the `on…` callbacks | Draws the boxes over a page through `PageCoordinates`, the selected block's corner buttons, word and phrase picking. A sibling of the page view inside `ReaderPageImageView`, which creates it in `setTranslation`. |
+| `OverlayTextFit.kt` | `unbreakablePieces`, `widthForWidestPiece`, `keptOnScreen` | Pure sizing rules of a box: the pieces a line keeps whole (the platform's line-break rules), the width at which the widest fits, where a widened box goes. Android-free, covered by `OverlayTextFitTest`. |
 | `TranslateSelectionView.kt` | `onSelectionFinished` | The full-screen rubber band; null means cancel. |
 | `WordInspectorView.kt` | `showLoading`, `showResult`, `showVariantsFor`, `startEditing`, `showTranslating`, `isEditingText` | The bottom panel: reading mode (word-tappable original, variant chips) and editing mode (an `EditText`, mic, Translate); pads itself for the keyboard. |
 | `ReaderDictation.kt` | `toggle`, `stop`, `onPermissionResult` | In-process `SpeechRecognizer` writing into the panel's editor. |
@@ -70,7 +71,7 @@ listed there under "Files".
 - **Persisted ids never change.** A key in `TranslationPreferences` or an `id` in
   `ReaderBarAction` is what users' settings are stored under; renaming one
   silently resets the setting or hides the button.
-- **Pure logic goes in `OcrText`, `OcrLayout` or `WordFilter`, with a test** in
+- **Pure logic goes in `OcrText`, `OcrLayout`, `OverlayTextFit` or `WordFilter`, with a test** in
   `app/src/test/java/mihon/feature/translate/`. The Android classes only convert
   to and from `Rect` / `Bitmap` and call them.
 - **A view on top of the page returns `false` from `onTouchEvent`** for touches it
