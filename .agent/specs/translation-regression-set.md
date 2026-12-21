@@ -106,6 +106,7 @@ data class TranslationTrace(
     val lines: List<TraceLine>,        // box, mlKit, paddle
     val deduped: List<Int>,
     val clusters: List<TraceCluster>,  // lines (indices into lines), box, text, repaired, confident, translation, dropped
+    val bubbleVersion: Int? = null,               // added 2026-12-21: BubbleDetector.VERSION that wrote the next three
     val bubbles: List<TraceBubble> = emptyList(), // added 2026-12-21: BubbleDetector's shapes
     val bubbleOf: List<Int?> = emptyList(),       // the bubble of each line, null for none
     val inkBetween: List<List<Int>> = emptyList(), // pairs of lines with ink between
@@ -117,10 +118,17 @@ data class ExpectedBlock(
 )
 ```
 
-The bubble fields are the detector's output, so CI replays the grouping
-without the images (`specs/speech-bubbles.md`). `BubblePagesTest` reruns the
-detector on the local images and, through the init script with
-`-PtranslationRefresh`, rewrites them.
+The bubble fields are a cache of the detector's output, so CI replays the
+grouping without the images (`specs/speech-bubbles.md`):
+- `FixtureReplay.replay` refuses a `bubbleVersion` other than
+  `BubbleDetector.VERSION`;
+- `RegressionSet.fixtures` uses the bubble data recomputed from the page image
+  wherever the image is here (`storedFixtures` is the data as in git), so the
+  numbers reported from a machine with the images never rest on the cache;
+- `TranslationFixtureTest` fails when the stored data differs from that
+  recompute;
+- `BubblePagesTest`, through the init script with `-PtranslationRefresh`,
+  rewrites the data.
 
 Android:
 - `PageTranslator.translateRegion(…, trace: TraceRecorder?)` fills a recorder

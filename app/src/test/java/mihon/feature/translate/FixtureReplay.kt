@@ -25,6 +25,12 @@ object FixtureReplay {
         isWord: ((String) -> Boolean)?,
         translationOf: ((String) -> String?)? = null,
     ): List<Block> {
+        // The bubble data is a cache of the detector: grouping by another
+        // version's output would score a detector that no longer exists
+        check(trace.bubbleVersion == BubbleDetector.VERSION) {
+            "${trace.title}: bubble data from detector version ${trace.bubbleVersion}, the detector is " +
+                "version ${BubbleDetector.VERSION}. Rewrite it from the page images: .agent/processes/verify.md"
+        }
         val language = TranslationSourceLanguage.valueOf(trace.language)
         val layout = OcrLayout.layOut(
             trace.lines.map { TextItem(it.text, it.box.toTextBox()) },

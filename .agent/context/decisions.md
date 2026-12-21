@@ -305,9 +305,16 @@ corners on the outline and the art outside it. Text there spills out of the
 bubble.
 **Cost:** 20–50 ms a page on the JVM, warm. On the phone (debug build): 133–161
 ms a full page warm, about 700 ms on the first call after the app starts.
+**The fixtures' copy is a cache:** CI replays the grouping from the stored
+bubble data, since it has no images. So the data carries `bubbleVersion`, the
+replay refuses another version, and a machine with the images scores the
+recomputed data and fails if the stored copy differs (the coordinator's
+conditions, 2026-12-21). Shapes are stored as polygons: spans would take
+2.7× the numbers even on a 4× downscaled grid (`specs/speech-bubbles.md`).
 **Don't:** take a bigger fill for a better bubble: an open shape floods the
 page, and the caps are what stop it. Don't paint a leaked fill. Don't drop the
-fixtures' bubble data: CI replays the grouping from it without the images.
+fixtures' bubble data, or change the detector without bumping
+`BubbleDetector.VERSION` and rewriting it in the same commit.
 
 ## An echo walks the Auto chain, unless Google echoes one word
 

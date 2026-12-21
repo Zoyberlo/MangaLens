@@ -26,6 +26,7 @@
     {"lines":[2,3,4,5,6,7],"box":[232,5319,657,5627],"text":"A HOPELESS THREE-MOVE COMBO NO ONE ELSE WOULD EVEN BOTHER WITH, AND MADE IT THIS FAR.","repaired":null,"confident":true,"translation":"Безнадійна комбінація з трьох ходів, про яку ніхто інший навіть не потурбувався б, і дійшла так далеко.","dropped":null},
     {"lines":[8,9],"box":[94,6488,414,6607],"text":"HOWDIPULL THAT OFF?","repaired":null,"confident":true,"translation":null,"dropped":"outside the selection"}
   ],
+  "bubbleVersion": 1,
   "bubbles": [
     {"outline":[166,4459,734,4459,734,4808,166,4808],"inner":[166,4459,735,4809]},
     {"outline":[201,5202,688,5202,688,5744,201,5744],"inner":[201,5202,689,5745]},

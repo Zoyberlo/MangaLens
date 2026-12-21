@@ -59,8 +59,16 @@ recognizer A/B; text on art still gets a box, not inpainting.
    text's box, opaque, grown by 0.2 of a line.
 8. Selection (showing the original), hit testing and the ✕/+ buttons work on the
    drawn area.
-9. The fixtures record the detector's output, so CI replays the grouping without
-   the images; `-PtranslationRefresh` rewrites it from the local images.
+9. The fixtures record the detector's output, so CI replays the grouping
+   without the images. That data is a cache of the detector, not truth
+   (the coordinator's conditions, 2026-12-21):
+   - it carries `bubbleVersion`, and the replay refuses any other than
+     `BubbleDetector.VERSION`;
+   - a change to the detector bumps the version and rewrites the data from the
+     local images (`-PtranslationRefresh`) in the same commit;
+   - where a page image is here, the scores use the data recomputed from it,
+     and a test fails if the stored data differs from that recompute;
+   - shapes stay compact: polygons, not spans (see Design).
 
 ## Design
 
@@ -100,9 +108,21 @@ Device: `PageTranslator` decodes the padded region once more after recognition
 `Bubbles: n for m lines, x ms`, and hands the `PageInk` to `layOut` and the
 trace.
 
-Fixtures: `TranslationTrace` gains `bubbles`, `bubbleOf`, `inkBetween`, and
+Fixtures: `TranslationTrace` gains `bubbleVersion`, `bubbles`, `bubbleOf`,
+`inkBetween` (written by `withInk`, on the device and in the tests alike), and
 `ExpectedBlock` a hand-written `bubble` marker (in a speech bubble or a closed
 light box). `BubblePagesTest` reports the detector against the markers.
+`RegressionSet.fixtures` swaps in the bubble data recomputed from each local
+page image (`recomputedInk`), and the report's first line says on how many
+pages it did.
+
+Size: the 23 fixtures grew from 106.8 to 140.3 KiB, 32.2 KiB of it bubble
+data: 110 polygons of 27 points on average (5,894 numbers). The same shapes as
+spans would take 62,568 numbers at full size and 15,926 on a 4× downscaled
+grid, so the polygon stays. Simplifying the stored polygons at 2 px instead of
+1 px would cut them to 3,962 numbers; not done, since the replay reads only
+`bubbleOf` and `inkBetween`, and one shape for the app and the fixture keeps
+the stale check exact.
 
 Upstream files: none. Preferences, strings, dependencies: none.
 

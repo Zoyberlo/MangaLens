@@ -113,6 +113,14 @@ data class PageInk(
  */
 object BubbleDetector {
 
+    /**
+     * Bump on any change to what [detect] returns: a threshold, a step, the
+     * shape. The regression fixtures store its output under this number, and
+     * the replay refuses another; rewrite them from the page images in the
+     * same commit (`processes/verify.md`).
+     */
+    const val VERSION = 1
+
     fun detect(luma: Luma, lines: List<TextBox>): PageInk = analyze(luma, lines).ink
 
     /** Tuning notes, `BubblePagesTest` only. */

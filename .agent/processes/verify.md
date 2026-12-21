@@ -47,9 +47,12 @@ system `java` is 17, see [`context/pitfalls.md`](../context/pitfalls.md)):
 - **Bubble detection.** Changed `BubbleDetector`? `BubblePagesTest` (in the
   second gate command) reports it against the fixtures' `bubble` marks in
   `app/build/reports/translation-bubbles.txt`, when the page images are in
-  `app/src/test/translation-pages/`. The fixtures keep the detector's output, so
-  rewrite it from the images, then run the gate's test command again (the
-  fixtures are read once per run):
+  `app/src/test/translation-pages/`. The fixtures keep a cache of the
+  detector's output: bump `BubbleDetector.VERSION`, rewrite the cache from the
+  images, then run the gate's test command again (the fixtures are read once
+  per run), all in the same commit. Without that, the gate fails here (stale
+  data) and in CI (wrong version). Scores from a machine with the images use
+  the recomputed data; the report's first line says on how many pages:
 
   ```powershell
   .\gradlew.bat --init-script app/src/test/translation-live.init.gradle.kts -PtranslationRefresh :app:testDebugUnitTest --tests "mihon.feature.translate.BubblePagesTest"

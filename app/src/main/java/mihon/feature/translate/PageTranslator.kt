@@ -269,7 +269,7 @@ class PageTranslator(
                 )
             }
             recorder.deduped = layout.deduped
-            recorder.ink = ink
+            if (bubbles) recorder.ink = ink
             recorder.setClusters(
                 layout.blocks.mapIndexed { index, cluster ->
                     TraceCluster(

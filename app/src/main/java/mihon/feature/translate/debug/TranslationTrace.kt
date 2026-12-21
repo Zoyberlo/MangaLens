@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import mihon.feature.translate.BubbleDetector
 import mihon.feature.translate.BubbleShape
 import mihon.feature.translate.OcrText
 import mihon.feature.translate.PageInk
@@ -40,10 +41,18 @@ data class TranslationTrace(
     val deduped: List<Int>,
     val clusters: List<TraceCluster>,
     /**
+     * The `BubbleDetector.VERSION` that produced [bubbles], [bubbleOf] and
+     * [inkBetween]; null when no detector ran. They are a cache of the
+     * detector, not hand-written truth: the replay refuses a fixture from
+     * another version, and they are rewritten from the page images
+     * (`-PtranslationRefresh`) whenever the detector changes.
+     */
+    val bubbleVersion: Int? = null,
+    /**
      * What `BubbleDetector` read in the pixels around the lines, so the
      * grouping replays without the image: each bubble's shape, each line's
      * bubble (null for none) and the pairs of lines outside bubbles with ink
-     * between them. Empty in a fixture from before the detector.
+     * between them.
      */
     val bubbles: List<TraceBubble> = emptyList(),
     val bubbleOf: List<Int?> = emptyList(),
@@ -51,6 +60,18 @@ data class TranslationTrace(
     /** Written by hand: the blocks a reader would see on the page. */
     val expected: List<ExpectedBlock> = emptyList(),
 ) {
+    /**
+     * This trace with [ink] as its bubble data, written by
+     * `BubbleDetector.VERSION`: what the device records, and what the tests
+     * recompute from a page image.
+     */
+    fun withInk(ink: PageInk): TranslationTrace = copy(
+        bubbleVersion = BubbleDetector.VERSION,
+        bubbles = ink.bubbles.map { TraceBubble(it.outline, it.inner.toTrace()) },
+        bubbleOf = ink.bubbleOf,
+        inkBetween = ink.inkBetween.map { (a, b) -> listOf(a, b) }.sortedWith(compareBy({ it[0] }, { it[1] })),
+    )
+
     /** The [bubbles], [bubbleOf] and [inkBetween] recorded, as the layout takes them. */
     fun ink(): PageInk = PageInk(
         bubbles = bubbles.map { BubbleShape(it.outline, it.inner.toTextBox()) },
@@ -161,7 +182,9 @@ class TraceRecorder(private val page: String, private val title: String) {
     var selection: TextBox? = null
     var lines: List<TraceLine> = emptyList()
     var deduped: List<Int> = emptyList()
-    var ink: PageInk = PageInk.NONE
+
+    /** What `BubbleDetector` found; null when it did not run (the WebGPU reader). */
+    var ink: PageInk? = null
     private val clusters = mutableListOf<TraceCluster>()
 
     fun setClusters(all: List<TraceCluster>) = synchronized(this) {
@@ -188,9 +211,6 @@ class TraceRecorder(private val page: String, private val title: String) {
             lines = lines,
             deduped = deduped,
             clusters = clusters.toList(),
-            bubbles = ink.bubbles.map { TraceBubble(it.outline, it.inner.toTrace()) },
-            bubbleOf = ink.bubbleOf,
-            inkBetween = ink.inkBetween.map { (a, b) -> listOf(a, b) }.sortedWith(compareBy({ it[0] }, { it[1] })),
-        )
+        ).let { trace -> ink?.let(trace::withInk) ?: trace }
     }
 }

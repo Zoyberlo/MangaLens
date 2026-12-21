@@ -30,6 +30,7 @@
     {"lines":[4,5],"box":[576,348,745,392],"text":"CHAPTER 6 THE-STRAY DOG","repaired":null,"confident":true,"translation":"Розділ 6 бродяча собака","dropped":null},
     {"lines":[6,7,8,9,10,11,12],"box":[526,1030,764,1172],"text":"ANATA NO M OTOKARE MOTOKARE.XYZ RAWS:DAS REDRAWS:VELOSIPED CLEANS:BAGANLEE PROOF: REVERSINATOR","repaired":null,"confident":false,"translation":"Anata no m otokare motokare.Xyz Рави: das Перемальовки: velosiped Кліни: baganlee Коректура: reversinator","dropped":null}
   ],
+  "bubbleVersion": 1,
   "bubbles": [],
   "bubbleOf": [null,null,null,null,null,null,null,null,null,null,null,null,null],
   "inkBetween": [[7,9],[8,9]],

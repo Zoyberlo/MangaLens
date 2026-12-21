@@ -2,11 +2,9 @@ package mihon.feature.translate
 
 import io.kotest.matchers.shouldBe
 import mihon.feature.translate.debug.FixtureJson
-import mihon.feature.translate.debug.TraceBubble
 import mihon.feature.translate.debug.TranslationTrace
 import mihon.feature.translate.debug.toFixtureJson
 import mihon.feature.translate.debug.toTextBox
-import mihon.feature.translate.debug.toTrace
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty
@@ -35,7 +33,7 @@ import javax.imageio.ImageIO
 class BubblePagesTest {
 
     private val pages by lazy {
-        RegressionSet.fixtures.mapNotNull { (name, trace) ->
+        RegressionSet.storedFixtures.mapNotNull { (name, trace) ->
             RegressionSet.pageImage(name)?.let { Triple(name, trace, ImageIO.read(it)) }
         }
     }
@@ -54,7 +52,7 @@ class BubblePagesTest {
             val wrong = mutableListOf<String>()
             var totalMs = 0L
             pages.forEach { (name, trace, image) ->
-                val luma = lumaOf(trace, image)
+                val luma = RegressionSet.lumaOf(trace, image)
                 val boxes = trace.lines.map { it.box.toTextBox() }
                 val notes = mutableListOf<String>()
                 BubbleDetector.debug = { notes += it }
@@ -155,21 +153,9 @@ class BubblePagesTest {
         assumeTrue(pages.isNotEmpty(), "no page images in ${RegressionSet.pageFolder.path}")
         pages.forEach { (name, trace, image) ->
             val file = File(RegressionSet.fixtureFolder, "$name.json")
-            val ink = BubbleDetector.detect(lumaOf(trace, image), trace.lines.map { it.box.toTextBox() })
-            val refreshed = trace.copy(
-                bubbles = ink.bubbles.map { TraceBubble(it.outline, it.inner.toTrace()) },
-                bubbleOf = ink.bubbleOf,
-                inkBetween = ink.inkBetween.map { (a, b) -> listOf(a, b) }.sortedWith(compareBy({ it[0] }, { it[1] })),
-            )
+            val refreshed = trace.withInk(RegressionSet.inkFromImage(trace, image))
             FixtureJson.decodeFromString(TranslationTrace.serializer(), refreshed.toFixtureJson()) shouldBe refreshed
             file.writeText(refreshed.toFixtureJson())
-        }
-    }
-
-    private fun lumaOf(trace: TranslationTrace, image: BufferedImage): Luma {
-        val region = BubbleDetector.paddedRegion(trace.selection.toTextBox(), image.width, image.height)
-        return Luma.fromRows(region.left, region.top, region.width, region.height) { y, row ->
-            image.getRGB(region.left, region.top + y, region.width, 1, row, 0, region.width)
         }
     }
 

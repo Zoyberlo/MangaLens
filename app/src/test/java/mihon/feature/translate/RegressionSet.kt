@@ -2,7 +2,10 @@ package mihon.feature.translate
 
 import mihon.feature.translate.debug.FixtureJson
 import mihon.feature.translate.debug.TranslationTrace
+import mihon.feature.translate.debug.toTextBox
+import java.awt.image.BufferedImage
 import java.io.File
+import javax.imageio.ImageIO
 
 /**
  * Where the regression set lives, for the tests that score it. Paths are
@@ -34,11 +37,44 @@ object RegressionSet {
     /** The language every reference is in. */
     const val TARGET = "uk"
 
-    val fixtures: List<Pair<String, TranslationTrace>> by lazy {
+    /** The fixtures as they are in git, bubble data as stored. */
+    val storedFixtures: List<Pair<String, TranslationTrace>> by lazy {
         fixtureFolder.listFiles { file -> file.extension == "json" }.orEmpty().sortedBy { it.name }
             .map {
                 it.nameWithoutExtension to FixtureJson.decodeFromString(TranslationTrace.serializer(), it.readText())
             }
+    }
+
+    /**
+     * [BubbleDetector] run again on each page image that is here, by fixture
+     * name. The stored bubble data is only a cache of this: CI, with no
+     * images, has nothing else.
+     */
+    val recomputedInk: Map<String, PageInk> by lazy {
+        storedFixtures.mapNotNull { (name, trace) ->
+            pageImage(name)?.let { name to inkFromImage(trace, ImageIO.read(it)) }
+        }.toMap()
+    }
+
+    /**
+     * What every score reads: the stored fixtures, with the bubble data
+     * recomputed from the page image wherever it is here, so a number reported
+     * from this machine never rests on a stale cache.
+     */
+    val fixtures: List<Pair<String, TranslationTrace>> by lazy {
+        storedFixtures.map { (name, trace) -> name to (recomputedInk[name]?.let(trace::withInk) ?: trace) }
+    }
+
+    /** The bubbles on [image] around [trace]'s lines, read from the region the app reads. */
+    fun inkFromImage(trace: TranslationTrace, image: BufferedImage): PageInk =
+        BubbleDetector.detect(lumaOf(trace, image), trace.lines.map { it.box.toTextBox() })
+
+    /** The grey levels of the region `PageTranslator` decodes around [trace]'s selection. */
+    fun lumaOf(trace: TranslationTrace, image: BufferedImage): Luma {
+        val region = BubbleDetector.paddedRegion(trace.selection.toTextBox(), image.width, image.height)
+        return Luma.fromRows(region.left, region.top, region.width, region.height) { y, row ->
+            image.getRGB(region.left, region.top + y, region.width, 1, row, 0, region.width)
+        }
     }
 
     val words: WordFilter by lazy {

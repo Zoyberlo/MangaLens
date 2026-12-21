@@ -407,8 +407,11 @@ Two switches under Settings → Translation → **Developer**, shown only when
   replaces the boxes until the page is translated again or re-entered; touches
   fall through to the page.
 
-The trace also holds what `BubbleDetector` found (`bubbles`, `bubbleOf`,
-`inkBetween`), so the grouping replays without the image.
+The trace also holds what `BubbleDetector` found (`bubbleVersion`, `bubbles`,
+`bubbleOf`, `inkBetween`), so the grouping replays without the image. It is a
+cache: the replay refuses another `BubbleDetector.VERSION`, and where the page
+image is here the tests use the data recomputed from it and fail if the stored
+copy differs.
 
 The JSON goes into `app/src/test/resources/translation-fixtures/` with the
 expected blocks written by hand (`expected`: lines in reading order, the true
