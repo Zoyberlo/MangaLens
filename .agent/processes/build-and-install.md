@@ -271,6 +271,11 @@ three places.
 falls back to generated notes, which are commit subjects: a description of the
 work, aimed at the wrong reader.
 
+**Keep it short** (the owner's rule, 2026-12-20): only what a reader notices or
+must do. Anything they must do first (a backup) goes in one bold line on top,
+then at most ~6 one-line bullets. No explanations of how something works, no
+per-fix lists, and Mihon's changes take one bullet. The 1.0.6 section is the model.
+
 Keep each list item on a single line. The renderer joins wrapped lines but
 leaves the continuation indent behind, so a hard-wrapped bullet renders with
 stray double spaces mid-sentence. Plain paragraphs wrap fine. HTML comments are
