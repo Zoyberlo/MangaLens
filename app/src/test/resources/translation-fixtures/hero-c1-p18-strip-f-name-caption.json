@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "page": "5369:17",
+  "title": "The Hero Cannot Rest - Chapter 1 - The Hero Cannot Rest, page 18",
+  "engine": "ON_DEVICE_PADDLE",
+  "language": "ENGLISH",
+  "repair": true,
+  "imageWidth": 900,
+  "imageHeight": 16000,
+  "selection": [0,13115,900,15125],
+  "lines": [
+    {"box":[375,13040,555,13108],"mlKit":"SAINT","paddle":"SAINT"},
+    {"box":[370,13126,565,13210],"mlKit":"ABEL","paddle":"abel"},
+    {"box":[410,13848,488,13891],"mlKit":"YOu","paddle":"YOU"},
+    {"box":[305,13902,595,13945],"mlKit":"WORKED HARD","paddle":"WORKED HARD"},
+    {"box":[341,13955,561,13998],"mlKit":"TOO, ABEL.","paddle":"TOO, ABEL."},
+    {"box":[195,15281,453,15336],"mlKit":"OMAY BE THE","paddle":"I MAY BE THE"},
+    {"box":[166,15334,506,15385],"mlKit":"HERO, BUITOOIDNT","paddle":"HERO, BUT I DIONT"},
+    {"box":[122,15378,535,15430],"mlKit":"BEAT THE DEMON KING","paddle":"BEAT THE DEMON KING"},
+    {"box":[200,15431,442,15476],"mlKit":"ON MY OWN.","paddle":"ON MY OWN."},
+    {"box":[509,15649,731,15702],"mlKit":"OCOULONT","paddle":"I COULONT"},
+    {"box":[455,15698,819,15754],"mlKit":"HAVE MADEIT THIS","paddle":"HAVE MADE IT THIS"},
+    {"box":[447,15753,792,15800],"mlKit":"FAR WITHOUT MY","paddle":"FAR WITHOUT MY"},
+    {"box":[481,15803,748,15828],"mlKit":"RnMnANInNQ","paddle":"CMMMANIMNS"}
+  ],
+  "deduped": [0,1,2,3,4,5,6,7,8,9,10,11,12],
+  "clusters": [
+    {"lines":[0,1],"box":[370,13040,565,13210],"text":"SAINT abel","repaired":null,"confident":true,"translation":"СВЯТИЙ Авель","dropped":null},
+    {"lines":[2,3,4],"box":[305,13848,595,13998],"text":"YOU WORKED HARD TOO, ABEL.","repaired":null,"confident":true,"translation":"Ти теж старанно працював, Абеле.","dropped":null},
+    {"lines":[5,6,7,8],"box":[122,15281,535,15476],"text":"I MAY BE THE HERO, BUT I DIONT BEAT THE DEMON KING ON MY OWN.","repaired":null,"confident":true,"translation":null,"dropped":"outside the selection"},
+    {"lines":[9,10,11,12],"box":[447,15649,819,15828],"text":"I COULONT HAVE MADE IT THIS FAR WITHOUT MY CMMMANIMNS","repaired":null,"confident":true,"translation":null,"dropped":"outside the selection"}
+  ],
+  "expected": [
+    {"lines":[0,1],"text":"SAINT ABEL"},
+    {"lines":[2,3,4],"text":"YOU WORKED HARD TOO, ABEL."}
+  ]
+}

@@ -11,6 +11,8 @@ import android.text.TextPaint
 import android.view.MotionEvent
 import android.view.View
 import androidx.core.graphics.withSave
+import mihon.feature.translate.debug.TraceOverlayPainter
+import mihon.feature.translate.debug.TranslationTrace
 import kotlin.math.hypot
 
 /**
@@ -142,6 +144,11 @@ class TranslationOverlayView(context: Context) : View(context) {
     private var imageHeight = 0
     private val blocks = mutableListOf<TranslatedBlock>()
 
+    // Dev builds' recognition debug view: drawn instead of the blocks, and
+    // with no blocks drawn every touch falls through to the page
+    private var trace: TranslationTrace? = null
+    private val tracePainter by lazy { TraceOverlayPainter(density) }
+
     private var selectedBlock: TranslatedBlock? = null
 
     /** Screen rects of the blocks drawn in the last pass, newest layout. */
@@ -230,6 +237,7 @@ class TranslationOverlayView(context: Context) : View(context) {
         piecesCache.clear()
         selectedBlock = null
         clearPhrase(notify = false)
+        trace = translation?.debug
         if (translation != null) {
             imageWidth = translation.imageWidth
             imageHeight = translation.imageHeight
@@ -244,6 +252,10 @@ class TranslationOverlayView(context: Context) : View(context) {
         closeButtonVisible = false
         translateButtonVisible = false
         selectedLayout = null
+        trace?.let { trace ->
+            coordinates?.invoke()?.let { tracePainter.draw(canvas, trace, it) }
+            return
+        }
         if (blocks.isEmpty() || imageWidth <= 0 || imageHeight <= 0) return
         val page = coordinates?.invoke() ?: return
 

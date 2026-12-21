@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import mihon.app.di.appGraph
 import mihon.core.navigation.LocalNavigator
@@ -47,10 +48,11 @@ object SettingsTranslationScreen : SearchableSettings {
     @Composable
     override fun getPreferences(): List<Preference> {
         val translationPreferences = remember { Injekt.get<Context>().translationGraph.translationPreferences }
-        return listOf(
+        return listOfNotNull(
             getLanguageGroup(translationPreferences),
             getProviderGroup(translationPreferences),
             getDisplayGroup(translationPreferences),
+            if (BuildConfig.DEBUG) getDeveloperGroup(translationPreferences) else null,
         )
     }
 
@@ -164,6 +166,29 @@ object SettingsTranslationScreen : SearchableSettings {
                     title = stringResource(MR.strings.pref_translate_original_first),
                     subtitle = stringResource(MR.strings.pref_translate_original_first_summary),
                 ).takeIf { resultDisplay == TranslateResultDisplay.OVERLAY },
+            ),
+        )
+    }
+
+    /**
+     * Dev builds only: the translation regression fixtures and the recognition
+     * debug view (`.agent/specs/translation-regression-set.md`).
+     */
+    @Composable
+    private fun getDeveloperGroup(translationPreferences: TranslationPreferences): Preference.PreferenceGroup {
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.pref_category_translation_developer),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = translationPreferences.saveTranslationFixtures,
+                    title = stringResource(MR.strings.pref_translate_debug_fixtures),
+                    subtitle = stringResource(MR.strings.pref_translate_debug_fixtures_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = translationPreferences.showRecognitionDebugView,
+                    title = stringResource(MR.strings.pref_translate_debug_view),
+                    subtitle = stringResource(MR.strings.pref_translate_debug_view_summary),
+                ),
             ),
         )
     }

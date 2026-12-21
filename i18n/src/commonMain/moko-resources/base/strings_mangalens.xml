@@ -129,6 +129,11 @@ Got:
     <string name="pref_translate_original_first_summary">Recognized blocks appear untranslated; tap + on one to translate it</string>
     <string name="pref_translate_original_first_summary">Selections show recognized text untranslated; tap a block\'s + to translate it, tap words to look them up</string>
     <string name="pref_translate_result_display">Translation display</string>
+    <string name="pref_category_translation_developer">Developer (debug builds only)</string>
+    <string name="pref_translate_debug_fixtures">Save translation fixtures</string>
+    <string name="pref_translate_debug_fixtures_summary">Each area translation writes its lines, blocks and page image to files/translation-fixtures</string>
+    <string name="pref_translate_debug_view">Show recognition debug view</string>
+    <string name="pref_translate_debug_view_summary">Draws the recognized lines, the merged blocks, the reading order and why blocks were dropped, instead of the translation</string>
     <string name="translate_display_overlay">On the page</string>
     <string name="translate_display_panel">Bottom panel</string>
     <!-- Shown while the WebGPU reader is on; remove when it gets the overlay (specs/webgpu-translation.md, Part 2) -->

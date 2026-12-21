@@ -105,6 +105,11 @@ data class RecognizedBlock(
      * confident translation of an unreadable bubble is worse than none.
      */
     val confident: Boolean = true,
+    /**
+     * ML Kit's own reading of a line PaddleOCR then read again, or null when
+     * [text] is ML Kit's. Only the translation fixtures use it.
+     */
+    val mlKitText: String? = null,
 )
 
 /**
@@ -136,6 +141,11 @@ data class PageTranslation(
     val imageWidth: Int,
     val imageHeight: Int,
     val blocks: List<TranslatedBlock>,
+    /**
+     * Dev builds with the recognition debug view on: the overlay draws this
+     * selection's lines, blocks and drops instead of [blocks]. Never cached.
+     */
+    val debug: mihon.feature.translate.debug.TranslationTrace? = null,
 )
 
 /**

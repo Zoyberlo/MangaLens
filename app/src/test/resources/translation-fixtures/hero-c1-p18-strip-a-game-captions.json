@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "page": "5369:17",
+  "title": "The Hero Cannot Rest - Chapter 1 - The Hero Cannot Rest, page 18",
+  "engine": "ON_DEVICE_PADDLE",
+  "language": "ENGLISH",
+  "repair": true,
+  "imageWidth": 900,
+  "imageHeight": 16000,
+  "selection": [0,1455,900,3465],
+  "lines": [
+    {"box":[32,2552,474,2705],"mlKit":"PARRV","paddle":"PARRY"},
+    {"box":[228,3368,633,3543],"mlKit":"BASIC","paddle":"BASIC"},
+    {"box":[162,3538,694,3710],"mlKit":"ATTACK","paddle":"ATTACK"}
+  ],
+  "deduped": [0,1,2],
+  "clusters": [
+    {"lines":[0],"box":[32,2552,474,2705],"text":"PARRY","repaired":null,"confident":true,"translation":"Паррі","dropped":null},
+    {"lines":[1,2],"box":[162,3368,694,3710],"text":"BASIC ATTACK","repaired":null,"confident":true,"translation":"Базова атака","dropped":null}
+  ],
+  "expected": [
+    {"lines":[0],"text":"PARRY"},
+    {"lines":[1,2],"text":"BASIC ATTACK"}
+  ]
+}

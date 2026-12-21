@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "page": "1406:0",
+  "title": "Kaze ga Tsuyoku Fuiteiru - Vol.1 Ch.6 - The Stray Dog, page 1",
+  "engine": "ON_DEVICE_PADDLE",
+  "language": "ENGLISH",
+  "repair": true,
+  "imageWidth": 840,
+  "imageHeight": 1200,
+  "selection": [0,0,840,1200],
+  "lines": [
+    {"box":[164,266,226,302],"mlKit":"LOSE,","paddle":"LOSE,"},
+    {"box":[120,486,265,525],"mlKit":"WEL AIM","paddle":"WELL AIM"},
+    {"box":[113,529,284,576],"mlKit":"FOR HAKONE","paddle":"FOR HAKONE"},
+    {"box":[119,575,266,622],"mlKit":"T0GTHER.","paddle":"TOGETHER."},
+    {"box":[662,348,743,362],"mlKit":"CHAPTER 6","paddle":"CHAPTER 6"},
+    {"box":[576,368,745,392],"mlKit":"THE-STRAY DOG","paddle":"THE-STRAY DOG"},
+    {"box":[537,1030,638,1044],"mlKit":"ANATA NO","paddle":"ANATA NO"},
+    {"box":[537,1046,763,1073],"mlKit":"MOTOKARE","paddle":"M OTOKARE"},
+    {"box":[633,1076,763,1087],"mlKit":"MOTOKARE.XYZ","paddle":"MOTOKARE.XYZ"},
+    {"box":[658,1103,761,1119],"mlKit":"RAWS:DAS","paddle":"RAWS:DAS"},
+    {"box":[544,1122,762,1136],"mlKit":"REDRAWS:VELOSIPED","paddle":"REDRAWS:VELOSIPED"},
+    {"box":[569,1140,763,1154],"mlKit":"CLEANS:BAGANLEE","paddle":"CLEANS:BAGANLEE"},
+    {"box":[526,1158,764,1172],"mlKit":"PROOF: REVERSINATOR","paddle":"PROOF: REVERSINATOR"}
+  ],
+  "deduped": [0,1,2,3,4,5,6,7,8,9,10,11,12],
+  "clusters": [
+    {"lines":[0],"box":[164,266,226,302],"text":"LOSE,","repaired":null,"confident":true,"translation":"програти,","dropped":null},
+    {"lines":[1,2,3],"box":[113,486,284,622],"text":"WELL AIM FOR HAKONE TOGETHER.","repaired":null,"confident":true,"translation":"Добре цілься в хаконе разом.","dropped":null},
+    {"lines":[4,5],"box":[576,348,745,392],"text":"CHAPTER 6 THE-STRAY DOG","repaired":null,"confident":true,"translation":"Розділ 6 бродяча собака","dropped":null},
+    {"lines":[6,7,8,9,10,11,12],"box":[526,1030,764,1172],"text":"ANATA NO M OTOKARE MOTOKARE.XYZ RAWS:DAS REDRAWS:VELOSIPED CLEANS:BAGANLEE PROOF: REVERSINATOR","repaired":null,"confident":false,"translation":"Anata no m otokare motokare.Xyz Рави: das Перемальовки: velosiped Кліни: baganlee Коректура: reversinator","dropped":null}
+  ],
+  "expected": [
+    {"lines":[0],"text":"IF YOU LOSE,"},
+    {"lines":[4,5],"text":"CHAPTER 6 THE STRAY DOG"},
+    {"lines":[1,2,3],"text":"WE'LL AIM FOR HAKONE TOGETHER."},
+    {"lines":[6,7,8,9,10,11,12],"text":"ANATA NO MOTOKARE MOTOKARE.XYZ RAWS: DAS REDRAWS: VELOSIPED CLEANS: BAGANLEE PROOF: REVERSINATOR"}
+  ]
+}

@@ -89,13 +89,29 @@ would pull in neighbouring bubbles.
 
 ## Adjacent OCR blocks are merged before translating
 
-**What:** `mergeBlocks()` unions blocks whose gap is under ~one line height and
-joins their text.
+**What:** `OcrLayout.merge` (through `layOut`) unions blocks whose gap is under
+~one line height and joins their text.
 **Why:** ML Kit returns one block per *line* for comic lettering. Translating lines
 separately produced garbage ("HE DIDN'T" → "ВІН НІ"). One bubble must reach the
 translator as one sentence.
 **Don't:** Assume block order equals reading order — Japanese vertical columns are
 ordered right-to-left in `orderForReading()`.
+
+## The regression set replays the app's own layout step, and holds no pixels
+
+**What:** `OcrLayout.layOut` is the whole pure step from recognized lines to the
+blocks translated (dedupe, merge, the selection and letters filters, the cap).
+`PageTranslator` calls it, and `TranslationFixtureTest` replays it on captured
+pages (`specs/translation-regression-set.md`). The fixtures in
+`app/src/test/resources/translation-fixtures/` hold boxes and text only; the
+page images stay in `app/src/test/translation-pages/`, ignored by its own
+`.gitignore`.
+**Why:** a replay that copied the pipeline would score code the app no longer
+runs the moment either side changed. The repo is public and the pages are other
+people's work. The folder's own `.gitignore` keeps upstream's root one untouched.
+**Don't:** inline the filters back into `PageTranslator` (the replay stops
+covering them), or commit a page image. A `knownFailure` block the report says
+passes now has had its defect fixed: remove the marker, don't ignore it.
 
 ## All-caps text is converted to sentence case before translating
 

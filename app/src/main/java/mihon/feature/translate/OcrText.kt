@@ -239,6 +239,21 @@ object OcrText {
         return word.any(Char::isLetter) && !hasCjk(word)
     }
 
+    /**
+     * Why a translated block is not worth a box, or null when it is. A block
+     * that comes back as itself is dropped in two cases. No dictionary knows it
+     * ([confident] false) and no provider could translate it: a watermark
+     * ("ARVENSCANS.COM") or lettering in the art read as noise. Or it is one
+     * word, a name or a sound effect, whatever its confidence: a box that
+     * repeats the word under it adds nothing and hides the art.
+     */
+    fun echoDropReason(source: String, translation: String, confident: Boolean): String? = when {
+        !isUntranslated(source, translation) -> null
+        !confident -> "unreadable"
+        isSingleWord(source) -> "one untranslated word"
+        else -> null
+    }
+
     /** True when the text holds Han, kana or Hangul characters. */
     fun hasCjk(text: String): Boolean = text.any { it.isCjk() }
 

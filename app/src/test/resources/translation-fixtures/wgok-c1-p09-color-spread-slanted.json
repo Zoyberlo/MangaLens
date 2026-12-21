@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "page": "5328:8",
+  "title": "The World God Only Knows - Vol.1 Ch.1 - Love Makes the World Go 'Round, page 9",
+  "engine": "ON_DEVICE_PADDLE",
+  "language": "ENGLISH",
+  "repair": true,
+  "imageWidth": 1886,
+  "imageHeight": 1300,
+  "selection": [0,0,1885,1300],
+  "lines": [
+    {"box":[182,585,1709,618],"mlKit":"LOVE, THAT ANCIENITWNAR BETWEENAN AND WOMAN.NS JUST AGAME TO THIS GUY!!","paddle":"LOVE, THAT ANCIENT WAR BETWEEN MAN AND WOMAN.. IS JUST A GAME TO THIS GUY!!"},
+    {"box":[297,769,747,919],"mlKit":"IST OKAY LIKE THAT? NO, THAT'S FINE!I","paddle":null},
+    {"box":[445,790,805,914],"mlKit":"A TEENAGER WHO HAS MASTERED","paddle":null},
+    {"box":[447,819,796,942],"mlKit":"2DDATING SIMULATION GAMES","paddle":null},
+    {"box":[294,850,815,1019],"mlKit":"INASTORY ABOUT HIS STRUCGLES TO CONQUER","paddle":null},
+    {"box":[672,959,1567,1068],"mlKit":"ANGW SaRIES STARTSU","paddle":"A NEW SERIES STARTSI"},
+    {"box":[408,905,711,1014],"mlKit":"THE HEARTS OF REAL GIRLS.","paddle":null},
+    {"box":[1609,783,1726,872],"mlKit":"OADD","paddle":"LOADDAVY"},
+    {"box":[1774,1217,1832,1234],"mlKit":"FLAG. I","paddle":"FLAG.1"},
+    {"box":[1550,1250,1828,1265],"mlKit":"LOVE MAKES THE WORLD GO 'ROUND.","paddle":"LOVE MAKES THE WORLD GO 'ROUND."}
+  ],
+  "deduped": [0,1,2,3,4,5,6,7,8,9],
+  "clusters": [
+    {"lines":[0],"box":[182,585,1709,618],"text":"LOVE, THAT ANCIENT WAR BETWEEN MAN AND WOMAN.. IS JUST A GAME TO THIS GUY!!","repaired":null,"confident":true,"translation":"Кохання, та давня війна між чоловіком і жінкою. Для цього хлопця це просто гра!!","dropped":null},
+    {"lines":[4,1,2,3,5,6,7],"box":[294,769,1726,1068],"text":"INASTORY ABOUT HIS STRUCGLES TO CONQUER IST OKAY LIKE THAT? NO, THAT'S FINE!I A TEENAGER WHO HAS MASTERED 2DDATING SIMULATION GAMES A NEW SERIES STARTSI THE HEARTS OF REAL GIRLS. LOADDAVY","repaired":null,"confident":true,"translation":"Історія про його боротьбу за завоювання — це нормально? Ні, це добре! Я підліток, який опанував ігри-симулятори 2ddating, нова серія запускає серця справжніх дівчат. Loaddavy","dropped":null},
+    {"lines":[8],"box":[1774,1217,1832,1234],"text":"FLAG.1","repaired":null,"confident":true,"translation":"Прапор.1","dropped":null},
+    {"lines":[9],"box":[1550,1250,1828,1265],"text":"LOVE MAKES THE WORLD GO 'ROUND.","repaired":null,"confident":true,"translation":"Любов змушує світ обертатися.","dropped":null}
+  ],
+  "expected": [
+    {"lines":[0],"text":"LOVE, THAT ANCIENT WAR BETWEEN MAN AND WOMAN... IS JUST A GAME TO THIS GUY!!"},
+    {"lines":[1],"text":"IS IT OKAY LIKE THAT? NO, THAT'S FINE!!","knownFailure":"DEF-15"},
+    {"lines":[2,3,4,6],"text":"A TEENAGER WHO HAS MASTERED 2D DATING SIMULATION GAMES IN A STORY ABOUT HIS STRUGGLES TO CONQUER THE HEARTS OF REAL GIRLS.","knownFailure":"DEF-15"},
+    {"lines":[5],"text":"A NEW SERIES STARTS!!","knownFailure":"DEF-15"},
+    {"lines":[8],"text":"FLAG. 1"},
+    {"lines":[9],"text":"LOVE MAKES THE WORLD GO 'ROUND."}
+  ]
+}

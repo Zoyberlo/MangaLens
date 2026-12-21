@@ -392,4 +392,59 @@ class OcrLayoutTest {
             OcrLayout.replacedBy(first, page) shouldBe true
         }
     }
+
+    @Nested
+    inner class LayOut {
+
+        private val everywhere = TextBox(0, 0, 10_000, 10_000)
+
+        @Test
+        fun `cluster keeps which lines made each block, in reading order`() {
+            val items = listOf(item("WORLD", 0, 25), item("ELSEWHERE", 500, 0), item("HELLO", 0, 0))
+            val clusters = OcrLayout.cluster(items, TranslationSourceLanguage.ENGLISH)
+            clusters.map { it.members to it.text } shouldBe listOf(
+                listOf(2, 0) to "HELLO WORLD",
+                listOf(1) to "ELSEWHERE",
+            )
+        }
+
+        @Test
+        fun `merge is cluster without the members`() {
+            val items = listOf(item("A LINE", 0, 0), item("NEXT ONE", 0, 25), item("APART", 0, 300))
+            OcrLayout.merge(items, TranslationSourceLanguage.ENGLISH) shouldBe
+                OcrLayout.cluster(items, TranslationSourceLanguage.ENGLISH).map { TextItem(it.text, it.box) }
+        }
+
+        @Test
+        fun `block members index the lines given, past the dedupe`() {
+            val items = listOf(item("SAME", 0, 0), item("SAME", 2, 2), item("BELOW", 0, 25))
+            val layout = OcrLayout.layOut(items, TranslationSourceLanguage.ENGLISH, everywhere)
+            layout.deduped shouldBe listOf(0, 2)
+            layout.blocks.map { it.members } shouldBe listOf(listOf(0, 2))
+        }
+
+        @Test
+        fun `skips blocks outside the selection and without letters, after merging`() {
+            val items =
+                listOf(item("FIRST LINE", 0, 0), item("SECOND", 0, 25), item("!!", 0, 300), item("FAR", 900, 900))
+            val layout = OcrLayout.layOut(items, TranslationSourceLanguage.ENGLISH, TextBox(0, 30, 200, 400))
+            layout.blocks.map { it.text } shouldBe listOf("FIRST LINE SECOND", "!!", "FAR")
+            layout.skipped shouldBe listOf(null, "no letters", "outside the selection")
+            layout.kept shouldBe listOf(0)
+        }
+
+        @Test
+        fun `skips the blocks past the cap`() {
+            val items = (0 until OcrLayout.MAX_BLOCKS_PER_SELECTION + 2).map { item("BLOCK", 0, it * 100) }
+            val layout = OcrLayout.layOut(items, TranslationSourceLanguage.ENGLISH, everywhere)
+            layout.kept.size shouldBe OcrLayout.MAX_BLOCKS_PER_SELECTION
+            layout.skipped.takeLast(2) shouldBe listOf("over the block limit", "over the block limit")
+        }
+
+        @Test
+        fun `intersects as Rect does, touching edges apart`() {
+            TextBox(0, 0, 10, 10).intersects(TextBox(10, 0, 20, 10)) shouldBe false
+            TextBox(0, 0, 10, 10).intersects(TextBox(9, 9, 20, 20)) shouldBe true
+        }
+    }
 }

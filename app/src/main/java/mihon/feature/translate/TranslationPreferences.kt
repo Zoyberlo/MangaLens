@@ -117,6 +117,21 @@ class TranslationPreferences(
     )
 
     /**
+     * Dev builds only: every area translation writes a regression fixture
+     * (`debug/FixtureWriter`). App-state keys, so they never go into a backup.
+     */
+    val saveTranslationFixtures: Preference<Boolean> = preferenceStore.getBoolean(
+        Preference.appStateKey("translate_debug_fixtures"),
+        false,
+    )
+
+    /** Dev builds only: the overlay draws what recognition saw instead of the translation. */
+    val showRecognitionDebugView: Preference<Boolean> = preferenceStore.getBoolean(
+        Preference.appStateKey("translate_debug_view"),
+        false,
+    )
+
+    /**
      * Which buttons the reader's bottom bar shows. Lives here rather than in
      * ReaderPreferences because that is upstream's file, and the bar only
      * became configurable to make room for this fork's own buttons.

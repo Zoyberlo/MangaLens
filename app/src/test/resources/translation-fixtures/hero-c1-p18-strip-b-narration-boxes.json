@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "page": "5369:17",
+  "title": "The Hero Cannot Rest - Chapter 1 - The Hero Cannot Rest, page 18",
+  "engine": "ON_DEVICE_PADDLE",
+  "language": "ENGLISH",
+  "repair": true,
+  "imageWidth": 900,
+  "imageHeight": 16000,
+  "selection": [0,4365,900,6375],
+  "lines": [
+    {"box":[261,4557,634,4633],"mlKit":"O MASTERED","paddle":"I MASTERED"},
+    {"box":[242,4639,652,4709],"mlKit":"NOTHING BUT","paddle":"NOTHING BUT"},
+    {"box":[319,5319,569,5369],"mlKit":"A HOPELESS","paddle":"A HOPELESS"},
+    {"box":[232,5367,648,5421],"mlKit":"THREEMOVE COMBD","paddle":"THREE-MOVE COMBO"},
+    {"box":[234,5424,657,5472],"mlKit":"NO ONE ELSE WOULD","paddle":"NO ONE ELSE WOULD"},
+    {"box":[240,5473,649,5527],"mlKit":"EVEN BOTHER WITH,","paddle":"EVEN BOTHER WITH,"},
+    {"box":[283,5522,636,5574],"mlKit":"AND MADE IT THIS","paddle":"AND MADE IT THIS"},
+    {"box":[400,5579,492,5627],"mlKit":"FAR.","paddle":"FAR."},
+    {"box":[94,6488,414,6546],"mlKit":"HOWD O PULL","paddle":"HOWDIPULL"},
+    {"box":[122,6546,381,6607],"mlKit":"THAT OFF?","paddle":"THAT OFF?"}
+  ],
+  "deduped": [0,1,2,3,4,5,6,7,8,9],
+  "clusters": [
+    {"lines":[0,1],"box":[242,4557,652,4709],"text":"I MASTERED NOTHING BUT","repaired":null,"confident":true,"translation":"Я не опанував нічого, крім","dropped":null},
+    {"lines":[2,3,4,5,6,7],"box":[232,5319,657,5627],"text":"A HOPELESS THREE-MOVE COMBO NO ONE ELSE WOULD EVEN BOTHER WITH, AND MADE IT THIS FAR.","repaired":null,"confident":true,"translation":"Безнадійна комбінація з трьох ходів, про яку ніхто інший навіть не потурбувався б, і дійшла так далеко.","dropped":null},
+    {"lines":[8,9],"box":[94,6488,414,6607],"text":"HOWDIPULL THAT OFF?","repaired":null,"confident":true,"translation":null,"dropped":"outside the selection"}
+  ],
+  "expected": [
+    {"lines":[0,1],"text":"I MASTERED NOTHING BUT"},
+    {"lines":[2,3,4,5,6,7],"text":"A HOPELESS THREE-MOVE COMBO NO ONE ELSE WOULD EVEN BOTHER WITH, AND MADE IT THIS FAR."}
+  ]
+}

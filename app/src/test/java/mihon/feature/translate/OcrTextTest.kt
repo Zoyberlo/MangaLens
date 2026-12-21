@@ -328,4 +328,24 @@ class OcrTextTest {
             OcrText.isSingleWord("これはペンです") shouldBe false
         }
     }
+
+    @Nested
+    inner class EchoDrop {
+
+        @Test
+        fun `a translated block stays`() {
+            OcrText.echoDropReason("HELLO THERE", "Привіт", confident = false) shouldBe null
+        }
+
+        @Test
+        fun `an unreadable echo goes, whatever its length`() {
+            OcrText.echoDropReason("ARVENSCANS.COM", "arvenscans.com", confident = false) shouldBe "unreadable"
+        }
+
+        @Test
+        fun `a one-word echo goes, a sentence echo stays`() {
+            OcrText.echoDropReason("BOOM", "BOOM", confident = true) shouldBe "one untranslated word"
+            OcrText.echoDropReason("WHAT THE", "WHAT THE", confident = true) shouldBe null
+        }
+    }
 }

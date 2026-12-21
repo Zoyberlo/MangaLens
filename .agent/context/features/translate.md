@@ -22,7 +22,7 @@ keep the table there, not here. The feature's UI outside that folder, under
 
 | File | Role |
 |------|------|
-| `more/settings/screen/SettingsTranslationScreen.kt` | Settings → Translation: language pair, provider, result display, DeepL key and limit |
+| `more/settings/screen/SettingsTranslationScreen.kt` | Settings → Translation: language pair, provider, result display, DeepL key and limit; in debug builds only, a Developer group (fixtures, debug view) |
 | `more/settings/screen/SettingsRecognitionScreen.kt` | Settings → Translation → Text recognition: the engine picker, per-language overrides and every key/limit |
 | `more/settings/screen/ApiKeyGuideDialog.kt` | The **?** button's steps for obtaining each key |
 | `more/settings/screen/EngineReportDialog.kt` | Shows a recognition service's reply verbatim |
@@ -69,9 +69,12 @@ Upstream call-outs are listed in `context/fork-vs-upstream.md`.
    `OcrLayout.dedupeOverlapping` drops the lines two bands both caught.
    Blocks are merged first and filtered against the selection after, so a
    sloppy selection still captures a whole bubble.
-6. **Merge** — `mergeBlocks()` unions blocks whose gap is under ~one line height,
-   so a multi-line bubble is translated as one sentence (Japanese vertical columns
-   are ordered right-to-left).
+6. **Merge** — `OcrLayout.layOut()` is the whole pure step: it drops the band
+   repeats, unions lines whose gap is under ~one line height (`cluster`), so a
+   multi-line bubble is translated as one sentence (Japanese vertical columns are
+   ordered right-to-left), then skips the blocks outside the selection, without
+   letters, or past 24 (`skipReason`). The regression set replays this same
+   function (see "Regression fixtures and the debug view").
 7. **Translate** — `TextTranslator.translateAll()` normalizes each block's text
    and checks the caches. With Auto or Google, the blocks not cached go to
    Google in **one request** (`GoogleBatch`: joined with a newline, at most 1500
@@ -306,6 +309,36 @@ untranslated word '…'`. A selection with nothing else left is "No text".
   `PageTranslator`'s per-page overlay cache (30 pages, key
   `chapterId:pageIndex`); holders restore it after the image loads, and
   dismissals sync back via `onBlocksChanged` → `replaceOverlay`.
+
+## Regression fixtures and the debug view (dev builds)
+
+Spec: [`specs/translation-regression-set.md`](../../specs/translation-regression-set.md).
+Two switches under Settings → Translation → **Developer**, shown only when
+`BuildConfig.DEBUG` (app-state keys, never backed up):
+
+- **Save translation fixtures.** Every area translation writes
+  `files/translation-fixtures/<chapterId>-<page>-<time>.json` and the page image
+  beside it (`debug/FixtureWriter`). The JSON is a `TranslationTrace`: the page
+  and title, engine, language, image size, selection; every line (box, ML Kit's
+  reading, PaddleOCR's); the lines the dedupe kept; every block with its lines in
+  reading order, its repaired text, translation and why it was dropped.
+  `PageTranslator.translateRegion(trace = …)` fills it, also when the result is
+  "no text".
+- **Show recognition debug view.** The overlay draws the trace instead of the
+  boxes (`debug/TraceOverlayPainter`): the selection (dashed cyan), every line,
+  each kept block in its own colour with its lines numbered `block.line`, each
+  dropped block in red with its reason. It replaces the boxes until the page is
+  translated again or re-entered; touches fall through to the page.
+
+The JSON goes into `app/src/test/resources/translation-fixtures/` with the
+expected blocks written by hand (`expected`: lines in reading order, the true
+text, and `knownFailure` with a defect id where it fails today).
+`TranslationFixtureTest` replays `OcrLayout.layOut`, the dictionary repair and
+the echo filter (with the captured translation) on each, and writes the score
+to `app/build/reports/translation-fixtures.txt`. **Images never go into git**:
+the repo is public and the pages are other people's work. They go to the
+gitignored `app/src/test/translation-pages/`; to get one back, open the page in
+the dev app with the switch on, translate it, and pull the image.
 
 ## Caching
 

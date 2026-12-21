@@ -23,6 +23,11 @@ system `java` is 17, see [`context/pitfalls.md`](../context/pitfalls.md)):
   WebGPU reader's page geometry, the log redactor, extension replacement).
 - The third holds the contract between the release workflow's APK names and the
   updater's asset matcher. Run it whenever you touch either.
+- **Changed how lines become blocks** (`OcrLayout`, the text filters, the
+  dictionary repair)? The second run also scores the regression set
+  (`TranslationFixtureTest`). Keep `app/build/reports/translation-fixtures.txt`
+  from before your change and compare: report both totals, and remove the
+  `knownFailure` marker of any block the report says passes now.
 - Don't add compiler warnings. The unused-return-value warnings already in fork
   code are known ([`context/pitfalls.md`](../context/pitfalls.md) #8).
 - One Gradle run per folder at a time.

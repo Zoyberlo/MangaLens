@@ -17,10 +17,31 @@ data class TextBox(val left: Int, val top: Int, val right: Int, val bottom: Int)
         right = maxOf(right, other.right),
         bottom = maxOf(bottom, other.bottom),
     )
+
+    /** Whether the two share any area, as `android.graphics.Rect.intersects` decides it. */
+    fun intersects(other: TextBox): Boolean =
+        left < other.right && other.left < right && top < other.bottom && other.top < bottom
 }
 
 /** A recognized string and where it sat on the page. */
 data class TextItem(val text: String, val box: TextBox)
+
+/**
+ * A block [OcrLayout.cluster] built: [members] are the indices of the items it
+ * was joined from, in the order they are read.
+ */
+data class Cluster(val members: List<Int>, val text: String, val box: TextBox)
+
+/**
+ * What [OcrLayout.layOut] made of a selection's lines: the lines
+ * [OcrLayout.dedupeIndices] kept, and every block, its members indexing the
+ * lines given, with [skipped] saying why a block is not translated (null when
+ * it is).
+ */
+data class SelectionLayout(val deduped: List<Int>, val blocks: List<Cluster>, val skipped: List<String?>) {
+    /** Indices into [blocks] of the ones translated, in order. */
+    val kept: List<Int> get() = blocks.indices.filter { skipped[it] == null }
+}
 
 /**
  * Turns the boxes a recognizer returns into the blocks the reader shows.
@@ -36,22 +57,34 @@ object OcrLayout {
      * same bubble, until nothing else can be joined. Each pass removes one
      * item, so at most `size - 1` merges happen and the loop always ends.
      */
-    fun merge(items: List<TextItem>, language: TranslationSourceLanguage): List<TextItem> {
+    fun merge(items: List<TextItem>, language: TranslationSourceLanguage): List<TextItem> =
+        cluster(items, language).map { TextItem(it.text, it.box) }
+
+    /**
+     * [merge], keeping which of [items] went into each block: the regression
+     * fixtures and the debug view need to say which lines a bubble was built
+     * from, and in what order they were read.
+     */
+    fun cluster(items: List<TextItem>, language: TranslationSourceLanguage): List<Cluster> {
         // Japanese and Chinese do not put spaces between the lines of a bubble
         val separator = when (language) {
             TranslationSourceLanguage.JAPANESE, TranslationSourceLanguage.CHINESE -> ""
             else -> " "
         }
-        val list = items.toMutableList()
+        val list = items.mapIndexed { index, item -> Cluster(listOf(index), item.text, item.box) }.toMutableList()
         var changed = true
         while (changed) {
             changed = false
             outer@ for (i in list.indices) {
                 for (j in i + 1 until list.size) {
                     if (!shouldMerge(list[i].box, list[j].box)) continue
-                    val ordered = orderForReading(list[i], list[j], language)
-                    list[i] = TextItem(
-                        text = ordered.joinToString(separator) { it.text },
+                    val a = TextItem(list[i].text, list[i].box)
+                    val b = TextItem(list[j].text, list[j].box)
+                    val aFirst = orderForReading(a, b, language).first() === a
+                    val (first, second) = if (aFirst) list[i] to list[j] else list[j] to list[i]
+                    list[i] = Cluster(
+                        members = first.members + second.members,
+                        text = first.text + separator + second.text,
                         box = list[i].box.union(list[j].box),
                     )
                     list.removeAt(j)
@@ -121,15 +154,58 @@ object OcrLayout {
      * Drops repeats of the same text produced by the overlap between bands.
      * Without it a line caught by two bands is merged into "TEXT TEXT".
      */
-    fun dedupeOverlapping(items: List<TextItem>): List<TextItem> {
-        val kept = mutableListOf<TextItem>()
-        for (item in items) {
+    fun dedupeOverlapping(items: List<TextItem>): List<TextItem> = dedupeIndices(items).map(items::get)
+
+    /** [dedupeOverlapping], as the indices of the items it keeps, in order. */
+    fun dedupeIndices(items: List<TextItem>): List<Int> {
+        val kept = mutableListOf<Int>()
+        items.forEachIndexed { index, item ->
             val duplicate = kept.any { other ->
-                other.text.equals(item.text, ignoreCase = true) && overlapRatio(other.box, item.box) > DUPLICATE_OVERLAP
+                items[other].text.equals(item.text, ignoreCase = true) &&
+                    overlapRatio(items[other].box, item.box) > DUPLICATE_OVERLAP
             }
-            if (!duplicate) kept += item
+            if (!duplicate) kept += index
         }
         return kept
+    }
+
+    /**
+     * Why a merged block is not worth translating, or null when it is: it lies
+     * outside the selection (the padded area around it only helps rebuild
+     * bubbles the selection cuts), or it is shorter than two characters or has
+     * no letters. Merge first, filter second: see `PageTranslator`.
+     */
+    fun skipReason(item: TextItem, selection: TextBox): String? = when {
+        !item.box.intersects(selection) -> "outside the selection"
+        item.text.length < 2 || item.text.none { it.isLetter() } -> "no letters"
+        else -> null
+    }
+
+    /** Blocks translated per selection at most; the rest are dropped as "over the block limit". */
+    const val MAX_BLOCKS_PER_SELECTION = 24
+
+    /**
+     * The whole pure step between recognition and translation: drop band
+     * repeats, merge the lines into blocks, then skip the blocks outside
+     * [selection] or without letters, and those past the cap. `PageTranslator`
+     * runs this, and the regression fixtures replay it.
+     *
+     * Merge first, filter second. The other way round drops a bubble's first
+     * line whenever the selection starts just below it — the line is discarded
+     * before merging can rejoin it, and the padded area that was supposed to
+     * make selections forgiving never gets a say. That is why "I KNEW IT" kept
+     * vanishing off the top of its own bubble.
+     */
+    fun layOut(lines: List<TextItem>, language: TranslationSourceLanguage, selection: TextBox): SelectionLayout {
+        val deduped = dedupeIndices(lines)
+        val blocks = cluster(deduped.map(lines::get), language)
+            .map { it.copy(members = it.members.map(deduped::get)) }
+        var translated = 0
+        val skipped = blocks.map { block ->
+            skipReason(TextItem(block.text, block.box), selection)
+                ?: "over the block limit".takeIf { ++translated > MAX_BLOCKS_PER_SELECTION }
+        }
+        return SelectionLayout(deduped, blocks, skipped)
     }
 
     /**

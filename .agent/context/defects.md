@@ -317,11 +317,78 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   AVOIDS DANGER", and a separate "GIRLS.". "OUS 3D" was lost, so the sentence
   became "avoids danger" plus "girls".
 - **Evidence:** the region read in the log; the original page next to the
-  overlay.
-- **Files a fix would touch:** `OcrLayout.kt` (`merge` / `shouldMerge`, the
-  hyphen rejoin), `PageTranslator.mergeBlocks`, with a case in
-  `OcrLayoutTest`. The line boxes are not logged, so a test case needs them
-  captured first.
+  overlay. Since 2026-12-21 the page is a fixture,
+  `app/src/test/resources/translation-fixtures/wgok-c1-p25-narration-columns.json`,
+  and the regression set marks every block this defect breaks with
+  `knownFailure: "DEF-15"` (`specs/translation-regression-set.md`).
+- **Where it goes wrong** (2026-12-21, the fixtures and the debug view):
+  - **"OUS 3D" is never recognized.** ML Kit returns no line between "DANGER"
+    (line 43) and "GIRLS." (line 44): not for the whole page (read at 1.5×),
+    and not for a selection of just that narration column (3×). The dedupe
+    keeps all 45 lines and no merge or filter touches it, so no grouping fix
+    can bring it back. It needs a second detection pass over the gap (queue
+    item 2) or another detector (item 4). The tight selection also showed ML
+    Kit joining a bubble's "TODAY IS" and the narration's "A" into one line.
+  - **The four texts join through block boxes, not lines.** `shouldMerge`
+    compares two blocks' union boxes and sizes its tolerance by the smaller
+    box's height. Once "I SHOULD / GO BUY A" was one block, its box was 28 px
+    tall, so the narration column joined it across a 38 px gap (allowed: 1.5 ×
+    28 = 42; the 12 px lines alone allow 18). The blob then took "NOW THEN, /
+    TODAY IS" (25 px gap) and "MAN OF" (24 px), so the second narration too.
+    Page 6 shows the same through vertical side text: two boxes ~22 × 700 px
+    stretch the left column's box over most of the page, every line beside it
+    then passes the vertical test, and 57 of 60 lines become one block.
+  - **"MAN/OF A WISDOM":** a block's lines are ordered by joining whole blocks
+    top-first. "MAN OF" joined the blob (top 968) before "A" (top 993), so "A"
+    came after it. The cover spread (page 2) has the same: "HIS" after "URAGI,
+    HIS".
+  - **"INVOLVED." read as "WOLVED.":** ML Kit's box starts at the "V". It
+    leaves out "IN", two whole letters drawn over the screentone, not a sliver
+    of the slant. PaddleOCR's crop margin (0.55 of the line height, about one
+    letter) reaches only into the "N". The crop is kept locally, never in git.
+  - **Split words:** the dictionary repair rewrites the halves before anything
+    rejoins them (DEF-19), so a rejoin has to come before the repair.
+- **How far it reaches:** the regression set's baseline (23 pages) groups 113
+  of 191 expected blocks; all 78 failures are this defect. Clean pages pass
+  whole (*World God* page 23, *Kaze* Ch.6 pages 1 and 11, six of seven
+  long-strip screens). The worst is a story spread (*Kaze* Ch.6 page 10):
+  floating narration, a thought bubble and the caption across the seam chain
+  into one block of all 54 lines. A webtoon has it too: two narration boxes
+  166 px apart join because each box is ~190 px tall (`hero-c1-p18-strip-g`).
+- **Files a fix would touch:** `OcrLayout.kt` (`cluster` / `shouldMerge`:
+  measure between member lines, not union boxes; order a block's lines by
+  line, not by block), `OcrText` (rejoin a split word before the repair). The
+  regression set scores the change.
+- **Status:** open; the cause of each part is known.
+
+### DEF-18 — PaddleOCR replaces ML Kit's reading of a vertical line with a digit (2026-12-21)
+
+- **What:** page 6 of *The World God Only Knows* Ch.1 has side text written
+  top to bottom ("A NOTICE FOR THOSE WHO ARE TROUBLED BY LOVE… A BRAND NEW
+  SERIES."). ML Kit reads both columns right; PaddleOCR, handed the 22 × 700 px
+  crop, answers "1" and "5", and its answer replaces ML Kit's. On the colour
+  spread (page 9) it gave no answer for five slanted lines, so those kept ML
+  Kit's reading.
+- **Evidence:** fixture `wgok-c1-p06-vertical-side-text.json`, lines 12 and 13
+  (`mlKit` against `paddle`).
+- **Files a fix would touch:** `PageTranslator.recognizeWithPaddle` (keep ML
+  Kit's reading for a box much taller than wide, or when PaddleOCR's answer is
+  far shorter than ML Kit's).
+- **Status:** open.
+
+### DEF-19 — The dictionary repair turns sound effects, names and word halves into other words (2026-12-21)
+
+- **What:** `repairLetterConfusions` "corrects" text it doesn't know into a word
+  it does: the sound effect "DORO, DORO, DORO" became "DORA, DORA, DORA" (page
+  29), "KAMI-SAMA" became "K-KAMI- … SOMA" (page 41), the narration "I AM"
+  became "EAM" (page 19, then dropped as an untranslated word), and the halves
+  of "RELA- / TION- / SHIP" became "RELAY- STION- SHIP" (page 41).
+- **Evidence:** the `repaired` field of those blocks in the fixtures
+  `wgok-c1-p29-narrow-bubbles`, `wgok-c1-p41-many-hyphens`,
+  `wgok-c1-p19-small-and-outlined`. The regression set's text score shows it.
+- **Files a fix would touch:** `OcrText.repairLetterConfusions` (leave a word
+  that ends in a hyphen, a repeated sound, or a name-like token alone), with
+  cases in `OcrTextTest`.
 - **Status:** open.
 
 ### DEF-16 — One junk block shows "." and holds up the whole page for ~10 s (2026-12-20)

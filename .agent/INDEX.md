@@ -77,7 +77,7 @@ more than a line.
 
 - Region padded, decoded at full resolution, tall regions split into overlapping bands — `PageTranslator.kt` (`translateRegion`), `OcrLayout.kt` (`splitIntoBands`, `dedupeOverlapping`)
 - Which decoder supplies the pixels: `BitmapRegionDecoder` (classic) or the WebGPU reader's own — `PageImage.kt`
-- Per-line boxes merged into one bubble, in reading order — `OcrLayout.kt` (`merge`, `orderForReading`)
+- Per-line boxes merged into one bubble, in reading order, then filtered and capped — `OcrLayout.kt` (`layOut`, `cluster`, `orderForReading`)
 - On-device OCR with ML Kit; a wrong-script reading retried with another model — `PageTextRecognizer.kt`, `OcrText.kt` (`fallbackLanguageFor`)
 - PaddleOCR English recognition, the default engine, and its self-test — `PaddleTextRecognizer.kt`, `PaddleSelfTest.kt`
 - Cloud OCR on the user's own keys (Google Vision, Azure, Gemini) — `CloudTextRecognizer.kt`
@@ -115,6 +115,12 @@ more than a line.
 - The reader dialog's Translation tab — `TranslationSettingsPage.kt`, `ReaderSettingsDialog.kt`
 - First-run step for the language pair — `TranslationStep.kt`, `OnboardingScreen.kt`
 - The feature's singletons for code outside the DI graph — `TranslationGraph.kt`
+
+### Translation: dev builds
+
+- Save each area translation as a regression fixture (lines, blocks, drops; image kept out of git) — `debug/TranslationTrace.kt`, `debug/FixtureWriter.kt`, `PageTranslationBinder.kt`
+- Recognition debug view: lines, blocks in colour, reading order, drop reasons — `debug/TraceOverlayPainter.kt`, `TranslationOverlayView.kt`
+- The regression set's JVM replay and score — `TranslationFixtureTest.kt`, `FixtureReplay.kt`, `app/src/test/resources/translation-fixtures/`
 
 ### Reader call-outs
 
@@ -177,6 +183,7 @@ The upstream sync is also a Claude Code skill, `.claude/skills/sync-upstream/`
 
 | Spec | Status |
 |------|--------|
+| `specs/translation-regression-set.md` — translation fixtures captured in dev builds, a JVM score on real pages, and a debug view of lines, clusters and drops (quality queue item 1, prepares DEF-15) | Built (23 pages) |
 | `specs/webgpu-translation.md` — translation in the WebGPU reader: Part 1 panel-only (all modes), Part 2 overlay (deferred until WebGPU is in a Mihon release) | Part 1 built, device check pending |
 
 New work goes in `specs/<feature-name>.md` (structure: `specs/README.md`,

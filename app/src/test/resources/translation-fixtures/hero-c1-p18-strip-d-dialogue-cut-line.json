@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "page": "5369:17",
+  "title": "The Hero Cannot Rest - Chapter 1 - The Hero Cannot Rest, page 18",
+  "engine": "ON_DEVICE_PADDLE",
+  "language": "ENGLISH",
+  "repair": true,
+  "imageWidth": 900,
+  "imageHeight": 16000,
+  "selection": [0,7280,900,9290],
+  "lines": [
+    {"box":[134,6577,380,6605],"mlKit":"ULLAU Urrt","paddle":"Owau Orp s"},
+    {"box":[381,8079,767,8143],"mlKit":"FUCK FI KNOW.","paddle":"FUCK IF I KNOW."},
+    {"box":[423,8147,735,8203],"mlKit":"HOW WOLULD","paddle":"HOW WOULD"},
+    {"box":[471,8210,686,8266],"mlKit":"O KNOW?","paddle":"I KNOW?"},
+    {"box":[166,9229,413,9293],"mlKit":"YOU DID IT","paddle":"YOU DID IT,"},
+    {"box":[208,9300,347,9352],"mlKit":"HERO.","paddle":"HERO."}
+  ],
+  "deduped": [0,1,2,3,4,5],
+  "clusters": [
+    {"lines":[0],"box":[134,6577,380,6605],"text":"Owau Orp s","repaired":null,"confident":true,"translation":null,"dropped":"outside the selection"},
+    {"lines":[1,2,3],"box":[381,8079,767,8266],"text":"FUCK IF I KNOW. HOW WOULD I KNOW?","repaired":null,"confident":true,"translation":"До біса, якщо я знаю. Звідки я можу знати?","dropped":null},
+    {"lines":[4,5],"box":[166,9229,413,9352],"text":"YOU DID IT, HERO.","repaired":null,"confident":true,"translation":"Ти зробив це, герою.","dropped":null}
+  ],
+  "expected": [
+    {"lines":[1,2,3],"text":"FUCK IF I KNOW. HOW WOULD I KNOW?"},
+    {"lines":[4,5],"text":"YOU DID IT, HERO."}
+  ]
+}

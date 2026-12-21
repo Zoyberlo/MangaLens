@@ -6,6 +6,10 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority
+import mihon.feature.translate.debug.TraceCluster
+import mihon.feature.translate.debug.TraceLine
+import mihon.feature.translate.debug.TraceRecorder
+import mihon.feature.translate.debug.toTrace
 import tachiyomi.core.common.util.system.logcat
 
 /**
@@ -130,9 +134,10 @@ class PageTranslator(
         imageBytes: ByteArray,
         region: android.graphics.Rect,
         regionSpaceWidth: Int,
+        trace: TraceRecorder? = null,
         onShown: (suspend (PageTranslation) -> Unit)? = null,
     ): RegionTranslateResult = BitmapRegionPageImage(imageBytes).use { image ->
-        translateRegion(image, region, regionSpaceWidth, onShown = onShown)
+        translateRegion(image, region, regionSpaceWidth, trace = trace, onShown = onShown)
     }
 
     /**
@@ -146,12 +151,16 @@ class PageTranslator(
      * slowest. Only for the overlay with translations shown at once: the panel
      * and original-first mode show the result once, at the end. A block the
      * filters drop is never in it.
+     *
+     * [trace] (dev builds) records every step: the lines, what was merged, what
+     * was dropped and why. It is filled even when the result is no text.
      */
     suspend fun translateRegion(
         image: PageImage,
         region: android.graphics.Rect,
         regionSpaceWidth: Int,
         display: TranslateResultDisplay = translationPreferences.translateResultDisplay.get(),
+        trace: TraceRecorder? = null,
         onShown: (suspend (PageTranslation) -> Unit)? = null,
     ): RegionTranslateResult {
         if (regionSpaceWidth <= 0) return noText("the page has no measured width yet")
@@ -215,21 +224,45 @@ class PageTranslator(
             return failed("the text was read as ${recognizedLanguage.langCode}, which is the target language")
         }
 
-        val onPage = OcrLayout.dedupeOverlapping(
-            recognized.map {
-                TextItem(it.text, TextBox(it.bounds.left, it.bounds.top, it.bounds.right, it.bounds.bottom))
-            },
-        ).map { RecognizedBlock(it.text, android.graphics.Rect(it.box.left, it.box.top, it.box.right, it.box.bottom)) }
+        // Dedupe, merge into bubbles, then filter by the selection: the order
+        // matters, see OcrLayout.layOut
+        val selection = clamped.asTextBox()
+        val layout = OcrLayout.layOut(
+            recognized.map { TextItem(it.text, it.bounds.asTextBox()) },
+            recognizedLanguage,
+            selection,
+        )
+        val keptClusters = layout.kept
+        val merged = keptClusters.map { layout.blocks[it].let { c -> RecognizedBlock(c.text, c.box.toRect()) } }
 
-        // Merge first, filter second. The other way round drops a bubble's
-        // first line whenever the selection starts just below it — the line is
-        // discarded before merging can rejoin it, and the padded area that was
-        // supposed to make selections forgiving never gets a say. That is why
-        // "I KNEW IT" kept vanishing off the top of its own bubble.
-        val merged = mergeBlocks(onPage, recognizedLanguage)
-            .filter { android.graphics.Rect.intersects(it.bounds, clamped) }
-            .filter { block -> block.text.length >= 2 && block.text.any { it.isLetter() } }
-            .take(MAX_BLOCKS_PER_PAGE)
+        trace?.let { recorder ->
+            recorder.engine = primaryEngineFor(from).name
+            recorder.language = recognizedLanguage.name
+            recorder.repair = translationPreferences.repairRecognizedWords.get() &&
+                recognizedLanguage == TranslationSourceLanguage.ENGLISH
+            recorder.imageWidth = imageWidth
+            recorder.imageHeight = imageHeight
+            recorder.selection = selection
+            recorder.lines = recognized.map { line ->
+                TraceLine(
+                    box = line.bounds.asTextBox().toTrace(),
+                    mlKit = line.mlKitText ?: line.text,
+                    paddle = line.text.takeIf { line.mlKitText != null },
+                )
+            }
+            recorder.deduped = layout.deduped
+            recorder.setClusters(
+                layout.blocks.mapIndexed { index, cluster ->
+                    TraceCluster(
+                        lines = cluster.members,
+                        box = cluster.box.toTrace(),
+                        text = cluster.text,
+                        dropped = layout.skipped[index],
+                    )
+                },
+            )
+        }
+
         if (merged.isEmpty()) {
             val seen = recognized.joinToString(" | ") { it.text }.ifEmpty { "nothing at all" }
             return noText("nothing with letters inside the selection; the recognizer saw: $seen")
@@ -251,6 +284,11 @@ class PageTranslator(
             val confident = checkWord == null ||
                 OcrText.unknownWordRatio(repaired, checkWord) <= OcrText.MAX_UNKNOWN_WORDS
             block.copy(text = repaired, confident = confident)
+        }
+        candidates.forEachIndexed { position, block ->
+            trace?.updateCluster(keptClusters[position]) {
+                it.copy(repaired = block.text.takeIf { text -> text != it.text }, confident = block.confident)
+            }
         }
 
         // The failure mode here is probabilistic — the detector's box lands a
@@ -279,7 +317,20 @@ class PageTranslator(
         }
 
         val shown = onShown.takeIf { display == TranslateResultDisplay.OVERLAY }
-        val translated = translateBlocks(candidates, recognizedLanguage, to) { ready ->
+        val translated = translateBlocks(
+            candidates,
+            recognizedLanguage,
+            to,
+            onFinal = { position, translation, dropped ->
+                trace?.updateCluster(keptClusters[position]) {
+                    it.copy(
+                        translation = translation,
+                        dropped =
+                        dropped ?: "not translated".takeIf { translation == null },
+                    )
+                }
+            },
+        ) { ready ->
             shown?.invoke(PageTranslation(imageWidth, imageHeight, ready))
         }
         val blocks = translated.kept
@@ -502,7 +553,7 @@ class PageTranslator(
             } finally {
                 crop.recycle()
             }
-            if (text.isNullOrBlank()) line else line.copy(text = text)
+            if (text.isNullOrBlank()) line else line.copy(text = text, mlKitText = line.text)
         }
         return RecognitionResult(read, language)
     }
@@ -562,28 +613,6 @@ class PageTranslator(
             .also { overlayCache.put(pageKey, it) }
     }
 
-    /**
-     * Rejoins the per-line boxes a recognizer returns into whole bubbles. The
-     * rules are in [OcrLayout]; this only converts to and from `Rect`.
-     */
-    private fun mergeBlocks(
-        blocks: List<RecognizedBlock>,
-        from: TranslationSourceLanguage,
-    ): List<RecognizedBlock> {
-        val items = blocks.map { block ->
-            TextItem(
-                block.text,
-                TextBox(block.bounds.left, block.bounds.top, block.bounds.right, block.bounds.bottom),
-            )
-        }
-        return OcrLayout.merge(items, from).map { item ->
-            RecognizedBlock(
-                item.text,
-                android.graphics.Rect(item.box.left, item.box.top, item.box.right, item.box.bottom),
-            )
-        }
-    }
-
     /** The blocks worth showing, in reading order, and how many got any translation. */
     private class TranslatedBlocks(val kept: List<TranslatedBlock>, val translatedCount: Int)
 
@@ -591,12 +620,15 @@ class PageTranslator(
      * Translates the blocks through [TextTranslator.translateAll] and filters
      * each as soon as its translation is final; [onReady] gets the kept blocks
      * so far, in reading order, after each one kept. Calls to it never overlap,
-     * so a later set never arrives before an earlier one.
+     * so a later set never arrives before an earlier one. [onFinal] hears every
+     * block's outcome: its translation (null when none came) and why it was
+     * dropped, for the debug trace.
      */
     private suspend fun translateBlocks(
         recognized: List<RecognizedBlock>,
         from: TranslationSourceLanguage,
         to: String,
+        onFinal: (index: Int, translation: String?, dropped: String?) -> Unit = { _, _, _ -> },
         onReady: suspend (List<TranslatedBlock>) -> Unit,
     ): TranslatedBlocks {
         // The other blocks of the selection serve as translation context
@@ -606,12 +638,17 @@ class PageTranslator(
         var translatedCount = 0
         val lock = Mutex()
         translator.translateAll(recognized.map { it.text }, from.langCode, to, pageContext) { index, translation ->
-            if (translation == null) return@translateAll
+            if (translation == null) {
+                onFinal(index, null, null)
+                return@translateAll
+            }
             val source = recognized[index]
             val block = TranslatedBlock(source.text, translation, source.bounds, source.confident)
             lock.withLock {
                 translatedCount++
-                if (dropReason(block) == null) {
+                val dropped = dropReason(block)
+                onFinal(index, translation, dropped)
+                if (dropped == null) {
                     kept[index] = block
                     onReady(kept.filterNotNull())
                 }
@@ -620,21 +657,9 @@ class PageTranslator(
         return TranslatedBlocks(kept.filterNotNull(), translatedCount)
     }
 
-    /**
-     * Why a translated block is not worth a box, or null when it is. A block
-     * that comes back as itself is dropped in two cases. No dictionary knows it
-     * and no provider could translate it: a watermark ("ARVENSCANS.COM") or
-     * lettering in the art read as noise. Or it is one word, a name or a sound
-     * effect, whatever its confidence: a box that repeats the word under it
-     * adds nothing and hides the art.
-     */
+    /** [OcrText.echoDropReason], logged. */
     private fun dropReason(block: TranslatedBlock): String? {
-        if (!OcrText.isUntranslated(block.sourceText, block.translatedText)) return null
-        val why = when {
-            !block.confident -> "unreadable"
-            OcrText.isSingleWord(block.sourceText) -> "one untranslated word"
-            else -> return null
-        }
+        val why = OcrText.echoDropReason(block.sourceText, block.translatedText, block.confident) ?: return null
         logcat(LogPriority.DEBUG) { "Dropped $why '${block.sourceText}'" }
         return why
     }
@@ -689,6 +714,8 @@ class PageTranslator(
 
     private fun android.graphics.Rect.asTextBox() = TextBox(left, top, right, bottom)
 
+    private fun TextBox.toRect() = android.graphics.Rect(left, top, right, bottom)
+
     /** Replaces the stored overlay blocks after the user dismissed some. */
     fun replaceOverlay(pageKey: String, blocks: List<TranslatedBlock>) {
         val existing = overlayCache.get(pageKey) ?: return
@@ -706,7 +733,6 @@ class PageTranslator(
         // Bands overlap so a line of text never falls on a seam
         private const val BAND_OVERLAP_PX = 160
 
-        private const val MAX_BLOCKS_PER_PAGE = 24
         private const val MAX_CONTEXT_CHARS = 1500
         private const val OVERLAY_CACHE_SIZE = 30
 

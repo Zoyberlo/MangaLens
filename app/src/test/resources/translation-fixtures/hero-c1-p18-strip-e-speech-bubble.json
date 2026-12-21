@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "page": "5369:17",
+  "title": "The Hero Cannot Rest - Chapter 1 - The Hero Cannot Rest, page 18",
+  "engine": "ON_DEVICE_PADDLE",
+  "language": "ENGLISH",
+  "repair": true,
+  "imageWidth": 900,
+  "imageHeight": 16000,
+  "selection": [0,10201,900,12211],
+  "lines": [
+    {"box":[377,11468,522,11510],"mlKit":"YOuVE","paddle":"YOU'VE"},
+    {"box":[329,11522,569,11565],"mlKit":"WORKED SO","paddle":"WORKED SO"},
+    {"box":[394,11573,503,11617],"mlKit":"HARD.","paddle":"HARD."}
+  ],
+  "deduped": [0,1,2],
+  "clusters": [
+    {"lines":[0,1,2],"box":[329,11468,569,11617],"text":"YOU'VE WORKED SO HARD.","repaired":null,"confident":true,"translation":"Ви так багато працювали.","dropped":null}
+  ],
+  "expected": [
+    {"lines":[0,1,2],"text":"YOU'VE WORKED SO HARD."}
+  ]
+}

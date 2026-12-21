@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "page": "5369:17",
+  "title": "The Hero Cannot Rest - Chapter 1 - The Hero Cannot Rest, page 18",
+  "engine": "ON_DEVICE_PADDLE",
+  "language": "ENGLISH",
+  "repair": true,
+  "imageWidth": 900,
+  "imageHeight": 16000,
+  "selection": [0,14570,900,16000],
+  "lines": [
+    {"box":[196,15288,444,15332],"mlKit":"OMAY BE THE","paddle":"I MAY BE THE"},
+    {"box":[144,15335,499,15383],"mlKit":"HERO, BUTO DIDNT","paddle":"HERO, BUT I DIONT"},
+    {"box":[128,15382,534,15430],"mlKit":"BEAT THEDEMON KING","paddle":"BEAT THE DEMON KING"},
+    {"box":[200,15428,440,15480],"mlKit":"ON MY OWN,","paddle":"ON MY OWN."},
+    {"box":[520,15646,726,15700],"mlKit":"OCOULON T","paddle":"I COULON'T"},
+    {"box":[430,15703,810,15750],"mlKit":"HAVE MADE UT THIS","paddle":"HAVE MADE IT THIS"},
+    {"box":[447,15753,795,15804],"mlKit":"FAR WITHOUT MY","paddle":"FAR WITHOUT MY"},
+    {"box":[482,15804,758,15850],"mlKit":"COMPANIONS","paddle":"COMPANIONS."}
+  ],
+  "deduped": [0,1,2,3,4,5,6,7],
+  "clusters": [
+    {"lines":[0,1,2,3,4,5,6,7],"box":[128,15288,810,15850],"text":"I MAY BE THE HERO, BUT I DIONT BEAT THE DEMON KING ON MY OWN. I COULON'T HAVE MADE IT THIS FAR WITHOUT MY COMPANIONS.","repaired":null,"confident":true,"translation":"Я можу бути героєм, але я не переміг короля демонів сам. Я не зайшов так далеко без своїх супутників.","dropped":null}
+  ],
+  "expected": [
+    {"lines":[0,1,2,3],"text":"I MAY BE THE HERO, BUT I DIDN'T BEAT THE DEMON KING ON MY OWN.","knownFailure":"DEF-15"},
+    {"lines":[4,5,6,7],"text":"I COULDN'T HAVE MADE IT THIS FAR WITHOUT MY COMPANIONS.","knownFailure":"DEF-15"}
+  ]
+}

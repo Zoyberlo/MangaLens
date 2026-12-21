@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "page": "5328:22",
+  "title": "The World God Only Knows - Vol.1 Ch.1 - Love Makes the World Go 'Round, page 23",
+  "engine": "ON_DEVICE_PADDLE",
+  "language": "ENGLISH",
+  "repair": true,
+  "imageWidth": 830,
+  "imageHeight": 1300,
+  "selection": [0,0,830,1300],
+  "lines": [
+    {"box":[68,82,416,104],"mlKit":"THE WORLD GOD ONLY KNOWS I","paddle":"THE WORLD GOD ONLY KNOWS 1"},
+    {"box":[140,276,194,289],"mlKit":"LET US","paddle":"Let uS"},
+    {"box":[128,292,204,306],"mlKit":"PROCEED","paddle":"PROCEED"},
+    {"box":[110,532,219,545],"mlKit":"TO CAPTURE","paddle":"TO CAPTURE"},
+    {"box":[106,550,225,563],"mlKit":"THE RUNAWAY","paddle":"THE RUNAWAY"},
+    {"box":[120,568,211,581],"mlKit":"SPIRITS!!","paddle":"SPIRITS!!"},
+    {"box":[64,1110,157,1142],"mlKit":"WHOAA!","paddle":"WHOAA!!"},
+    {"box":[279,750,323,776],"mlKit":"WH,","paddle":"WH,"},
+    {"box":[619,176,700,188],"mlKit":"THANK YOU","paddle":"THANK YOU"},
+    {"box":[598,191,722,203],"mlKit":"FOR ACCEPTING","paddle":"FOR ACCEPTING"},
+    {"box":[602,207,717,221],"mlKit":"THE CONTRACT,","paddle":"THE CONTRACT,"},
+    {"box":[609,222,711,234],"mlKit":"KAMI-SAMA!!","paddle":"KAMI-SAMA!!"},
+    {"box":[703,592,778,612],"mlKit":"SFX: GRAB","paddle":"SFX: GRAB"}
+  ],
+  "deduped": [0,1,2,3,4,5,6,7,8,9,10,11,12],
+  "clusters": [
+    {"lines":[0],"box":[68,82,416,104],"text":"THE WORLD GOD ONLY KNOWS 1","repaired":null,"confident":true,"translation":"Бог знає лише 1","dropped":null},
+    {"lines":[1,2],"box":[128,276,204,306],"text":"Let uS PROCEED","repaired":null,"confident":true,"translation":"Давайте ПРОДОВЖИТИ","dropped":null},
+    {"lines":[3,4,5],"box":[106,532,225,581],"text":"TO CAPTURE THE RUNAWAY SPIRITS!!","repaired":null,"confident":true,"translation":"Щоб захопити духів-втікачів!!","dropped":null},
+    {"lines":[6],"box":[64,1110,157,1142],"text":"WHOAA!!","repaired":null,"confident":false,"translation":"Вааа!!","dropped":null},
+    {"lines":[7],"box":[279,750,323,776],"text":"WH,","repaired":null,"confident":true,"translation":"WH,","dropped":"one untranslated word"},
+    {"lines":[8,9,10,11],"box":[598,176,722,234],"text":"THANK YOU FOR ACCEPTING THE CONTRACT, KAMI-SAMA!!","repaired":null,"confident":true,"translation":"Дякуємо, що прийняли контракт, камі-сама!!","dropped":null},
+    {"lines":[12],"box":[703,592,778,612],"text":"SFX: GRAB","repaired":null,"confident":true,"translation":"SFX: захоплення","dropped":null}
+  ],
+  "expected": [
+    {"lines":[0],"text":"THE WORLD GOD ONLY KNOWS 1"},
+    {"lines":[8,9,10,11],"text":"THANK YOU FOR ACCEPTING THE CONTRACT, KAMI-SAMA!!"},
+    {"lines":[1,2],"text":"LET US PROCEED"},
+    {"lines":[3,4,5],"text":"TO CAPTURE THE RUNAWAY SPIRITS!!"},
+    {"lines":[12],"text":"SFX: GRAB"},
+    {"lines":[7],"text":"WH,"},
+    {"lines":[6],"text":"WHOAA!!"}
+  ]
+}

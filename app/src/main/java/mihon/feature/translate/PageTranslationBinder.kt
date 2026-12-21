@@ -2,6 +2,7 @@ package mihon.feature.translate
 
 import android.graphics.Rect
 import android.graphics.RectF
+import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
 import eu.kanade.tachiyomi.util.system.toast
@@ -10,6 +11,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
+import mihon.feature.translate.debug.FixtureWriter
+import mihon.feature.translate.debug.TraceRecorder
+import mihon.feature.translate.debug.TranslationTrace
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
 
@@ -78,11 +82,17 @@ class PageTranslationBinder(
         val sourceRect = view.viewToSourceRect(viewRect) ?: return
         val sourceWidth = view.sourceWidth() ?: return
         val where = describePlace(key)
+        // Dev builds only: the regression fixture and the debug view
+        val saveFixture = BuildConfig.DEBUG && translationPreferences.saveTranslationFixtures.get()
+        val debugView = BuildConfig.DEBUG && translationPreferences.showRecognitionDebugView.get()
+        val recorder = if (saveFixture || debugView) TraceRecorder(key, where) else null
         scope.launch(Dispatchers.IO) {
             val started = System.currentTimeMillis()
             var firstBoxMs: Long? = null
+            var page: ByteArray? = null
             val result = try {
                 val bytes = pageBytes() ?: return@launch
+                page = bytes
                 val region = Rect(
                     sourceRect.left.toInt(),
                     sourceRect.top.toInt(),
@@ -90,15 +100,21 @@ class PageTranslationBinder(
                     sourceRect.bottom.toInt(),
                 )
                 // Each box is drawn the moment its block is final, so one slow
-                // block no longer holds up the page
-                pageTranslator.translateRegion(bytes, region, sourceWidth) { ready ->
-                    withContext(Dispatchers.Main) {
-                        if (pageKey() == key) {
-                            if (firstBoxMs == null) firstBoxMs = System.currentTimeMillis() - started
-                            view.setTranslation(pageTranslator.previewOverlay(key, ready))
+                // block no longer holds up the page. Not under the debug view,
+                // which draws once, at the end.
+                val onShown: (suspend (PageTranslation) -> Unit)? = if (debugView) {
+                    null
+                } else {
+                    { ready ->
+                        withContext(Dispatchers.Main) {
+                            if (pageKey() == key) {
+                                if (firstBoxMs == null) firstBoxMs = System.currentTimeMillis() - started
+                                view.setTranslation(pageTranslator.previewOverlay(key, ready))
+                            }
                         }
                     }
                 }
+                pageTranslator.translateRegion(bytes, region, sourceWidth, trace = recorder, onShown = onShown)
             } catch (e: Exception) {
                 logcat(LogPriority.WARN, e)
                 RegionTranslateResult.Failed
@@ -108,7 +124,9 @@ class PageTranslationBinder(
                 "Translate area: ${result.describe()}, $firstBox${System.currentTimeMillis() - started} ms; " +
                     "$where, selection ${sourceRect.toShortString()} of $sourceWidth px wide"
             }
-            withContext(Dispatchers.Main) { showRegionResult(key, result) }
+            val trace = recorder?.build()
+            if (trace != null && saveFixture) page?.let { FixtureWriter.write(view.context, trace, it) }
+            withContext(Dispatchers.Main) { showRegionResult(key, result, trace.takeIf { debugView }) }
         }
     }
 
@@ -119,7 +137,8 @@ class PageTranslationBinder(
         "page $key"
     }
 
-    private fun showRegionResult(key: String, result: RegionTranslateResult) {
+    /** [debug]: the debug view's trace, drawn on the page in place of the boxes. */
+    private fun showRegionResult(key: String, result: RegionTranslateResult, debug: TranslationTrace? = null) {
         val activity = activity()
         when (result) {
             is RegionTranslateResult.Success -> {
@@ -130,11 +149,14 @@ class PageTranslationBinder(
                     // Stored for its page either way; drawn only while this
                     // holder still shows that page, never on a recycled one
                     val merged = pageTranslator.storeOverlay(key, result.translation)
-                    if (pageKey() == key) view.setTranslation(merged)
+                    if (pageKey() == key && debug == null) view.setTranslation(merged)
                 }
             }
             RegionTranslateResult.NoText -> activity.toast(MR.strings.translate_selection_no_text)
             RegionTranslateResult.Failed -> activity.toast(MR.strings.translate_selection_failed)
+        }
+        if (debug != null && pageKey() == key) {
+            view.setTranslation(PageTranslation(debug.imageWidth, debug.imageHeight, emptyList(), debug))
         }
     }
 

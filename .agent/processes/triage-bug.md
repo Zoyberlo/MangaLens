@@ -84,10 +84,29 @@ when the package is not an extension. Left alone on purpose
 | Boxes drift when zooming | Missing invalidate | `ReaderPageImageView`'s `OnStateChangedListener` |
 | Nothing happens after dragging | Selection routing, or the WebGPU viewer (`context/defects.md` → DEF-8) | `ReaderTranslationController.startSelection` / `translate` (`relativeTo`), `PagerViewer.currentPageHolder()`, `WebtoonViewer.translateRegionAt` |
 | Page gestures dead after a translation | Overlay eating touches | `TranslationOverlayView.onTouchEvent` must return `false` on a miss |
-| Garbled or truncated translation | Text pipeline | `mergeBlocks`, `normalizeForTranslation` |
+| Garbled or truncated translation | Text pipeline | `OcrLayout.layOut`, `normalizeForTranslation` |
+| Bubbles merged or split wrongly, a line or word missing | Grouping, or recognition never found the line | Capture the page as a fixture and turn on the debug view (below) |
 | Text too small / clipped | Layout fitting | `TranslationOverlayView.drawBlock` |
 | First translation very slow | Warm-up not running, or a dead instance not yet backed off | `ReaderTranslationController.start` (warm-up), `instanceBackoffUntil` |
 | Translate button missing | Viewer null, the button hidden by the user, or bottom-bar wiring | `ReaderActivity` (`hasViewer`, `onClickTranslateSelection`), `ReaderBottomBar`, `ReaderBarAction` |
+
+### Grouping and recognition: capture the page
+
+In a dev build, Settings → Translation → **Developer**:
+
+1. Turn on **Show recognition debug view** and translate the page again. Each
+   line recognition found is boxed, each block has its colour and `block.line`
+   numbers, each dropped block says why in red. A word with no box was never
+   recognized; a box in the wrong block is grouping (`OcrLayout`).
+2. Turn on **Save translation fixtures** and translate it once more. Pull the
+   files (the image is other people's work: never into git):
+   `adb shell run-as app.mangalens.dev ls files/translation-fixtures`, then
+   `adb exec-out run-as app.mangalens.dev cat files/translation-fixtures/<name>.json > <name>.json`.
+3. Put the JSON in `app/src/test/resources/translation-fixtures/` and the image
+   in the gitignored `app/src/test/translation-pages/`. Write its `expected`
+   blocks from the image (`specs/translation-regression-set.md`), with
+   `knownFailure: "DEF-n"` on the ones the defect breaks. The fixture test then
+   scores the fix.
 
 ## 4. Gotchas that look like bugs
 

@@ -14,7 +14,7 @@ Terms that mean something specific in this repo. Ambiguous ones are marked.
 | **Surface pixels** | The WebGPU reader's coordinate space: its one GPU `SurfaceView`, which every page is drawn into. A selection is moved here from the content frame, then mapped per page into GPU-image pixels (`webgpu/WebGpuGeometry`). |
 | **Spread anchor** | In the WebGPU reader's dual-page mode, the page a two-page spread belongs to (`ViewerReaderPage.spreadPage`); its partner is the anchor's `next`. `currentPage` is normally the anchor. |
 | **Region** | The user's selection rectangle, in whichever space the surrounding code documents. Always check which. |
-| **Block** | One unit of recognized text. `RecognizedBlock` (source text + bounds) → `TranslatedBlock` (adds the translation). ML Kit usually emits one per *line*, which is why `mergeBlocks()` exists. |
+| **Block** | One unit of recognized text. `RecognizedBlock` (source text + bounds) → `TranslatedBlock` (adds the translation). ML Kit usually emits one per *line*, which is why `OcrLayout.merge()` exists. |
 | **Page translation** | `PageTranslation` — the block list plus the image dimensions its bounds are relative to. The overlay needs both to scale correctly. |
 | **Provider** | A translation backend (`TranslationProvider`): Auto, Google, DeepL, Lingva, MyMemory. |
 | **Instance** | A specific public Lingva server URL. Instances fail independently, hence the per-instance backoff. |

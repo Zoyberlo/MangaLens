@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "page": "5369:17",
+  "title": "The Hero Cannot Rest - Chapter 1 - The Hero Cannot Rest, page 18",
+  "engine": "ON_DEVICE_PADDLE",
+  "language": "ENGLISH",
+  "repair": true,
+  "imageWidth": 900,
+  "imageHeight": 16000,
+  "selection": [0,5822,900,7832],
+  "lines": [
+    {"box":[319,5315,568,5367],"mlKit":"AHOPELESS","paddle":"A HOPELESS"},
+    {"box":[258,5371,663,5424],"mlKit":"THREE MDVE COMBD","paddle":"THREE-MOVE COMBO"},
+    {"box":[234,5425,655,5473],"mlKit":"ND ONE ESE WOULD","paddle":"NO ONE ELSE WOULD"},
+    {"box":[254,5466,633,5531],"mlKit":"EVEN BOTHER WITH","paddle":"EVEN BOTHER WITH"},
+    {"box":[260,5525,634,5579],"mlKit":"AND MADEIT THIS","paddle":"AND MADE IT THIS"},
+    {"box":[399,5578,491,5628],"mlKit":"FAR.","paddle":"FAR."},
+    {"box":[94,6489,412,6544],"mlKit":"HOWD O PULL","paddle":"HOW-D IPuLl"},
+    {"box":[122,6549,383,6604],"mlKit":"THAT OFF?","paddle":"THAT OFF?"},
+    {"box":[384,8083,774,8147],"mlKit":"FUCK IFO KNOW.","paddle":"FUCK IF I KNOW."},
+    {"box":[422,8147,730,8203],"mlKit":"HOW WOULD","paddle":"HOW WOULD"},
+    {"box":[469,8206,687,8268],"mlKit":"OKNOW?","paddle":"I KNOW?"}
+  ],
+  "deduped": [0,1,2,3,4,5,6,7,8,9,10],
+  "clusters": [
+    {"lines":[0,1,2,3,4,5],"box":[234,5315,663,5628],"text":"A HOPELESS THREE-MOVE COMBO NO ONE ELSE WOULD EVEN BOTHER WITH AND MADE IT THIS FAR.","repaired":null,"confident":true,"translation":null,"dropped":"outside the selection"},
+    {"lines":[6,7],"box":[94,6489,412,6604],"text":"HOW-D IPuLl THAT OFF?","repaired":null,"confident":true,"translation":"Як я це зняв?","dropped":null},
+    {"lines":[8,9,10],"box":[384,8083,774,8268],"text":"FUCK IF I KNOW. HOW WOULD I KNOW?","repaired":null,"confident":true,"translation":null,"dropped":"outside the selection"}
+  ],
+  "expected": [
+    {"lines":[6,7],"text":"HOW'D I PULL THAT OFF?"}
+  ]
+}
