@@ -80,12 +80,19 @@ until then.
      text already in the fixtures leave git too? The repo is public, and the
      text is from other people's scanlations.
    - It comes before DEF-15, so DEF-15's effect on the translation is measured.
-4. **DEF-15 and the recognition gaps.** First step in progress (2026-12-21, agreed with
-   the owner): the bubble itself is detected by flood fill, painted opaque in
-   its own shape, and the text laid out in the largest rectangle inside it, so
-   the translation can be larger without covering art. Lines in one bubble
-   form a block; lines outside bubbles merge pairwise. A model is A/B tested
-   only if the fill misses a notable share of bubbles.
+4. **DEF-15 and the recognition gaps.** First step done in `041054abc`
+   (2026-12-21, agreed with the owner; awaiting the owner's review of the
+   before/after shots): the bubble itself is detected by flood fill, painted
+   opaque in its own shape, and the text laid out in the largest rectangle
+   inside it. Lines in one bubble form a block; lines outside bubbles merge
+   pairwise. Measured: whole blocks 113 → 173 of 191; the fill finds 102 of
+   112 hand-marked bubble blocks (misses: three pairs of utterances in one
+   shape, four leaks through open, see-through or outline-less bubbles); one
+   false positive, the white inside a "Z" sound effect on World God p25;
+   133–161 ms a page warm. Seen on the phone, still to fix: small text in
+   narrow and oval bubbles (Kaze p08, World God p25 strip "ти МОЖЕШ"), tiny
+   text in page 6's side columns. The 9% miss share is what the model A/B
+   below is weighed against.
    - First teach the set to re-run recognition on the local page images on the
      JVM, so every model below is compared by measurement.
    - Always: merge pairs of the original line boxes (union-find), never the
