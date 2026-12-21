@@ -33,11 +33,16 @@ packages, `.tachibk` folder scan → `RestoreBackupScreen`).
 
 ## Translation quality queue (agreed 2026-12-21)
 
-The owner agreed this order after two web-research reports on DEF-14…16
-(2026-12-21; the reports are not in the repo, their key facts are here). It
-follows DEF-14/16 (`32a8d3505`) and faster page translation (in progress):
-one Google request per page, 2.5 s fallback timeouts, boxes shown as soon as
-they are ready.
+The owner agreed this order after three web-research reports on DEF-14…16 and
+on better models (2026-12-21; the reports are not in the repo, their key facts
+are here). It follows DEF-14/16 (`32a8d3505`), faster page translation
+(`4267279af`) and DEF-17…19 and DEF-12.
+
+**Priorities** (the owner, 2026-12-21): accuracy first, then speed; APK size
+matters little. A model is chosen by its accuracy on the regression set, and
+speed only decides between options about equally accurate. An option that is
+more accurate but makes a page clearly slower (about 1 s more) goes to the
+owner. This undoes the size arguments below and in "Discussed, not built".
 
 **Scope: classic readers only** (the owner, 2026-12-21). The WebGPU (high
 quality) reader gets no new translation work, fixtures, debug view or device
@@ -48,25 +53,46 @@ until then.
 1. **Done (`c85785f61`, 2026-12-21): a regression set and a debug view.**
    23 pages (`specs/translation-regression-set.md`), page images outside git.
    Baseline: 113 of 191 expected blocks grouped right, every failure a known
-   DEF-15 case. Its findings changed item 2: "OUS 3D" is never recognized by
+   DEF-15 case. Its findings changed item 3: "OUS 3D" is never recognized by
    ML Kit, so grouping cannot bring it back, and ML Kit's box for "INVOLVED"
    starts at the V, which explains "WOLVED" (see DEF-15).
-2. **DEF-15 without a model.**
-   - Flood-fill the white inside a bubble from each line: an own BFS on a
-     downscaled region, no OpenCV. Lines in one fill belong together. A fill
-     that touches the panel's edges, or is far larger than the text, means the
-     text is outside a bubble. The fill also bounds how far DEF-14 may widen a
-     box.
-   - Merge pairs of the original line boxes (union-find), never the grown
-     union box. Constraints: line heights within 1.3×, a shared axis, a
-     vertical gap under 0.9 of a line, nothing dark between the two.
-   - Rejoin a hyphenated word ("DANGER-" + "OUS") when the joined word is in
-     the dictionary, looking straight below the line even outside its block.
-   - Two recognition gaps the set found (DEF-15): widen a line's crop before
-     PaddleOCR reads it, since ML Kit's box can cut off the first letters
-     ("INVOLVED" read from "VOLVED"); and a lost line ("OUS 3D") needs a
-     second detection pass over the gap, or the detector in item 5.
-3. **Ukrainian hyphenation with soft hyphens.** Insert U+00AD with a Liang
+2. **A guard against Google's 429.** When `client=gtx` answers HTTP 429, stop
+   using it for 10 minutes and send through `client=at`, then
+   `client=dict-chrome-ex`; never retry the same request. Reports say `gtx`
+   has answered 429 to many users since about 2026-09 (eeeXun/gtt issue #43);
+   we saw one on 2026-12-21. A patch on an unofficial endpoint: the offline
+   translator in item 7 is the lasting answer.
+3. **DEF-15 and the recognition gaps.**
+   - First teach the set to re-run recognition on the local page images on the
+     JVM, so every model below is compared by measurement.
+   - Always: merge pairs of the original line boxes (union-find), never the
+     grown union box (line heights within 1.3×, a shared axis, a vertical gap
+     under 0.9 of a line, nothing dark between); rejoin a hyphenated word
+     ("DANGER-" + "OUS") when the joined word is in the dictionary; widen a
+     line's crop before PaddleOCR reads it (ML Kit's box cut "IN" off
+     "INVOLVED").
+   - Bubble regions, chosen by the set's score among:
+     - a flood fill of the white inside a bubble (own BFS, no OpenCV);
+     - `drmzero/ascon-bubble`: YOLOX-tiny, static int8 ONNX, 5,591,095 bytes,
+       Apache-2.0, classes bubble / text_bubble / text_free. Labels came from
+       the ogkalu model below on about 3,200 pages; about 55 ms per 448 px
+       piece on a MediaTek MT6877. Measured only against that teacher, author
+       little known: keep our own copy and check its sha256
+       (`50801cf1f07cb3bdb72ef5cef946f7107004d1cddf099c3b08902e95f4038d64`);
+     - `ogkalu/comic-text-and-bubble-detector`: RT-DETR-v2, Apache-2.0, same
+       classes, training data unpublished. `detector-v4-s_int8.onnx` is
+       11,120,765 bytes; a larger file if it is more accurate. Speed measured
+       only on an emulator, 64–92 ms a page (Yomu ADR-0020).
+   - Lines ML Kit never finds ("OUS 3D"): a second detector over the gaps and
+     the text_free regions, PP-OCRv6 det (official ONNX, Apache-2.0; tiny
+     1,780,590 bytes, small about 9.9 MB and better on artistic text, Hmean
+     65.3 against 60.1). It needs DB post-processing: binarize, then unclip.
+4. **The recognizer, A/B.** PP-OCRv6 small and medium recognition against our
+   `paddle_rec_en.onnx` (PP-OCRv5 English mobile), with the output masked to
+   Latin. On the paper's English benchmark: ours 86.0, v6 small 86.3, v6
+   medium 88.4 (arXiv 2606.13108, Table 11). Take the most accurate on the
+   set, the stylised lines above all.
+5. **Ukrainian hyphenation with soft hyphens.** Insert U+00AD with a Liang
    hyphenator over `hyph-uk.pat.txt` from AOSP
    `external/hyphenation-patterns/TeX/uk`: words over 5 letters, at least 2
    letters on each side. The system's own `hyph-uk` is most likely missing on
@@ -74,7 +100,7 @@ until then.
    - the licence: reported MIT in AOSP, while upstream ukrhyph on CTAN is LPPL;
    - whether `StaticLayout` breaks at soft hyphens with hyphenation frequency
      NONE (the two reports disagree).
-4. **Gemini translation on the user's own key** (the owner agreed the design
+6. **Gemini translation on the user's own key** (the owner agreed the design
    and the place in the queue, 2026-12-21):
    - The Gemini key that already exists (`pref_gemini_api_key`, used today
      for the recognition retry) also turns on translation. With a key, Auto
@@ -101,36 +127,31 @@ until then.
      - The terms allow only paid services for API clients made available to
        users in the EEA, Switzerland or the UK. The app cannot check this; the
        key's owner carries it.
-5. **Later, decided by the set's results:**
-   - **ML Kit on-device translation:** ~30 MB per language, downloaded on
-     demand, not in the APK, proprietary. Compare its en→uk quality with
-     online Google on the set first.
-   - **SymSpellKt (MIT):** with OCR confusions (W↔INV, RN↔M, CL↔D) and
-     bigrams. WOLVED → INVOLVED is edit distance 3, past SymSpell's default
-     of 2. Flag a block as uncertain when any of its words is unknown.
-   - **`ogkalu/comic-text-and-bubble-detector`:** RT-DETR-v2, Apache-2.0,
-     classes bubble / text_bubble / text_free; its training data is
-     unpublished. `detector-v4-s_int8.onnx` is 11,120,765 bytes (checked
-     2026-12-21). Its speed was measured only on an emulator, 64–92 ms a page
-     (Yomu ADR-0020). It would group ML Kit's lines, not replace ML Kit.
+7. **Later, decided by the set's results:**
+   - **An offline translator**, compared on quality first: ML Kit Translation
+     (~30 MB per language, downloaded on demand, proprietary) against Firefox
+     Translations / Bergamot en→uk (33.9 MB, MPL-2.0, needs a native build).
+   - **SymSpellKt (MIT)** with the confusions of our own recognizer and
+     bigrams, on low-confidence lines only. WOLVED → INVOLVED is edit
+     distance 3, past SymSpell's default of 2.
+   - **Fine-tuning the recognizer** (PP-OCRv6 small), only if stylised lines
+     stay clearly worse than plain ones after items 3–4. Data from the app's
+     own fixture capture; synthetic lines only in OFL fonts.
 
 Not taken:
 
 - **Hedged or parallel fallback requests.** Public Lingva is dead (our log of
   2026-12-20 and its issue tracker), and anonymous MyMemory allows 5000
-  characters a day. There is nothing to hedge with until there is an on-device
+  characters a day. There is nothing to hedge with until there is an offline
   translator.
-- **Super-resolution before OCR** (realesr-animevideov3, 1.2 MB in ncnn). No
-  measured OCR gain on Latin comic lettering, and the contrast pass already
-  measured harmful.
+- **Super-resolution before OCR** (realesr-animevideov3). No measured OCR gain
+  on Latin comic lettering, and the contrast pass already measured harmful.
 - **GPL code and models** (comic-text-detector, manga-image-translator,
-  BallonsTranslator, kitsumed yolov8m-seg): their ideas only. Models trained on
-  the full Manga109 are for academic use only.
-
-Watch: the reports say Google's `client=gtx` has answered HTTP 429 to many
-users since about 2026-09 (eeeXun/gtt issue #43). It answered us on
-2026-12-20. If the log starts showing 429s, the reported workarounds are
-`client=at` and `client=dict-chrome-ex`, both unofficial.
+  BallonsTranslator, kitsumed yolov8m-seg): their ideas only.
+- **Licences we can't ship:** every Ultralytics YOLO model (Ultralytics says
+  AGPL-3.0 covers the trained weights too), Magi and NLLB (non-commercial),
+  models trained on the full Manga109 (academic only).
+- **LLM post-correction of OCR:** published studies show it adds errors.
 
 ## Discussed, not built
 
@@ -144,7 +165,9 @@ users since about 2026-09 (eeeXun/gtt issue #43). It answered us on
     contour finding, polygon unclipping — the hardest numeric code in the
     feature and the least verifiable without a device. The detection model in
     the repo we use is **83 MB**, against the 21.2 MB of ML Kit models it would
-    replace. Three times the size for the privilege.
+    replace. Three times the size for the privilege. (2026-12-21: no longer so. PP-OCRv6
+    det is 1.8–9.9 MB, size now ranks last, and a second detector next to ML Kit
+    is queued: "Translation quality queue", item 3.)
   - **It reads Japanese.** PaddleOCR ships rec models for English, Chinese,
     Korean, Latin, Arabic, Greek, Hindi, Thai, Tamil, Telugu and East Slavic —
     **no Japanese**. A general PP-OCRv5 model covering zh/en/ja exists at 15 MB,
@@ -175,7 +198,7 @@ users since about 2026-09 (eeeXun/gtt issue #43). It answered us on
   bubbles) but breaks the uniform "engine returns source text" contract and
   bypasses the translation cache. Worth revisiting once the transcription path
   has been used in anger. Gemini translating recognized *text* is queued
-  ("Translation quality queue", item 4); sending it the image stays here.
+  ("Translation quality queue", item 6); sending it the image stays here.
 
 - **CI signing secrets — done, no longer pending.** `STORE_FILE_BASE64` /
   `STORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD` were uploaded 2026-08-03 and
