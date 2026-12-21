@@ -53,7 +53,7 @@ until then.
 1. **Done (`c85785f61`, 2026-12-21): a regression set and a debug view.**
    23 pages (`specs/translation-regression-set.md`), page images outside git.
    Baseline: 113 of 191 expected blocks grouped right, every failure a known
-   DEF-15 case. Its findings changed item 3: "OUS 3D" is never recognized by
+   DEF-15 case. Its findings changed the DEF-15 item: "OUS 3D" is never recognized by
    ML Kit, so grouping cannot bring it back, and ML Kit's box for "INVOLVED"
    starts at the V, which explains "WOLVED" (see DEF-15).
 2. **A guard against Google's 429.** When `client=gtx` answers HTTP 429, stop
@@ -61,8 +61,26 @@ until then.
    `client=dict-chrome-ex`; never retry the same request. Reports say `gtx`
    has answered 429 to many users since about 2026-09 (eeeXun/gtt issue #43);
    we saw one on 2026-12-21. A patch on an unofficial endpoint: the offline
-   translator in item 7 is the lasting answer.
-3. **DEF-15 and the recognition gaps.**
+   translator under "Later" is the lasting answer.
+3. **A translation score** (the owner, 2026-12-21). Until now the set measures
+   only grouping and the recognized English text; whether the Ukrainian is
+   right was judged by eye.
+   - Reference translations for every expected block of the set (191 today).
+     An agent drafts them with the whole page's text in reading order as
+     context; the owner reviews and corrects them as a native speaker (about an
+     hour).
+   - The set reports a translation score next to grouping and text: chrF++ of
+     our translation against the reference, per page and in total, plus a list
+     of the worst blocks (source, ours, reference).
+   - Each run's translations are stored with their provider, so the score
+     replays without the network. A live mode re-translates through a chosen
+     provider, for the Gemini and offline-translator comparisons.
+   - The reference translations stay outside git, next to the page images,
+     until the owner decides. Open question for the owner: should the English
+     text already in the fixtures leave git too? The repo is public, and the
+     text is from other people's scanlations.
+   - It comes before DEF-15, so DEF-15's effect on the translation is measured.
+4. **DEF-15 and the recognition gaps.**
    - First teach the set to re-run recognition on the local page images on the
      JVM, so every model below is compared by measurement.
    - Always: merge pairs of the original line boxes (union-find), never the
@@ -87,12 +105,12 @@ until then.
      the text_free regions, PP-OCRv6 det (official ONNX, Apache-2.0; tiny
      1,780,590 bytes, small about 9.9 MB and better on artistic text, Hmean
      65.3 against 60.1). It needs DB post-processing: binarize, then unclip.
-4. **The recognizer, A/B.** PP-OCRv6 small and medium recognition against our
+5. **The recognizer, A/B.** PP-OCRv6 small and medium recognition against our
    `paddle_rec_en.onnx` (PP-OCRv5 English mobile), with the output masked to
    Latin. On the paper's English benchmark: ours 86.0, v6 small 86.3, v6
    medium 88.4 (arXiv 2606.13108, Table 11). Take the most accurate on the
    set, the stylised lines above all.
-5. **Ukrainian hyphenation with soft hyphens.** Insert U+00AD with a Liang
+6. **Ukrainian hyphenation with soft hyphens.** Insert U+00AD with a Liang
    hyphenator over `hyph-uk.pat.txt` from AOSP
    `external/hyphenation-patterns/TeX/uk`: words over 5 letters, at least 2
    letters on each side. The system's own `hyph-uk` is most likely missing on
@@ -100,7 +118,7 @@ until then.
    - the licence: reported MIT in AOSP, while upstream ukrhyph on CTAN is LPPL;
    - whether `StaticLayout` breaks at soft hyphens with hyphenation frequency
      NONE (the two reports disagree).
-6. **Gemini translation on the user's own key** (the owner agreed the design
+7. **Gemini translation on the user's own key** (the owner agreed the design
    and the place in the queue, 2026-12-21):
    - The Gemini key that already exists (`pref_gemini_api_key`, used today
      for the recognition retry) also turns on translation. With a key, Auto
@@ -127,7 +145,7 @@ until then.
      - The terms allow only paid services for API clients made available to
        users in the EEA, Switzerland or the UK. The app cannot check this; the
        key's owner carries it.
-7. **Later, decided by the set's results:**
+8. **Later, decided by the set's results:**
    - **An offline translator**, compared on quality first: ML Kit Translation
      (~30 MB per language, downloaded on demand, proprietary) against Firefox
      Translations / Bergamot en→uk (33.9 MB, MPL-2.0, needs a native build).
@@ -135,7 +153,7 @@ until then.
      bigrams, on low-confidence lines only. WOLVED → INVOLVED is edit
      distance 3, past SymSpell's default of 2.
    - **Fine-tuning the recognizer** (PP-OCRv6 small), only if stylised lines
-     stay clearly worse than plain ones after items 3–4. Data from the app's
+     stay clearly worse than plain ones after the DEF-15 and recognizer items. Data from the app's
      own fixture capture; synthetic lines only in OFL fonts.
 
 Not taken:
@@ -167,7 +185,7 @@ Not taken:
     the repo we use is **83 MB**, against the 21.2 MB of ML Kit models it would
     replace. Three times the size for the privilege. (2026-12-21: no longer so. PP-OCRv6
     det is 1.8–9.9 MB, size now ranks last, and a second detector next to ML Kit
-    is queued: "Translation quality queue", item 3.)
+    is queued in the "Translation quality queue", under DEF-15.)
   - **It reads Japanese.** PaddleOCR ships rec models for English, Chinese,
     Korean, Latin, Arabic, Greek, Hindi, Thai, Tamil, Telugu and East Slavic —
     **no Japanese**. A general PP-OCRv5 model covering zh/en/ja exists at 15 MB,
@@ -198,7 +216,7 @@ Not taken:
   bubbles) but breaks the uniform "engine returns source text" contract and
   bypasses the translation cache. Worth revisiting once the transcription path
   has been used in anger. Gemini translating recognized *text* is queued
-  ("Translation quality queue", item 6); sending it the image stays here.
+  ("Translation quality queue", the Gemini item); sending it the image stays here.
 
 - **CI signing secrets — done, no longer pending.** `STORE_FILE_BASE64` /
   `STORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD` were uploaded 2026-08-03 and
