@@ -80,7 +80,12 @@ until then.
      text already in the fixtures leave git too? The repo is public, and the
      text is from other people's scanlations.
    - It comes before DEF-15, so DEF-15's effect on the translation is measured.
-4. **DEF-15 and the recognition gaps.**
+4. **DEF-15 and the recognition gaps.** First step in progress (2026-12-21, agreed with
+   the owner): the bubble itself is detected by flood fill, painted opaque in
+   its own shape, and the text laid out in the largest rectangle inside it, so
+   the translation can be larger without covering art. Lines in one bubble
+   form a block; lines outside bubbles merge pairwise. A model is A/B tested
+   only if the fill misses a notable share of bubbles.
    - First teach the set to re-run recognition on the local page images on the
      JVM, so every model below is compared by measurement.
    - Always: merge pairs of the original line boxes (union-find), never the
