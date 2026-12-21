@@ -184,7 +184,7 @@ The upstream sync is also a Claude Code skill, `.claude/skills/sync-upstream/`
 
 | Spec | Status |
 |------|--------|
-| `specs/translation-regression-set.md` — translation fixtures captured in dev builds, a JVM score on real pages, and a debug view of lines, clusters and drops (the quality queue's regression set item, prepares DEF-15) | Built (23 pages) |
+| `specs/translation-regression-set.md` — translation fixtures captured in dev builds, a JVM score on real pages, and a debug view of lines, clusters and drops (the quality queue's regression set item, prepares DEF-15); a chrF++ translation score against references kept outside git (its translation score item) | Built (23 pages) |
 | `specs/webgpu-translation.md` — translation in the WebGPU reader: Part 1 panel-only (all modes), Part 2 overlay (deferred until WebGPU is in a Mihon release) | Part 1 built, device check pending |
 
 New work goes in `specs/<feature-name>.md` (structure: `specs/README.md`,

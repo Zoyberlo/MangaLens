@@ -12,14 +12,19 @@ import mihon.feature.translate.debug.toTextBox
  * Recognition and translation are not replayed: the fixture holds their
  * output. What runs again is [OcrLayout.layOut] (dedupe, merge, the selection
  * and letters filters, the block cap), the dictionary repair, and the echo
- * filter, which uses the translation captured for the same text.
+ * filter, which uses the translation captured for the same text, or the one
+ * [replay]'s `translationOf` gives.
  */
 object FixtureReplay {
 
     /** A block the replay built: its lines in reading order, its text, and why it was dropped. */
     data class Block(val lines: List<Int>, val text: String, val dropped: String?)
 
-    fun replay(trace: TranslationTrace, isWord: ((String) -> Boolean)?): List<Block> {
+    fun replay(
+        trace: TranslationTrace,
+        isWord: ((String) -> Boolean)?,
+        translationOf: ((String) -> String?)? = null,
+    ): List<Block> {
         val language = TranslationSourceLanguage.valueOf(trace.language)
         val layout = OcrLayout.layOut(
             trace.lines.map { TextItem(it.text, it.box.toTextBox()) },
@@ -27,6 +32,7 @@ object FixtureReplay {
             trace.selection.toTextBox(),
         )
         val captured = trace.clusters.associateBy { it.repaired ?: it.text }
+        val translation = translationOf ?: { text: String -> captured[text]?.translation }
         val check = isWord.takeIf { trace.repair }
         return layout.blocks.mapIndexed { index, block ->
             layout.skipped[index]?.let { return@mapIndexed Block(block.members, block.text, it) }
@@ -34,7 +40,7 @@ object FixtureReplay {
                 ?.let { OcrText.repairLetterConfusions(OcrText.repairDigitConfusions(block.text, it), it) }
                 ?: block.text
             val confident = check == null || OcrText.unknownWordRatio(text, check) <= OcrText.MAX_UNKNOWN_WORDS
-            val dropped = captured[text]?.translation?.let { OcrText.echoDropReason(text, it, confident) }
+            val dropped = translation(text)?.let { OcrText.echoDropReason(text, it, confident) }
             Block(block.members, text, dropped)
         }
     }
@@ -140,5 +146,6 @@ object FixtureReplay {
 
     private fun percent(value: Double) = "${(value * 100).toInt()}%"
 
-    private val LAYOUT_SKIPS = setOf("outside the selection", "no letters", "over the block limit")
+    /** Drop reasons of the layout step: such a block is never sent for translation. */
+    val LAYOUT_SKIPS = setOf("outside the selection", "no letters", "over the block limit")
 }

@@ -190,6 +190,69 @@ the owner's dev app (it happened with *World God* Ch.1 and Ch.2 on 2026-12-21).
 (59%), text 66%, 3 extra blocks, 78 known failures (all DEF-15), 0 unexpected.
 Every page's replay matches its capture.
 
+## Addition: the translation score (2026-12-21)
+
+The grouping and text scores say whether the right English went out, not
+whether the Ukrainian that came back is right. This adds a score for the
+translation (the queue's "A translation score" item).
+
+- **References, outside git:** `app/src/test/translation-pages/references-uk.txt`,
+  gitignored with the images, one reference per expected block. A plain text
+  file anyone can edit:
+
+  ```
+  [wgok-c1-p23-clean] The World God Only Knows - … page 23
+  #2 en: THANK YOU FOR ACCEPTING THE CONTRACT, KAMI-SAMA!!
+     uk: Дякую, що уклали контракт, Камі-сама!!
+  ```
+
+  An empty `uk:` means nothing should be shown. A reference whose `en` no
+  longer matches the fixture's expected text is reported as stale and left
+  out. Drafted by an agent from the page and its whole text, then reviewed by
+  the owner in a copy (`references-uk-review.txt`), copied back over the
+  drafts once reviewed.
+- **Metric:** chrF++ (`ChrF.kt`, test sources): character 6-grams and word
+  2-grams, β = 2, sacrebleu's averaging (an order counts when both sides have
+  it), tested against sacrebleu's own expected values. Both sides are
+  lowercased first: the app sends caps lettering in sentence case, and a
+  reference's case is not what is scored.
+- **Per page:** the translations a reader sees, joined in reading order,
+  against the references joined in expected order. Joining makes the score
+  indifferent to grouping (DEF-15). **Per block:** only expected blocks the
+  source grouped exactly; the 15 worst are listed with the English, ours and
+  the reference. **Total:** the mean over pages. Informational: no threshold
+  fails the build.
+- **Sources:** `captured`, the fixtures' own clusters (the device's grouping
+  and translation at capture; a dropped cluster shows nothing). And each
+  provider in `app/src/test/translation-pages/translations.json` (outside git),
+  replayed over today's layout and repair: entries of provider, languages,
+  the normalized text as sent (`OcrText.normalizeForTranslation`) and the
+  translation. A block with no stored translation shows nothing and is
+  counted as missing.
+- **Live run, on demand only:** `LiveTranslationRun` translates every
+  replayed block of the set through a provider (Google now) and fills
+  `translations.json`. It runs only with the system property
+  `translation.live`, which only the init script
+  `app/src/test/translation-live.init.gradle.kts` sets, so neither the gate nor
+  CI reaches the network. Each page goes as one batch (`GoogleBatch`, as
+  `TextTranslator.translateAll`), one text at a time if the answer does not
+  split.
+- **Copyright:** references and stored translations stay outside git. The
+  English and the captured translations already in the fixtures stay where
+  they are (whether to move them is the owner's open question).
+
+**Baseline** (2026-12-21, against the agent's drafts, before the owner's
+review): captured translations **47.3** (mean of 23 pages; 113 grouped blocks,
+mean 42.7); one live run through Google alone **46.2** (blocks mean 42.2). The
+gap is the Auto chain: when Google echoes a text (`Tamiki Wakaki Presents`,
+`SFX: BA`, `SFX: PIIIN`, Kaze page 1's credits; the same alone as in a batch),
+the app asks Lingva and MyMemory, which the live run does not, and the echo
+filter leaves nothing shown. Google alone also scores higher where today's repair
+reads better than the capture did (*World God* p29 40.5 → 49.2, p41 45.5 →
+49.0). The worst blocks are short interjections the echo filter drops
+(`HM?`, `WH,`, `KYAAAH!`) and plain mistranslations (`HE HE HE` → "ВІН",
+`RELATIONSHIP` → "Ретрансляція", `I'LL SHAKE HIM OFF` → "Струсіть його").
+
 ## Acceptance criteria
 
 - [x] Gate: `spotlessApply :app:assembleDebug`, `:app:testDebugUnitTest --tests "mihon.feature.*"`.
@@ -200,6 +263,11 @@ Every page's replay matches its capture.
 - [ ] No switch and no file written in a release build: by construction
       (`BuildConfig.DEBUG` gates the group and both switches), not checked on
       a release build.
+- [x] Translation score: chrF++ tested against sacrebleu's own expected values
+      and chrF++ values from sacrebleu 2.4.3; baseline scored; one live Google
+      run stored and compared.
+- [ ] The owner's review of the references (`references-uk-review.txt`),
+      copied over the drafts: pending.
 
 ## Open questions
 

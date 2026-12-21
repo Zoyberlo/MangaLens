@@ -356,6 +356,17 @@ the repo is public and the pages are other people's work. They go to the
 gitignored `app/src/test/translation-pages/`; to get one back, open the page in
 the dev app with the switch on, translate it, and pull the image.
 
+With the references there too (`references-uk.txt`, one Ukrainian reference per
+expected block, outside git), the same report scores the translations: chrF++
+(`ChrF.kt`) of what a reader sees against the references, per page (joined in
+reading order, so indifferent to grouping), per exactly grouped block (the 15
+worst listed), and the mean of pages. Sources: the translations captured with
+the fixtures, and each provider in `translations.json` (outside git), replayed
+over today's layout and repair. `LiveTranslationRun` fills that file through
+Google, a page per request as `translateAll` does, only when run through
+`app/src/test/translation-live.init.gradle.kts` (`processes/verify.md`). It asks
+Google alone, not the Auto chain's fallbacks.
+
 ## Caching
 
 Two layers in `TextTranslator`: an in-memory LRU (1000 entries) and a 4 MB

@@ -17,6 +17,7 @@ Terms that mean something specific in this repo. Ambiguous ones are marked.
 | **Block** | One unit of recognized text. `RecognizedBlock` (source text + bounds) → `TranslatedBlock` (adds the translation). ML Kit usually emits one per *line*, which is why `OcrLayout.merge()` exists. |
 | **Page translation** | `PageTranslation` — the block list plus the image dimensions its bounds are relative to. The overlay needs both to scale correctly. |
 | **Provider** | A translation backend (`TranslationProvider`): Auto, Google, DeepL, Lingva, MyMemory. |
+| **chrF++** | The translation score's metric: character 6-gram and word 2-gram F-score (β = 2) of a translation against a reference, 0–100 (`ChrF.kt`, a port of sacrebleu's). Robust to word order and inflection, which suits Ukrainian. |
 | **Instance** | A specific public Lingva server URL. Instances fail independently, hence the per-instance backoff. |
 | **Warm-up** | `PageTranslator.warmUp()` — loads the OCR model and probes providers when the reader opens, so the first real translation is not the slow one. |
 | **Reading mode** | `ReadingMode` enum + per-manga viewer flag. `DEFAULT` means "fall back to the global preference", which is what webtoon auto-detection checks before overriding. |

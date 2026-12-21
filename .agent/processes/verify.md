@@ -28,6 +28,22 @@ system `java` is 17, see [`context/pitfalls.md`](../context/pitfalls.md)):
   (`TranslationFixtureTest`). Keep `app/build/reports/translation-fixtures.txt`
   from before your change and compare: report both totals, and remove the
   `knownFailure` marker of any block the report says passes now.
+- **The translation score.** Changed what is sent for translation or what
+  happens to an answer (normalization, the repair, the echo rules, a
+  provider)? The same report has a translation section: chrF++ per page for the
+  captured translations and each stored provider, and the worst blocks. It
+  needs the references (`app/src/test/translation-pages/references-uk.txt`,
+  outside git); without them it says so. To score today's code through a
+  provider, refresh its stored answers first. That asks the network once and is
+  never part of the gate:
+
+  ```powershell
+  .\gradlew.bat --init-script app/src/test/translation-live.init.gradle.kts :app:testDebugUnitTest --tests "mihon.feature.translate.LiveTranslationRun"
+  ```
+
+  Then run the second gate command again and compare the columns.
+  `-PtranslationLive=<provider>` picks another provider once one exists (Google
+  only so far).
 - Don't add compiler warnings. The unused-return-value warnings already in fork
   code are known ([`context/pitfalls.md`](../context/pitfalls.md) #8).
 - One Gradle run per folder at a time.

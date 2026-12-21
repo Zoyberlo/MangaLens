@@ -113,6 +113,26 @@ people's work. The folder's own `.gitignore` keeps upstream's root one untouched
 covering them), or commit a page image. A `knownFailure` block the report says
 passes now has had its defect fixed: remove the marker, don't ignore it.
 
+## The translation score: references outside git, live runs only through an init script
+
+**What:** the regression set also scores the Ukrainian (chrF++, `TranslationScore`,
+`specs/translation-regression-set.md`). The references and the stored provider
+answers sit in the gitignored `app/src/test/translation-pages/`. Both sides are
+lowercased before scoring. `LiveTranslationRun` asks the network only when the
+system property `translation.live` is set, and only
+`app/src/test/translation-live.init.gradle.kts` sets it.
+**Why:** the references translate other people's text, like the images. The app
+sends caps lettering in sentence case, so case would score the reference's
+spelling, not the translation. Unit tests get no `-D` from the Gradle command
+line, and forwarding one means editing upstream's `gradle/build-logic`; the init
+script keeps the switch out of the build, so neither the gate nor CI can reach
+the network by accident.
+**Don't:** forward `translation.live` from the build scripts, make the live run
+part of the gate, or fail the build on a chrF++ threshold before the owner has
+reviewed the references. The init script's action must refer to nothing of the
+script itself: the build runs with isolated projects and the configuration
+cache, which refuse `allprojects` and cannot store a script reference.
+
 ## In the translation pipeline, accuracy comes first, then speed; size matters little
 
 **What:** the owner's rule (2026-12-21). A model or method is chosen by its
