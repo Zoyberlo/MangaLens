@@ -1,5 +1,6 @@
 package mihon.feature.translate
 
+import java.util.concurrent.Future
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -40,13 +41,40 @@ internal object BubbleSearch {
         val found = mutableListOf<Found>()
         val inside = mutableSetOf<Int>()
         // A line much larger than it needs to be is searched on a smaller picture
-        for ((factor, some) in todo.groupBy { max(1, max(MIN_SIZE, sizeOf(lines[it])) / LINE_PX) }.toSortedMap()) {
-            val picture = Picture(luma, lines, factor)
-            for (line in some) {
-                if (line in inside) continue
-                val shape = picture.search(line, blocks, debug) ?: continue
-                found += shape
-                inside += shape.lines
+        val waiting = ArrayDeque(
+            todo.groupBy { max(1, max(MIN_SIZE, sizeOf(lines[it])) / LINE_PX) }.toSortedMap()
+                .flatMap { (factor, some) ->
+                    val picture by lazy { Picture(luma, lines, factor) }
+                    some.map { line -> line to { picture } }
+                },
+        )
+        // Several searches run at once, but each is taken in after those before it: what one tells
+        // of the lines after it holds for those that have started too
+        val running = ArrayDeque<Pair<Picture.Search, Future<Unit>>>()
+        while (true) {
+            while (running.size < AT_ONCE && waiting.isNotEmpty()) {
+                val (line, picture) = waiting.removeFirst()
+                if (line in inside || picture().isHopeless(line)) continue
+                val search = picture().prepare(line)
+                running += search to SideBySide.start { search.run(blocks, debug != null) }
+            }
+            val (search, result) = running.removeFirstOrNull() ?: break
+            SideBySide.wait(result)
+            if (search.line in inside || search.picture.isHopeless(search.line)) {
+                if (search.isFirst) {
+                    // Its ground was to be the others' too, whose level the first of them sets
+                    search.picture.forgetGround(search)
+                    running.forEach { (_, started) -> SideBySide.wait(started) }
+                    waiting.addAll(0, running.map { (later, _) -> later.line to { later.picture } })
+                    running.clear()
+                }
+                continue
+            }
+            search.notes.forEach { debug?.invoke(it) }
+            search.picture.learn(search)
+            search.found?.let {
+                found += it
+                inside += it.lines
             }
         }
         return found
@@ -99,23 +127,74 @@ internal object BubbleSearch {
             }
         }
 
-        /** One for all the lines on about the same ground (null: white): preparing it is most of the work. */
-        private val fields = HashMap<Int?, Field>()
+        /** One for all the lines on about the same ground (null: white): preparing it is half the work. */
+        private val fields = HashMap<Int?, Lazy<Field>>()
 
         /** Lines standing where a search has failed already: one caption's black page is another's. */
         private val hopeless = BooleanArray(lines.size)
 
-        fun search(line: Int, blocks: List<List<Int>>, debug: ((String) -> Unit)?): Found? {
-            if (hopeless[line]) return null
-            val box = boxes[line]
-            val size = max(MIN_SIZE, sizes[line])
-            val ground = groundOf(box, size) ?: return null
+        fun isHopeless(line: Int) = hopeless[line]
+
+        /** The search for [line], ready to run. */
+        fun prepare(line: Int): Search {
+            val ground = groundOf(boxes[line], max(MIN_SIZE, sizes[line])) ?: return Search(line, null)
             // A dark or coloured one has to be more even still
             val dark = ground.level < BubbleDetector.LIGHT
             if (ground.even < if (dark) COLOUR_EVEN else MIN_EVEN) {
-                debug?.invoke("    search $line: uneven %.2f".format(ground.even))
-                return null
+                return Search(line, null).also { it.notes += "    search $line: uneven %.2f".format(ground.even) }
             }
+            val level = ground.level.takeIf { it < WHITE_GROUND }
+            val key = level?.let { (it / SAME_GROUND).roundToInt() }
+            val isFirst = key !in fields
+            val field = fields.getOrPut(key) { lazy { Field(level) } }
+            return Search(line, ground, field, key, isFirst)
+        }
+
+        /** Takes in what [search] found out for the lines after it. */
+        fun learn(search: Search) {
+            search.hopeless.forEach { hopeless[it] = true }
+            search.field?.value?.ragged?.addAll(search.ragged)
+        }
+
+        /** Drops the field made for [search], which was not needed after all. */
+        fun forgetGround(search: Search) {
+            fields -= search.key
+        }
+
+        /**
+         * One line's search. It changes nothing of the picture's, so several can
+         * run at once: [learn] does that afterwards. [field] is known under [key],
+         * and [isFirst] says that it was made for this line.
+         */
+        inner class Search(
+            val line: Int,
+            private val ground: Ground?,
+            val field: Lazy<Field>? = null,
+            val key: Int? = null,
+            val isFirst: Boolean = false,
+        ) {
+            val picture get() = this@Picture
+            var found: Found? = null
+                private set
+            val notes = mutableListOf<String>()
+            val hopeless = mutableListOf<Int>()
+            val ragged = mutableListOf<Core>()
+
+            fun run(blocks: List<List<Int>>, isNoted: Boolean) {
+                found = search(this, ground ?: return, field!!.value, blocks) { if (isNoted) notes += it() }
+            }
+        }
+
+        private fun search(
+            search: Search,
+            ground: Ground,
+            field: Field,
+            blocks: List<List<Int>>,
+            note: (() -> String) -> Unit,
+        ): Found? {
+            val line = search.line
+            val box = boxes[line]
+            val size = max(MIN_SIZE, sizes[line])
             val reach = REACH * size + max(box.width, box.height)
             val window = TextBox(
                 max(0, box.left - reach),
@@ -123,26 +202,24 @@ internal object BubbleSearch {
                 min(width, box.right + reach),
                 min(height, box.bottom + reach),
             )
-            val level = ground.level.takeIf { it < WHITE_GROUND }
-            val field = fields.getOrPut(level?.let { (it / SAME_GROUND).roundToInt() }) { Field(level) }
             val cores = field.cores(middleOf(box), size, window)
             var why = "leaks"
-            val near = cores.firstOrNull()?.let { linesNear(it, field) }.orEmpty()
+            val near = cores.firstOrNull()?.let(::linesNear).orEmpty()
             for (core in cores) {
-                val verdict = judge(line, field, core, ground, near, blocks)
+                val verdict = judge(search, field, core, ground, near, blocks)
                 if (verdict.shape != null) {
-                    debug?.invoke("    search $line: found ${verdict.held} at radius ${core.share}, ${verdict.why}")
+                    note { "    search $line: found ${verdict.held} at radius ${core.share}, ${verdict.why}" }
                     return Found(verdict.held, verdict.shape)
                 }
                 why = verdict.why
                 if (verdict.stop) break
             }
-            debug?.invoke("    search $line: $why")
+            note { "    search $line: $why" }
             // The regions of a line as large in the same place are the same
             val last = cores.lastOrNull() ?: return null
             val others = boxes.indices.filter { it != line && max(MIN_SIZE, sizes[it]) == size }
                 .groupBy { middleOf(boxes[it]) }
-            for (i in 0 until last.count) others[last.at[i]]?.forEach { hopeless[it] = true }
+            for (i in 0 until last.count) others[last.at[i]]?.let { search.hopeless += it }
             return null
         }
 
@@ -153,7 +230,7 @@ internal object BubbleSearch {
         }
 
         /** The level a line stands on, and how much of what is right round it is at that level. */
-        private class Ground(val level: Double, val even: Double)
+        class Ground(val level: Double, val even: Double)
 
         private fun groundOf(box: TextBox, size: Int): Ground? {
             val margin = max(2, (0.25 * size).toInt())
@@ -184,15 +261,52 @@ internal object BubbleSearch {
             return Ground(median, near.toDouble() / total)
         }
 
-        /** The pixels ([at], the first [count]) further than [share] of a line from any ink, joined to the line's middle. */
-        private class Core(val share: Double, val radius: Int, val at: IntArray, val count: Int, val box: TextBox)
+        /**
+         * The pixels ([at], the first [count]) further than [share] of a line from
+         * any ink, joined to the line's middle.
+         */
+        class Core(
+            val share: Double,
+            val radius: Int,
+            val at: IntArray,
+            val count: Int,
+            val box: TextBox,
+            private val reached: Reached?,
+        ) {
+            /** Whether the pixel ([x], [y]) is in it. */
+            fun holds(x: Int, y: Int) = reached!!.rankOf(x, y) < count
+        }
+
+        /** Of the pixels in [window], as the how-many-th a search took each in. */
+        class Reached(private val window: TextBox) {
+            private val ranks = IntArray(window.width * window.height)
+
+            private fun indexOf(x: Int, y: Int) = (y - window.top) * window.width + x - window.left
+
+            fun covers(x: Int, y: Int) = x >= window.left && x < window.right && y >= window.top && y < window.bottom
+
+            fun isNew(x: Int, y: Int) = ranks[indexOf(x, y)] == 0
+
+            fun set(x: Int, y: Int, rank: Int) {
+                ranks[indexOf(x, y)] = rank + 1
+            }
+
+            fun rankOf(x: Int, y: Int): Int {
+                val rank = if (covers(x, y)) ranks[indexOf(x, y)] else 0
+                return if (rank == 0) Int.MAX_VALUE else rank - 1
+            }
+
+            companion object {
+                const val WAITING = Int.MAX_VALUE - 1
+            }
+        }
 
         /**
          * The picture's ink, letters erased, and how far each pixel is from it.
          * Ink is what is unlike a ground of [level], or darker than a white one
          * (null).
          */
-        private inner class Field(level: Double?) {
+        inner class Field(level: Double?) {
             private val ink = BooleanArray(grey.size) { index ->
                 if (level == null) grey[index] < BubbleDetector.LIGHT else abs(grey[index] - level) > TOLERANCE
             }
@@ -258,14 +372,6 @@ internal object BubbleSearch {
                 }
             }
 
-            // The last search: which pixels it came to, and as the how-many-th it took each in
-            private val seenBy = IntArray(width * height)
-            private val rank = IntArray(width * height)
-            private var searches = 0
-
-            /** Whether the pixel [index] is in [core], one of the last search's. */
-            fun holds(core: Core, index: Int) = seenBy[index] == searches && rank[index] < core.count
-
             /**
              * What is joined to the pixel [start] for each ball of
              * [RADII] that fits there and does not get out of [window], the
@@ -275,23 +381,24 @@ internal object BubbleSearch {
             fun cores(start: Int, size: Int, window: TextBox): List<Core> {
                 val radii = IntArray(RADII.size) { (RADII[it] * size * Masks.PIXEL).toInt() }
                 if (clear[start] <= 0) return emptyList()
-                val search = ++searches
+                val reached = Reached(window)
                 var at = IntArray(4096)
                 var head = 0
                 var tail = 0
                 // Pixels reached, waiting for a ball small enough
                 val waiting = Array(radii.size) { IntArray(64) }
                 val waitingCount = IntArray(radii.size)
-                fun reach(index: Int, now: Int) {
-                    if (seenBy[index] == search) return
-                    seenBy[index] = search
+                fun reach(x: Int, y: Int, now: Int) {
+                    // Past the window it has leaked: the search ends there
+                    if (!reached.covers(x, y) || !reached.isNew(x, y)) return
+                    val index = y * width + x
                     var level = now
                     while (level >= 0 && clear[index] <= radii[level]) level--
-                    rank[index] = Int.MAX_VALUE
+                    reached.set(x, y, Reached.WAITING)
                     if (level < 0) return
                     if (level == now) {
                         if (tail == at.size) at = at.copyOf(at.size * 2)
-                        rank[index] = tail
+                        reached.set(x, y, tail)
                         at[tail++] = index
                     } else {
                         val count = waitingCount[level]
@@ -305,12 +412,13 @@ internal object BubbleSearch {
                 var maxX = -1
                 var maxY = -1
                 val found = mutableListOf<Core>()
-                reach(start, radii.size - 1)
+                reach(start % width, start / width, radii.size - 1)
                 for (level in radii.indices.reversed()) {
                     for (i in 0 until waitingCount[level]) {
                         if (tail == at.size) at = at.copyOf(at.size * 2)
-                        rank[waiting[level][i]] = tail
-                        at[tail++] = waiting[level][i]
+                        val index = waiting[level][i]
+                        reached.set(index % width, index / width, tail)
+                        at[tail++] = index
                     }
                     var leaked = false
                     while (head < tail && !leaked) {
@@ -323,10 +431,10 @@ internal object BubbleSearch {
                         if (y > maxY) maxY = y
                         leaked = (x == window.left && x > 0) || (y == window.top && y > 0) ||
                             (x == window.right - 1 && x < width - 1) || (y == window.bottom - 1 && y < height - 1)
-                        if (x > 0) reach(index - 1, level)
-                        if (x < width - 1) reach(index + 1, level)
-                        if (y > 0) reach(index - width, level)
-                        if (y < height - 1) reach(index + width, level)
+                        reach(x - 1, y, level)
+                        reach(x + 1, y, level)
+                        reach(x, y - 1, level)
+                        reach(x, y + 1, level)
                     }
                     if (leaked) break
                     if (tail > 0) {
@@ -337,19 +445,16 @@ internal object BubbleSearch {
                                 at,
                                 tail,
                                 TextBox(minX, minY, maxX + 1, maxY + 1),
+                                reached,
                             )
                     }
                 }
                 // The array may have been replaced by a larger one since: that one has them all
-                return found.map { Core(it.share, it.radius, at, it.count, it.box) }.reversed()
+                return found.map { Core(it.share, it.radius, at, it.count, it.box, reached) }.reversed()
             }
 
-            private val ragged = mutableListOf<Core>()
-
-            /** Notes that [core], grown back, filled only [solid] of its hull. */
-            fun noteRagged(core: Core, solid: Double) {
-                if (solid < CLEARLY_RAGGED) ragged += Core(core.share, core.radius, IntArray(0), core.count, core.box)
-            }
+            /** Regions that filled little of their hull. */
+            val ragged = mutableListOf<Core>()
 
             /** Whether nearly the same region was clearly ragged for another line: a little larger ball, or smaller. */
             fun wasRagged(core: Core): Boolean = ragged.any { other ->
@@ -378,12 +483,9 @@ internal object BubbleSearch {
                     val row = y - core.box.top
                     if (x < first[row]) first[row] = x
                     if (x > last[row]) last[row] = x
-                    if (x == 0 || x == width - 1 || y == 0 || y == height - 1 ||
-                        !holds(core, index - 1) || !holds(core, index + 1) ||
-                        !holds(core, index - width) || !holds(core, index + width)
-                    ) {
-                        border++
-                    }
+                    val isInside = core.holds(x - 1, y) && core.holds(x + 1, y) &&
+                        core.holds(x, y - 1) && core.holds(x, y + 1)
+                    if (!isInside) border++
                 }
                 val radius = core.radius.toDouble() / Masks.PIXEL
                 // A border of n pixels is at most 1.5 n long, and round its ends a ball fits
@@ -420,26 +522,30 @@ internal object BubbleSearch {
         )
 
         /** The lines [core], the largest of a search, comes near: no other can be in one of its regions. */
-        private fun linesNear(core: Core, field: Field): List<Int> = boxes.indices.filter { line ->
+        private fun linesNear(core: Core): List<Int> = boxes.indices.filter { line ->
             val box = boxes[line]
             val spread = core.radius / Masks.PIXEL + max(MIN_SIZE, sizes[line])
             for (y in max(box.top - spread, 0) until min(box.bottom + spread, height)) {
-                val row = y * width
                 for (x in max(box.left - spread, 0) until min(box.right + spread, width)) {
-                    if (field.holds(core, row + x)) return@filter true
+                    if (core.holds(x, y)) return@filter true
                 }
             }
             false
         }
 
         private fun judge(
-            line: Int,
+            search: Search,
             field: Field,
             core: Core,
             ground: Ground,
             reached: List<Int>,
             blocks: List<List<Int>>,
         ): Verdict {
+            val line = search.line
+            fun noteRagged(solid: Double) {
+                if (solid >= CLEARLY_RAGGED) return
+                search.ragged += Core(core.share, core.radius, IntArray(0), core.count, core.box, reached = null)
+            }
             val spread = core.radius / Masks.PIXEL + 1
             val box = TextBox(
                 max(0, core.box.left - spread),
@@ -456,7 +562,7 @@ internal object BubbleSearch {
             if (field.wasRagged(core)) return Verdict("ragged as before")
             val most = field.solidAtMost(core)
             if (most < MIN_SOLID) {
-                field.noteRagged(core, most)
+                noteRagged(most)
                 return Verdict("ragged, %.2f at most".format(most))
             }
             val region = field.grown(core, field.maskOf(core, box), box)
@@ -486,7 +592,7 @@ internal object BubbleSearch {
             val holes = 1 - area.toDouble() / fullArea
             if (holes > MAX_HOLES) return Verdict("holes %.2f".format(holes))
             if (solid < MIN_SOLID) {
-                field.noteRagged(core, solid)
+                noteRagged(solid)
                 return Verdict("ragged %.2f".format(solid))
             }
 
@@ -618,6 +724,10 @@ internal object BubbleSearch {
 
     /** Lines are searched at 16 to 32 pixels tall. */
     private const val LINE_PX = 16
+
+    /** Searches begun and not taken in yet: enough to keep the threads busy while the first of them is waited for. */
+    private const val AT_ONCE = 2 * SideBySide.THREADS
+
     private const val MIN_SIZE = 6
 
     /** How far round a line to look, in its sizes. */

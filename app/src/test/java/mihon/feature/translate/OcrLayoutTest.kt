@@ -47,6 +47,17 @@ class OcrLayoutTest {
         }
     }
 
+    @Test
+    fun `a note on a sound does not go on with the line above, but may have a next line`() {
+        val lines = listOf(
+            item("THE PAGE'S TITLE", 0, 0, width = 200),
+            item("SFX: DORO, DORO,", 0, 24, width = 200),
+            item("DORO", 0, 48),
+        )
+        OcrLayout.merge(lines, TranslationSourceLanguage.ENGLISH).map { it.text } shouldBe
+            listOf("THE PAGE'S TITLE", "SFX: DORO, DORO, DORO")
+    }
+
     @Nested
     inner class SiteAddress {
 

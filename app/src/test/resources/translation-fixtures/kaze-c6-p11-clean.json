@@ -8,7 +8,7 @@
   "imageWidth": 840,
   "imageHeight": 1200,
   "selection": [0,0,840,1200],
-  "readingsVersion": 6,
+  "readingsVersion": 7,
   "lines": [
     {"box":[106,148,188,176],"corners":[106.0,150.7,188.0,148.7,188.0,174.0,106.0,176.0],"mlKit":"DIDNTHE","paddle":"DIDN'THE","confidence":0.9224728,"second":"DIDN'T HE","read":"DIDN'T HE"},
     {"box":[118,174,179,198],"mlKit":"PICK/ME","paddle":"PICK ME","confidence":0.91580087,"read":"PICK ME","wide":[113,174,179,198]},
@@ -35,7 +35,7 @@
     {"box":[584,586,746,643],"mlKit":"I DON'T","paddle":"I DON'T","confidence":0.9840034,"read":"I DON'T"},
     {"box":[605,645,753,702],"mlKit":"BELIEVE","paddle":"BELIEVE","confidence":0.99813545,"read":"BELIEVE"},
     {"box":[551,703,747,768],"corners":[553.3,703.3,747.3,708.7,745.3,768.0,551.3,762.7],"mlKit":"VIN YOU","paddle":"IN YOU","confidence":0.9020647,"second":"IN YOU.","read":"IN YOU."},
-    {"box":[513,955,538,966],"paddle":"I'LL","confidence":0.96570116,"second":"I'LL","read":"I'LL"}
+    {"box":[510,952,538,966],"corners":[510.2,952.5,538.5,953.8,537.8,966.2,509.6,964.8],"paddle":"I'LL","confidence":0.8396198,"second":"I'LL","read":"I'LL","detector":true}
   ],
   "deduped": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24],
   "clusters": [

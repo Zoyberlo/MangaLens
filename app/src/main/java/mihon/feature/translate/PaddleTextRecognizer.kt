@@ -18,9 +18,8 @@ import tachiyomi.core.common.util.system.logcat
  * rendered in a handwritten face, which came back exactly right where ML Kit
  * would have mangled it.
  *
- * **Recognition only.** It takes a crop that already holds one line of text —
- * ML Kit finds those boxes perfectly well, and it is the reading that fails, so
- * there is no reason to carry PP-OCR's detection stage too.
+ * **Recognition only.** It takes a crop that already holds one line of text:
+ * ML Kit finds those boxes, and [PaddleTextDetector] the few it misses.
  *
  * The model itself is run by [PaddleReader].
  */
@@ -48,16 +47,17 @@ class PaddleTextRecognizer(private val context: Context) {
     }
 
     /**
-     * What it makes of [line], one line of text cut out of a page; null when
-     * the model is unavailable or the crop is unusable. Callers keep the ML Kit
-     * reading in that case, so a failure only costs quality.
+     * What it makes of [lines], each one line of text cut out of a page; null
+     * for an unusable crop, and for all when the model is unavailable or fails.
+     * Callers keep the ML Kit reading in that case, so a failure only costs
+     * quality.
      */
-    fun recognize(line: Pixels): LineScores? = try {
-        reader?.read(line)
+    fun recognize(lines: List<Pixels>): List<LineScores?> = try {
+        reader?.read(lines)
     } catch (e: Exception) {
         logcat(LogPriority.WARN, e) { "PaddleOCR recognition failed" }
         null
-    }
+    } ?: lines.map { null }
 
     private companion object {
         const val MODEL_ASSET = "paddle_rec_en.onnx"

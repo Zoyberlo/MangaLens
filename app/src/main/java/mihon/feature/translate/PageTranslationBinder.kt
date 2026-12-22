@@ -79,8 +79,12 @@ class PageTranslationBinder(
      */
     fun translateRegion(viewRect: RectF) {
         val key = pageKey() ?: return
-        val sourceRect = view.viewToSourceRect(viewRect) ?: return
-        val sourceWidth = view.sourceWidth() ?: return
+        val sourceRect = view.viewToSourceRect(viewRect)
+        val sourceWidth = view.sourceWidth()
+        if (sourceRect == null || sourceWidth == null) {
+            logcat(LogPriority.INFO) { "Translate area: page $key is not on screen yet" }
+            return
+        }
         val where = describePlace(key)
         // Dev builds only: the regression fixture and the debug view
         val saveFixture = BuildConfig.DEBUG && translationPreferences.saveTranslationFixtures.get()
@@ -91,7 +95,11 @@ class PageTranslationBinder(
             var firstBoxMs: Long? = null
             var page: ByteArray? = null
             val result = try {
-                val bytes = pageBytes() ?: return@launch
+                val bytes = pageBytes()
+                if (bytes == null) {
+                    logcat(LogPriority.INFO) { "Translate area: page $key has no image yet" }
+                    return@launch
+                }
                 page = bytes
                 val region = Rect(
                     sourceRect.left.toInt(),

@@ -49,8 +49,8 @@ system `java` is 17, see [`context/pitfalls.md`](../context/pitfalls.md)):
   only so far).
 - **Recognition.** Changed how a line is cut out, read or decided? Bump
   `LineScores.READINGS_VERSION` and read the page images again with the app's
-  code, in the same commit. The run fails under 178 of 191 blocks read right, and
-  with the pages in `translation-pages/new/` (outside git) under 1,360 of 1,373
+  code, in the same commit. The run fails under 183 of 191 blocks read right, and
+  with the pages in `translation-pages/new/` (outside git) under 1,364 of 1,373
   lines; its output names every line that differs. The boxes may have changed, so
   refresh the bubble data next (below). The desktop ONNX Runtime is downloaded
   for this run only. The stored boxes are one phone's: another's ML Kit cuts some
@@ -60,6 +60,9 @@ system `java` is 17, see [`context/pitfalls.md`](../context/pitfalls.md)):
   ```powershell
   .\gradlew.bat --init-script app/src/test/translation-live.init.gradle.kts -PtranslationReread :app:testDebugUnitTest --tests "mihon.feature.translate.RereadPagesTest"
   ```
+- **The second finder.** Changed `RegionReader` or `TextRegions`? Run
+  `RegionPagesTest` the same way (it needs `translation-pages/regions/`, outside
+  git): 95% of the Python's regions must be found at the same place (98.6% are).
 - **Pages of other titles** sit in `translation-pages/new/`, `bubbles/`, `words/`
   and `fit/`, outside git. With them `BubbleSearchPagesTest` compares shapes and
   blocks on 179 pages, `LineCutsTest` the cuts on 202, and `TextFitPagesTest` the

@@ -33,10 +33,11 @@ class MissedInk(private val luma: Luma) {
         val darkText = flat.associateWith { isDarkOnLight(lines[it]) }
         val widened = mutableMapOf<Int, TextBox>()
         val rows = mutableListOf<Row>()
+        findLetters(darkText.values.toSet() - letters.keys, sizes.min(), sizes.max())
         for (dark in listOf(true, false)) {
             val alike = flat.filter { darkText[it] == dark }
             if (alike.isEmpty()) continue
-            val letters = letters.getOrPut(dark) { lettersOf(dark, sizes.min(), sizes.max()) }
+            val letters = letters.getValue(dark)
             val loose = takeCutLetters(letters, lines, alike, widened)
             val left = takeNextWords(loose, lines, flat, alike, widened)
             rows += rowsOf(left, lines, alike, widened)
@@ -217,13 +218,29 @@ class MissedInk(private val luma: Luma) {
     private fun isLetterOf(letter: TextBox, size: Int) =
         letter.height > 0.5 * size && letter.height < 1.35 * size && letter.width < 1.6 * size
 
-    /** The letters of [dark] (or light) text; dark ones on a coloured ground too, which is too dark for the first look. */
-    private fun lettersOf(dark: Boolean, smallest: Int, largest: Int): List<TextBox> {
-        if (!dark) return pieces(smallest, largest, { it > LIGHT_INK }, { it < DARK_GROUND })
-        val onLight = pieces(smallest, largest, { it < DARK_INK }, { it > LIGHT_GROUND })
-        val onColour = pieces(smallest, largest, { it < BLACK_INK }, { it > COLOURED_GROUND })
-        return onLight + onColour.filter { piece -> onLight.none { across(piece, it) > 0 && along(piece, it) > 0 } }
+    /**
+     * Fills [letters] for dark text (true) and light. Dark ones are looked for on
+     * a coloured ground too, which is too dark for the first look. The looks go
+     * over every pixel, so they run side by side.
+     */
+    private fun findLetters(kinds: Set<Boolean>, smallest: Int, largest: Int) {
+        val looks = kinds.flatMap { dark -> if (dark) listOf(Look.ON_LIGHT, Look.ON_COLOUR) else listOf(Look.ON_DARK) }
+        val found = looks.zip(
+            SideBySide.map(looks) { look ->
+                when (look) {
+                    Look.ON_LIGHT -> pieces(smallest, largest, { it < DARK_INK }, { it > LIGHT_GROUND })
+                    Look.ON_COLOUR -> pieces(smallest, largest, { it < BLACK_INK }, { it > COLOURED_GROUND })
+                    Look.ON_DARK -> pieces(smallest, largest, { it > LIGHT_INK }, { it < DARK_GROUND })
+                }
+            },
+        ).toMap()
+        found[Look.ON_DARK]?.let { letters[false] = it }
+        val onLight = found[Look.ON_LIGHT] ?: return
+        letters[true] = onLight + found.getValue(Look.ON_COLOUR)
+            .filter { piece -> onLight.none { across(piece, it) > 0 && along(piece, it) > 0 } }
     }
+
+    private enum class Look { ON_LIGHT, ON_COLOUR, ON_DARK }
 
     /**
      * The connected pieces of [isInk] levels of about a letter's size, for lines

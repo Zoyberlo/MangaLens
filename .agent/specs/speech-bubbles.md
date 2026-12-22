@@ -32,7 +32,7 @@ In:
   bubbles an opaque box with a margin.
 - The debug view draws each bubble and its inner rectangle.
 
-Out: the hyphen rejoin, crop widening, a second (model) detector, the
+Out: the hyphen rejoin, crop widening, a model that finds bubbles, the
 recognizer A/B; text on art still gets a box, not inpainting (on a plain ground
 the letters are painted out and there is no box, 2026-12-22).
 

@@ -47,7 +47,6 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 
 | Since | Who | Task | Files |
 |---|---|---|---|
-| 2026-12-22 | side session of `local_6030509f` ("WebGPU translation") | A second line finder beside ML Kit (PP-OCRv6 small), and the speed of a page | `mihon/feature/translate/` (`LineReader.kt`, `RowSearch.kt`, `MissedInk.kt`, `PaddleReader.kt`, `PaddleTextRecognizer.kt`, `OpenOcrReader.kt`, `OpenOcrTextRecognizer.kt`, `PageTextRecognizer.kt`, `PageTranslator.kt`, `BubbleDetector.kt`, `BubbleSearch.kt`, `TranslationOverlayView.kt`, `debug/`, new files), `app/src/main/assets/`, their tests and the fixtures, `NOTICE`, the docs that name them |
 
 ## Known defects
 
@@ -401,11 +400,12 @@ translation. The page came from the app's `cache/chapter_cache/images`.
       plates, a message window. As it should be.
     - The white of the "Z" sound effect on *World God* p25, once taken for a
       bubble, stays rejected.
-  - **Grouped right:** 182 of 191 blocks (173 before). The other nine, marked
+  - **Grouped right:** 185 of 191 blocks (173 before). The other six, marked
     `knownFailure: "DEF-15"`, are text on art or over colour, outside bubbles:
-    Kaze p01 #2 and #4 (title, credits), *World God* p02 #10 (a cover
-    blurb), p09 #2, #3 (slanted spread), p25 #13, p29 #1, #2 and p34 #15
-    (title and sound effects).
+    Kaze p01 #2 and #4 (title, credits), *World God* p09 #2, #3 (slanted
+    spread), p25 #13 and p34 #15 (sound effects). Since 2026-12-22 a line that
+    starts with "SFX:" goes on with no line above it (`OcrLayout.startsNote`):
+    p29's page title and the note under it were one block.
   - **On the phone** (debug build, before/after screenshots of p25 paged,
     zoomed and long strip, p6, Kaze p8, a Hero strip): bubbles keep their
     outline and no English shows through.
@@ -549,8 +549,11 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   the bubble's text got a box, joined with the remark.
 - **Evidence:** the MI 9, before and after `702f2913c`, and the page's trace
   replayed on the PC.
-- **A fix to weigh:** cut the row's box to its letters.
-- **Status:** open.
+- **Fix** (2026-12-22): the second finder knows where the row's letters end and how
+  it leans, so the row is read and boxed by its region (`RowSearch`). Seen on the
+  MI 9: the bubble has its shape again, and the remark is one block of its own.
+  Where the finder has no region of a row, the old width still holds.
+- **Status:** fixed, awaiting owner review.
 
 ### DEF-21 — Sentence case takes the capital off names (2026-12-22)
 

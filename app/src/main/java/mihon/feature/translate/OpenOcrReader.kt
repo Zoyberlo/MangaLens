@@ -21,7 +21,7 @@ import kotlin.math.round
 class OpenOcrReader(model: ByteArray) {
 
     private val environment = OrtEnvironment.getEnvironment()
-    private val session: OrtSession = environment.createSession(model, lineReaderOptions())
+    private val session: OrtSession = environment.createSession(model, lineReaderOptions(threads = 4))
 
     /**
      * Reads [lines], in their order; null for one too small to hold a letter.

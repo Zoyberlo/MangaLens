@@ -41,6 +41,8 @@ class PaddleTextRecognizerTest {
         }
     }
 
+    private fun read(line: Bitmap) = recognizer.recognize(listOf(line.toPixels())).single()
+
     @Test
     fun modelLoadsOnDevice() {
         assertTrue("ONNX Runtime or the model asset failed to load", recognizer.isAvailable)
@@ -49,7 +51,7 @@ class PaddleTextRecognizerTest {
     @Test
     fun readsPlainText() {
         val text = "HUNTER"
-        assertEquals(text, recognizer.recognize(render(text, Typeface.DEFAULT).toPixels())?.best?.text)
+        assertEquals(text, read(render(text, Typeface.DEFAULT))?.best?.text)
     }
 
     @Test
@@ -57,26 +59,26 @@ class PaddleTextRecognizerTest {
         // The bubble ML Kit turned into "YOU COULVE duST VEARNED SWOLDS-
         // MANSHEP INSTEAD", apostrophe and all
         val text = "YOU COULD'VE JUST LEARNED SWORDSMANSHIP INSTEAD"
-        assertEquals(text, recognizer.recognize(render(text, Typeface.SERIF).toPixels())?.best?.text)
+        assertEquals(text, read(render(text, Typeface.SERIF))?.best?.text)
     }
 
     @Test
     fun readsLowercaseAndMixedCase() {
         val text = "You could have learned this instead"
-        assertEquals(text, recognizer.recognize(render(text, Typeface.DEFAULT).toPixels())?.best?.text)
+        assertEquals(text, read(render(text, Typeface.DEFAULT))?.best?.text)
     }
 
     @Test
     fun returnsNullForAnEmptyCrop() {
         val blank = Bitmap.createBitmap(120, 48, Bitmap.Config.ARGB_8888)
         blank.eraseColor(Color.WHITE)
-        assertEquals("", recognizer.recognize(blank.toPixels())?.best?.text)
+        assertEquals("", read(blank)?.best?.text)
     }
 
     @Test
     fun survivesACropTooSmallToContainText() {
         val tiny = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
         tiny.eraseColor(Color.WHITE)
-        assertEquals(null, recognizer.recognize(tiny.toPixels()))
+        assertEquals(null, read(tiny))
     }
 }

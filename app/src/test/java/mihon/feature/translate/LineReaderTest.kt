@@ -58,4 +58,28 @@ class LineReaderTest {
         // Read once: PaddleOCR and ML Kit agreed
         isDoubtful("OLDA", LineReading("OLDA", 0.6f), null) shouldBe false
     }
+
+    @Test
+    fun `what only the second finder has is read, also where ML Kit found nothing`() {
+        fun surely(text: String): LineScores {
+            val steps = text.flatMap { listOf(it, null) }
+            return LineScores.fromProbabilities(steps.size) { step, index ->
+                val char = if (index == 0) null else LineScores.ALPHABET[index - 1]
+                if (steps[step] == char) 0.97f else 0f
+            }
+        }
+        val page = Pixels(IntArray(400 * 200) { -1 }, 400, 200)
+        val region = TextRegion(listOf(96f, 76f, 200f, 76f, 200f, 104f, 96f, 104f), score = 0.9f)
+        fun linesReadAs(text: String) = LineReader(
+            RegressionSet.costs,
+            first = { crops -> crops.map { surely(text) } },
+            second = { crops -> crops.map { surely(text) } },
+        ).read(page, emptyList()) { listOf(region) }.lines
+
+        val line = linesReadAs("WHAT").single()
+        line.text shouldBe "WHAT"
+        line.found shouldBe null
+        line.corners shouldBe region.textCorners
+        linesReadAs("VEARNQ") shouldHaveSize 0
+    }
 }

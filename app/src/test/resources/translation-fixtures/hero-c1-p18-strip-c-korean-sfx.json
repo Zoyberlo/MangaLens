@@ -8,7 +8,7 @@
   "imageWidth": 900,
   "imageHeight": 16000,
   "selection": [0,5822,900,7832],
-  "readingsVersion": 6,
+  "readingsVersion": 7,
   "lines": [
     {"box":[319,5315,568,5367],"corners":[320.0,5319.0,566.0,5314.0,566.0,5364.0,320.0,5369.0],"mlKit":"AHOPELESS","paddle":"A HOPELESS","confidence":0.9650521,"second":"A HOPELESS","read":"A HOPELESS"},
     {"box":[258,5371,663,5424],"mlKit":"THREE MDVE COMBD","paddle":"THREE-MOVE COMBO","confidence":0.9827707,"second":"THREE-MOVE COMBO","read":"THREE-MOVE COMBO"},

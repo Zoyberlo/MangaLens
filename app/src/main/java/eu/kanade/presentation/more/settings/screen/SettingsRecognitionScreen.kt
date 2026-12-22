@@ -104,7 +104,7 @@ object SettingsRecognitionScreen : SearchableSettings {
                 scope.launch {
                     val outcome = withContext(Dispatchers.Default) {
                         with(Injekt.get<Context>().translationGraph) {
-                            PaddleSelfTest(paddleTextRecognizer, openOcrTextRecognizer).run()
+                            PaddleSelfTest(paddleTextDetector, paddleTextRecognizer, openOcrTextRecognizer).run()
                         }
                     }
                     report = when {

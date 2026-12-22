@@ -4,8 +4,10 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority
@@ -33,6 +35,7 @@ class PageTranslator(
     private val lexicon: EnglishLexicon,
     private val paddle: PaddleTextRecognizer,
     private val openOcr: OpenOcrTextRecognizer,
+    private val detector: PaddleTextDetector,
 ) {
 
     /** The engine the user asked for, before availability is considered. */
@@ -109,7 +112,10 @@ class PageTranslator(
         // here rather than on the first bubble the user is waiting for
         try {
             lexicon.preload()
-            if (primaryEngineFor(from) == OcrEngine.ON_DEVICE_PADDLE) paddle.preload()
+            if (primaryEngineFor(from) == OcrEngine.ON_DEVICE_PADDLE) {
+                paddle.preload()
+                detector.preload()
+            }
         } catch (e: Exception) {
             logcat(LogPriority.WARN, e) { "Lexicon warm-up failed" }
         }
@@ -645,26 +651,38 @@ class PageTranslator(
         source: android.graphics.Bitmap,
         upscale: Float,
         language: TranslationSourceLanguage,
-    ): RecognitionResult {
-        val lines = recognizer.recognizeLines(detection, language)
-        if (lines.isEmpty()) return recognizer.recognize(detection, language).shrunkBy(upscale)
-        val found = RecognitionResult(lines, language).shrunkBy(upscale).blocks
-
-        return coroutineScope {
-            // Loads beside the first reading, which takes longer
-            launch(Dispatchers.IO) { openOcr.preload() }
-            val started = System.nanoTime()
-            val read = lineReader.read(
-                source.toPixels(),
-                found.map { FoundLine(it.bounds.asTextBox(), it.corners, it.text, it.words) },
-            )
-            logcat(LogPriority.DEBUG) {
-                val added = read.lines.count { it.found == null }
-                val wider = read.lines.count { line -> line.found?.let { it.box != line.box } == true }
-                "Read ${found.size} lines, ${read.readTwice} of them twice, in " +
-                    "${(System.nanoTime() - started) / 1_000_000} ms (${read.times}); $wider boxes widened, " +
-                    "$added lines added, ${found.size + added - read.lines.size} halves joined"
+    ): RecognitionResult = coroutineScope {
+        val began = System.nanoTime()
+        val page = source.toPixels()
+        fun sinceBegan() = (System.nanoTime() - began) / 1_000_000
+        val regions = async(Dispatchers.Default) {
+            detector.find(page).also {
+                logcat(LogPriority.DEBUG) { "Detector: ${it.size} regions after ${sinceBegan()} ms" }
             }
+        }
+        val lines = recognizer.recognizeLines(detection, language)
+        logcat(LogPriority.DEBUG) { "ML Kit: ${lines.size} lines after ${sinceBegan()} ms" }
+        // Loads beside the first reading, which takes longer
+        launch(Dispatchers.IO) { openOcr.preload() }
+        val found = RecognitionResult(lines, language).shrunkBy(upscale).blocks
+        val started = System.nanoTime()
+        val read = lineReader.read(
+            page,
+            found.map { FoundLine(it.bounds.asTextBox(), it.corners, it.text, it.words) },
+            // Not waited for before the first look at the lines, which takes longer
+            { runBlocking { regions.await() } },
+        )
+        logcat(LogPriority.DEBUG) {
+            val added = read.lines.count { it.found == null }
+            val wider = read.lines.count { line -> line.found?.let { it.box != line.box } == true }
+            "Read ${found.size} lines, ${read.readTwice} of them twice, in " +
+                "${(System.nanoTime() - started) / 1_000_000} ms (${read.times}); $wider boxes widened, " +
+                "$added lines added, ${found.size + added - read.lines.size} halves joined"
+        }
+        if (read.lines.isEmpty()) {
+            // Neither finder has a line; ML Kit may know the page for another script's
+            recognizer.recognize(detection, language).shrunkBy(upscale)
+        } else {
             RecognitionResult(read.lines.map { it.toBlock() }, language)
         }
     }
@@ -672,7 +690,7 @@ class PageTranslator(
     private val lineReader = LineReader(lexicon.costs, paddle::recognize, openOcr::recognize)
 
     private fun ReadLine.toBlock() =
-        RecognizedBlock(text = text, bounds = box.toRect(), corners = found?.corners, trace = TraceLine.of(this))
+        RecognizedBlock(text = text, bounds = box.toRect(), corners = corners, trace = TraceLine.of(this))
 
     /**
      * Translates one block's text with the configured language pair; used by

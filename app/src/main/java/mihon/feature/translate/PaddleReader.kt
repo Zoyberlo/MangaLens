@@ -13,7 +13,11 @@ import java.nio.FloatBuffer
 class PaddleReader(model: ByteArray, dictionary: List<String>) {
 
     private val environment = OrtEnvironment.getEnvironment()
-    private val session: OrtSession = environment.createSession(model, lineReaderOptions())
+
+    // Four lines at once, a thread to each, take half the time of four threads on one after the
+    // other; but a line by itself is read over twice as fast by four
+    private val sideBySide = environment.createSession(model, lineReaderOptions(threads = 1))
+    private val oneByOne = environment.createSession(model, lineReaderOptions(threads = SideBySide.THREADS))
 
     // PaddleOCR's label order: a blank at index 0, then the dictionary, then a
     // space. The model emits 438 classes for a 436-entry dictionary, which is
@@ -23,10 +27,24 @@ class PaddleReader(model: ByteArray, dictionary: List<String>) {
     /** Where each of [LineScores]' classes stands among the model's; -1 for a character it does not know. */
     private val positions = intArrayOf(0) + LineScores.ALPHABET.map(labels::indexOf)
 
-    /** Reads [line], cut out of a page; null for one too small to hold a letter. */
-    fun read(line: Pixels): LineScores? {
+    /** Reads [lines], cut out of a page, in their order; null for one too small to hold a letter. */
+    fun read(lines: List<Pixels>): List<LineScores?> {
+        if (lines.isEmpty()) return emptyList()
+        val widths = lines.map(::widthFor)
+        if (widths.sum() < MOST_IN_ONE * widths.max()) return lines.map { read(it, oneByOne) }
+        // The longest first, or the threads end up waiting for it
+        val order = lines.indices.sortedByDescending(widths::get)
+        val scores = order.zip(SideBySide.map(order) { read(lines[it], sideBySide) }).toMap()
+        return lines.indices.map(scores::get)
+    }
+
+    /** The width [line] is resized to; the model takes any. */
+    private fun widthFor(line: Pixels) =
+        (line.width * HEIGHT / line.height.coerceAtLeast(1)).coerceIn(MIN_WIDTH, MAX_WIDTH)
+
+    private fun read(line: Pixels, session: OrtSession): LineScores? {
         if (line.width < MIN_CROP_PX || line.height < MIN_CROP_PX) return null
-        val width = (line.width * HEIGHT / line.height).coerceIn(MIN_WIDTH, MAX_WIDTH)
+        val width = widthFor(line)
         val pixels = line.resizedBilinear(width, HEIGHT).pixels
         // NCHW, pixels mapped to [-1, 1]: PaddleOCR's own recognition
         // normalization; anything else produces confident nonsense
@@ -57,6 +75,9 @@ class PaddleReader(model: ByteArray, dictionary: List<String>) {
         const val MIN_WIDTH = 16
         const val MAX_WIDTH = 1600
         const val MIN_CROP_PX = 4
+
+        /** How many times faster four threads read a line than one does (the MI 9). */
+        const val MOST_IN_ONE = 2.3
     }
 }
 
@@ -64,9 +85,11 @@ class PaddleReader(model: ByteArray, dictionary: List<String>) {
  * For both line recognizers. Every line has another width, so ONNX Runtime can
  * reuse neither a plan of its buffers nor the buffers: left on, its arena keeps
  * the largest of each it ever needed: 200 MB after a few pages, for at most 5%
- * less time (the MI 9, 2026-12-22). Four threads instead of all eight: no gain.
+ * less time (the MI 9, 2026-12-22). [threads] to one reading: four are as fast
+ * as all eight.
  */
-internal fun lineReaderOptions() = OrtSession.SessionOptions().apply {
+internal fun lineReaderOptions(threads: Int) = OrtSession.SessionOptions().apply {
     setCPUArenaAllocator(false)
     setMemoryPatternOptimization(false)
+    setIntraOpNumThreads(threads)
 }

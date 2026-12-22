@@ -7,15 +7,20 @@ import android.graphics.Paint
 import android.graphics.Typeface
 
 /**
- * Renders a line of text and reads it back with both on-device recognizers,
- * [PaddleTextRecognizer] and [OpenOcrTextRecognizer].
+ * Renders a line of text, has [PaddleTextDetector] find it, and reads it back
+ * with both on-device recognizers, [PaddleTextRecognizer] and
+ * [OpenOcrTextRecognizer].
  *
  * This exists because the model was verified on a desktop and the ONNX plumbing
  * only ever compiled — the device it ships to blocks instrumentation tests, and
  * this feature has already shipped silently doing nothing twice. One tap in
  * settings is the difference between "it should work" and knowing.
  */
-class PaddleSelfTest(private val recognizer: PaddleTextRecognizer, private val second: OpenOcrTextRecognizer) {
+class PaddleSelfTest(
+    private val detector: PaddleTextDetector,
+    private val recognizer: PaddleTextRecognizer,
+    private val second: OpenOcrTextRecognizer,
+) {
 
     data class Result(val expected: String, val actual: String?, val engineAvailable: Boolean) {
         val passed: Boolean get() = actual == expected
@@ -29,8 +34,9 @@ class PaddleSelfTest(private val recognizer: PaddleTextRecognizer, private val s
         } finally {
             bitmap.recycle()
         }
+        if (detector.find(line).isEmpty()) return Result(SAMPLE, null, engineAvailable = true)
         // The one that fails is the one to show
-        val readings = listOf(recognizer.recognize(line), second.recognize(listOf(line)).single())
+        val readings = listOf(recognizer.recognize(listOf(line)).single(), second.recognize(listOf(line)).single())
             .map { it?.best?.text }
         return Result(SAMPLE, readings.firstOrNull { it != SAMPLE } ?: readings.last(), engineAvailable = true)
     }

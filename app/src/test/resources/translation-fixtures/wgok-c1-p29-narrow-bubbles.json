@@ -8,7 +8,7 @@
   "imageWidth": 830,
   "imageHeight": 1300,
   "selection": [0,0,830,1300],
-  "readingsVersion": 6,
+  "readingsVersion": 7,
   "lines": [
     {"box":[68,68,416,90],"mlKit":"THE WORLD GOD ONLY KNOWS 1","paddle":"THE WORLD GOD ONLY KNOWS 1","confidence":0.99392426,"read":"THE WORLD GOD ONLY KNOWS 1"},
     {"box":[74,98,249,114],"mlKit":"SFX: DoRO, DORO, DORO","paddle":"SFX: DORO, DORO, DORO","confidence":0.96822315,"second":"SFX: DORO, DORO, DORO","read":"SFX: DORO, DORO, DORO","wide":[69,98,249,114]},
@@ -30,9 +30,9 @@
     {"box":[642,194,742,209],"mlKit":"ARE THOSE?!","paddle":"ARE THOSE?!","confidence":0.99895465,"read":"ARE THOSE?!","wide":[642,194,744,209]},
     {"box":[682,364,770,386],"mlKit":"IT... IT'S","paddle":"IT.. IT's","confidence":0.82767475,"read":"IT.. IT'S"},
     {"box":[686,390,765,412],"corners":[686.7,392.7,765.3,390.7,765.3,410.7,686.7,412.7],"mlKit":"CLOSE!!","paddle":"CLOSE!!","confidence":0.9993886,"read":"CLOSE!!"},
-    {"box":[655,671,781,684],"mlKit":"SFX: DORO DORO","paddle":"SFX: DORO DORO","confidence":0.99795264,"second":"SFX: DORO DORO","read":"SFX: DORO DORO"},
+    {"box":[655,671,781,684],"mlKit":"SFX: DORO DORO","paddle":"SFX: DORO DORO","confidence":0.99795264,"read":"SFX: DORO DORO"},
     {"box":[636,912,781,922],"mlKit":"SFX: SWOOSH SWOOSH","paddle":"SFX: SWOOSH SWOOSH","confidence":0.9804716,"read":"SFX: SWOOSH SWOOSH"},
-    {"box":[629,972,705,985],"mlKit":"KAMI-SAMA,","paddle":"KAMI-SAMA,","confidence":0.99434626,"second":"KAMI-SAMA,","read":"KAMI-SAMA,"},
+    {"box":[629,972,705,985],"mlKit":"KAMI-SAMA,","paddle":"KAMI-SAMA,","confidence":0.99434626,"read":"KAMI-SAMA,"},
     {"box":[628,986,710,996],"mlKit":"OVER HERE!!","paddle":"OVER HERE!!","confidence":0.99943095,"read":"OVER HERE!!"}
   ],
   "deduped": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23],
@@ -63,8 +63,8 @@
   "bubbleOf": [null,null,null,0,1,1,1,1,2,2,2,3,3,3,null,4,4,4,5,5,null,null,6,6],
   "inkBetween": [],
   "expected": [
-    {"lines":[0],"text":"THE WORLD GOD ONLY KNOWS 1","knownFailure":"DEF-15","bubble":false},
-    {"lines":[1],"text":"SFX: DORO, DORO, DORO","knownFailure":"DEF-15","bubble":false},
+    {"lines":[0],"text":"THE WORLD GOD ONLY KNOWS 1","bubble":false},
+    {"lines":[1],"text":"SFX: DORO, DORO, DORO","bubble":false},
     {"lines":[15,16,17],"text":"RUNAWAY... WHAT THE HECK ARE THOSE?!","bubble":true},
     {"lines":[2],"text":"SFX: BA","bubble":false},
     {"lines":[18,19],"text":"IT... IT'S CLOSE!!","bubble":true},

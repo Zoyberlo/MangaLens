@@ -15,10 +15,16 @@ import android.view.View
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withSave
 import eu.kanade.tachiyomi.util.system.isDebugBuildType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import mihon.feature.translate.debug.TextFitReport
 import mihon.feature.translate.debug.TraceOverlayPainter
 import mihon.feature.translate.debug.TranslationTrace
 import java.nio.ByteBuffer
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.hypot
 
 /**
@@ -151,8 +157,12 @@ class TranslationOverlayView(context: Context) : View(context) {
 
     private var selectedBlock: TranslatedBlock? = null
 
-    /** The page's blocks where they go and what is written in them; null until drawn, or when that changed. */
+    /** The page's blocks where they go and what is written in them; null until it is worked out. */
     private var plan: Plan? = null
+
+    /** Works out the next [plan], off the main thread; one at a time. */
+    private var planning: Job? = null
+    private val scope = MainScope()
 
     // The plan's page on screen in the last pass: where its corner is, and how much larger
     private var pageLeft = 0f
@@ -241,9 +251,7 @@ class TranslationOverlayView(context: Context) : View(context) {
     }
 
     // Subpixel and linear: laid out at one size and drawn at another when the page is zoomed
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply {
-        color = 0xFF1A1A1A.toInt()
-    }
+    private val textPaint = Paint(TEXT_FLAGS)
 
     private val closeCirclePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFF424242.toInt()
@@ -259,7 +267,11 @@ class TranslationOverlayView(context: Context) : View(context) {
 
     fun setTranslation(translation: PageTranslation?) {
         blocks.clear()
-        if (translation == null) plan = null
+        if (translation == null) {
+            plan = null
+            planning?.cancel()
+            planning = null
+        }
         selectedBlock = null
         clearPhrase(notify = false)
         trace = translation?.debug
@@ -297,6 +309,8 @@ class TranslationOverlayView(context: Context) : View(context) {
             coordinates?.invoke()?.let { tracePainter.draw(canvas, trace, it) }
             return
         }
+        // Not to be drawn with the next ones, until their own is ready
+        if (blocks.isEmpty()) plan = null
         if (blocks.isEmpty() || imageWidth <= 0 || imageHeight <= 0) return
         val page = coordinates?.invoke() ?: return
 
@@ -307,7 +321,7 @@ class TranslationOverlayView(context: Context) : View(context) {
         pageTop = topLeft.y
         pageZoom = (right.x - topLeft.x) / width
 
-        val plan = currentPlan()
+        val plan = currentPlan() ?: return
         borderPaint.strokeWidth = density / pageZoom
         uncertainBorderPaint.strokeWidth = 2 * density / pageZoom
         canvas.withSave {
@@ -462,31 +476,35 @@ class TranslationOverlayView(context: Context) : View(context) {
         val scale: Float,
     ) {
         /** By the text, and whether it may stand on plain ground. */
-        val written = HashMap<Pair<String, Boolean>, WrittenText>()
+        private val written = ConcurrentHashMap<Pair<String, Boolean>, WrittenText>()
 
-        /** Set when there it would meet another block. */
+        /** Set on the main thread when there it would meet another block. */
         var needsBox = false
 
+        /** [text] laid out here; [onGround]: on the plain ground the block stands on, if it does. */
+        fun write(text: String, onGround: Boolean, writer: BlockWriter): WrittenText {
+            val plain = block.plain?.takeIf { onGround }
+            return written.getOrPut(text to (plain != null)) { writer.write(text, place, block.lettering, plain) }
+        }
+
         /** What the block fills, on the page. */
-        val outline: Path by lazy { pathOf(place.frame.border) }
+        val outline: Path = pathOf(place.frame.border)
 
         /** What is drawn in the bubble, and the original's letters on plain ground. */
-        val drawings: PlacedMask? by lazy { block.bubble?.drawings?.let { PlacedMask(it, scale) } }
-        val letters: PlacedMask? by lazy { block.plain?.letters?.let { PlacedMask(it, scale) } }
+        val drawings: PlacedMask? = block.bubble?.drawings?.let { PlacedMask(it, scale) }
+        val letters: PlacedMask? = block.plain?.letters?.let { PlacedMask(it, scale) }
 
         /** The bubbles over it with their drawn outlines, which are not painted over. */
-        val shapesOver: List<Path> by lazy {
-            place.cutBy.filter { it.distance > 0 }.map { cut ->
-                val shape = pathOf(cut.border)
-                val band = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    style = Paint.Style.STROKE
-                    strokeJoin = Paint.Join.ROUND
-                    strokeWidth = 2 * cut.distance
-                }
-                Path().also {
-                    band.getFillPath(shape, it)
-                    it.op(shape, Path.Op.UNION)
-                }
+        val shapesOver: List<Path> = place.cutBy.filter { it.distance > 0 }.map { cut ->
+            val shape = pathOf(cut.border)
+            val band = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeJoin = Paint.Join.ROUND
+                strokeWidth = 2 * cut.distance
+            }
+            Path().also {
+                band.getFillPath(shape, it)
+                it.op(shape, Path.Op.UNION)
             }
         }
 
@@ -505,19 +523,55 @@ class TranslationOverlayView(context: Context) : View(context) {
         }
     }
 
-    /** All [blocks] on a page [pageWidth] pixels wide, in the order they are drawn. */
-    private class Plan(val blocks: List<TranslatedBlock>, val pageWidth: Int, val inOrder: List<Shown>)
+    /**
+     * All [blocks] on a page [pageWidth] pixels wide, in the order they are
+     * drawn; those [needingBox] would meet another without one.
+     */
+    private class Plan(
+        val blocks: List<TranslatedBlock>,
+        val pageWidth: Int,
+        val inOrder: List<Shown>,
+        val needingBox: Set<Shown>,
+    )
 
     /**
-     * The plan for [blocks] with the page as wide as this view. Zooming only
-     * draws it larger, so it neither fits a text again nor breaks a line anew.
-     * Blocks arrive one by one: those whose place stays the same keep their texts.
+     * The plan for [blocks] with the page as wide as this view, or the one
+     * before it until that is ready: it takes up to 0.3 s, which would hold up a
+     * page turn. Zooming only draws it larger, so it neither fits a text again
+     * nor breaks a line anew.
      */
-    private fun currentPlan(): Plan {
+    private fun currentPlan(): Plan? {
         val old = plan?.takeIf { it.pageWidth == width }
-        if (old != null && old.blocks == blocks) return old
-        val started = System.nanoTime()
-        val scale = width.toFloat() / imageWidth
+        if (planning == null && old?.blocks != blocks) {
+            val wanted = blocks.toList()
+            val pageWidth = width
+            val scale = width.toFloat() / imageWidth
+            planning = scope.launch {
+                val started = System.nanoTime()
+                val next = withContext(Dispatchers.Default) { planOf(wanted, pageWidth, scale, old) }
+                fitReport?.took(System.nanoTime() - started)
+                next.inOrder.forEach { it.needsBox = it in next.needingBox }
+                plan = next
+                planning = null
+                // Draws it, and sees whether more blocks have come since
+                invalidate()
+                withContext(Dispatchers.Default) { layOutOriginals(next) }
+            }
+        }
+        return old
+    }
+
+    /**
+     * Lays [blocks] out on a page [scale] times as large as its image, none of
+     * them selected. They arrive one by one: those whose place is the same as in
+     * the [old] plan keep what was laid out.
+     */
+    private fun planOf(
+        blocks: List<TranslatedBlock>,
+        pageWidth: Int,
+        scale: Float,
+        old: Plan?,
+    ): Plan {
         val layout = OverlayPlan.of(
             blocks.map { block ->
                 BlockPlace(
@@ -536,13 +590,20 @@ class TranslationOverlayView(context: Context) : View(context) {
             val cutBy = place.cutBy.map { blocks[it.index] }
             old?.inOrder?.firstOrNull { it.block == block && it.cutBy == cutBy } ?: Shown(block, place, cutBy, scale)
         }
-        // Here rather than while drawing each: for the report's time
-        shown.forEach { it.needsBox = false }
-        val needing = BlockWriter(density, scale, fitter)
-            .needingBoxes(shown.map { it.writtenText() }, shown.map { it.place })
-        needing.forEach { shown[it].needsBox = true }
-        fitReport?.took(System.nanoTime() - started)
-        return Plan(blocks.toList(), width, shown).also { plan = it }
+        val writer = BlockWriter(density, scale, newFitter())
+        fun write(shown: Shown, onGround: Boolean) = shown.write(shown.block.shownText, onGround, writer)
+        val needing = writer.needingBoxes(shown.map { write(it, onGround = true) }, shown.map { it.place })
+            .map(shown::get)
+        needing.forEach { write(it, onGround = false) }
+        return Plan(blocks, pageWidth, shown, needing.toSet())
+    }
+
+    /** Has the original of each block ready for a tap on it: a long one takes 0.1 s. */
+    private fun layOutOriginals(plan: Plan) {
+        val fitter = newFitter()
+        plan.inOrder.forEach { shown ->
+            shown.write(shown.block.sourceText, onGround = false, BlockWriter(density, shown.scale, fitter))
+        }
     }
 
     private fun isOnScreen(shown: Shown): Boolean {
@@ -562,20 +623,22 @@ class TranslationOverlayView(context: Context) : View(context) {
      * translation; an untranslated one (original-first mode) always shows it.
      */
     private fun textOf(block: TranslatedBlock): String =
-        if (block === selectedBlock || block.translatedText.isBlank()) block.sourceText else block.translatedText
+        if (block === selectedBlock) block.sourceText else block.shownText
 
-    private val fitter = TextFitter(density) { text ->
-        textPaint.textSize = MEASURED_SIZE
-        textPaint.measureText(text) / MEASURED_SIZE
+    private val TranslatedBlock.shownText get() = translatedText.ifBlank { sourceText }
+
+    /** With a paint of its own: a plan's fitter works on another thread than the view's. */
+    private fun newFitter(): TextFitter {
+        val paint = Paint(TEXT_FLAGS).apply { textSize = MEASURED_SIZE }
+        return TextFitter(density) { text -> paint.measureText(text) / MEASURED_SIZE }
     }
+
+    private val fitter = newFitter()
 
     /** What stands in the block now, laid out. A selected one has its box, whatever it stands on. */
     private fun Shown.writtenText(): WrittenText {
-        val text = textOf(block)
-        val plain = block.plain?.takeUnless { needsBox || block === selectedBlock }
-        return written.getOrPut(text to (plain != null)) {
-            BlockWriter(density, scale, fitter).write(text, place, block.lettering, plain)
-        }
+        val onGround = !needsBox && block !== selectedBlock
+        return write(textOf(block), onGround, BlockWriter(density, scale, fitter))
     }
 
     private fun isDark(colour: Int): Boolean = Luma.of(colour) < DARK_GROUND
@@ -873,6 +936,7 @@ class TranslationOverlayView(context: Context) : View(context) {
 
     companion object {
         private val TEXT_COLOUR = 0xFF1A1A1A.toInt()
+        private const val TEXT_FLAGS = Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG
 
         /** Texts are measured at this size and scaled: a font's widths are linear. */
         private const val MEASURED_SIZE = 100f

@@ -122,7 +122,8 @@ object OcrLayout {
                 val joins = if (bubbleI != null || bubbleJ != null) {
                     bubbleI == bubbleJ && sameColumn(items[i].box, items[j].box, gaps.getValue(bubbleI))
                 } else {
-                    canJoin(items[i].box, items[j].box) && !leanApart(items[i], items[j]) && !ink.hasInkBetween(i, j)
+                    canJoin(items[i].box, items[j].box) && !leanApart(items[i], items[j]) &&
+                        !startsNote(items[i], items[j]) && !ink.hasInkBetween(i, j)
                 }
                 if (joins) parent[root(i)] = root(j)
             }
@@ -163,9 +164,15 @@ object OcrLayout {
      * of a clipped S, which the model then read as P. Vertically the margin
      * stays small so it cannot drag in the line above.
      */
-    fun lineCrop(line: TextBox, width: Int, height: Int, side: Float = CROP_SIDE_PADDING): TextBox? {
+    fun lineCrop(
+        line: TextBox,
+        width: Int,
+        height: Int,
+        side: Float = CROP_SIDE_PADDING,
+        above: Float = CROP_VERTICAL_PADDING,
+    ): TextBox? {
         val sideways = sideRoom(line.height.toFloat(), side).toInt()
-        val vertical = roomAbove(line.height.toFloat()).toInt()
+        val vertical = roomAbove(line.height.toFloat(), above).toInt()
         return TextBox(
             (line.left - sideways).coerceAtLeast(0),
             (line.top - vertical).coerceAtLeast(0),
@@ -181,7 +188,10 @@ object OcrLayout {
     ): Float = (size * share).coerceAtLeast(MIN_CROP_PADDING_PX)
 
     /** And above and below it. */
-    fun roomAbove(size: Float): Float = (size * CROP_VERTICAL_PADDING).coerceAtLeast(MIN_CROP_PADDING_PX)
+    fun roomAbove(
+        size: Float,
+        share: Float = CROP_VERTICAL_PADDING,
+    ): Float = (size * share).coerceAtLeast(MIN_CROP_PADDING_PX)
 
     /**
      * Whether [lines] are lettering set vertically: each stands on its side, at
@@ -193,6 +203,10 @@ object OcrLayout {
         line.box.height >= line.box.width * OcrText.VERTICAL_LINE_ASPECT &&
             line.text.count(Char::isLetterOrDigit) >= MIN_VERTICAL_LETTERS
     }
+
+    /** Whether the lower of two lines starts a translator's note, "SFX: DORO": it goes on with no line above it. */
+    private fun startsNote(a: TextItem, b: TextItem): Boolean =
+        SOUND_NOTE.containsMatchIn((if (a.box.top > b.box.top) a else b).text)
 
     /** Whether two lines lean so differently that they are not one text: a number on a sign, and speech. */
     private fun leanApart(a: TextItem, b: TextItem): Boolean {
@@ -529,7 +543,7 @@ object OcrLayout {
     // 0.6 of their height wide, so the sideways margin fits about one whole
     // letter: the unit the detector clips in
     const val CROP_SIDE_PADDING = 0.55f
-    private const val CROP_VERTICAL_PADDING = 0.12f
+    const val CROP_VERTICAL_PADDING = 0.12f
     private const val MIN_CROP_PADDING_PX = 3f
 
     /** A reason to skip a block, see [SelectionLayout.drawn]. */
@@ -576,4 +590,7 @@ object OcrLayout {
     // direction for every column, whatever ML Kit's corners say. The owner's
     // call, 2026-12-22
     private const val VERTICAL_TURN = -90f
+
+    // Each of the 45 in the test pages is a text of its own
+    private val SOUND_NOTE = Regex("^SFX ?:", RegexOption.IGNORE_CASE)
 }

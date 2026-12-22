@@ -111,12 +111,14 @@ class WordVote(private val costs: WordCosts) {
 
     /**
      * Whether PaddleOCR's reading, [first], needs the second recognizer: ML Kit
-     * read other words, or it holds a word that is not common, or a mark stuck
-     * between two ("AS.WELL?"), which the translator takes for a sentence's end.
+     * read other words, or it holds a mark stuck between two ("AS.WELL?"), which
+     * the translator takes for a sentence's end, or a word that is not common and
+     * is not quite sure of it. Of the 122 lines it was sure of on 85 pages the
+     * second changed not one word, and it takes ten times as long.
      */
-    fun needsSecond(first: String, mlKit: String): Boolean =
-        ReadWords.of(first) != ReadWords.of(mlKit) || STUCK_MARK.containsMatchIn(first) ||
-            first.split(' ').any { costs.of(it) > 0 }
+    fun needsSecond(first: LineReading, mlKit: String): Boolean =
+        ReadWords.of(first.text) != ReadWords.of(mlKit) || hasStuckMark(first.text) ||
+            (first.confidence < SURE && first.text.split(' ').any { costs.of(it) > 0 })
 
     /** The line's text, out of both recognizers' scores and ML Kit's reading. */
     fun decide(first: LineScores, second: LineScores, mlKit: String): String {
@@ -303,7 +305,13 @@ class WordVote(private val costs: WordCosts) {
             letters.zip(digits).all { (letter, digit) -> letter == digit || LOOK_ALIKES[letter] == digit }
     }
 
-    private companion object {
+    internal companion object {
+        /** How sure the first recognizer is of a line that the second is not needed for. */
+        const val SURE = 0.985f
+
+        /** Whether a mark stands between two letters with no space. */
+        fun hasStuckMark(text: String) = STUCK_MARK.containsMatchIn(text)
+
         const val FIRST_WEIGHT = 0.4
         const val FIRST_FLOOR = -40.0
         const val VOTE = 1.5

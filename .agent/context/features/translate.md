@@ -378,7 +378,8 @@ the search to 179 pages of other titles (outside git).
   larger. No word is cut otherwise.
 - **Laid out once,** with the page as wide as the view, kept until the blocks
   change (`currentPlan`), and only drawn larger on zoom: the lines stay as they
-  are. Up to 0.18 s a page on the MI 9 (debug build), on the main thread.
+  are. It takes up to 0.35 s a page on the MI 9 (debug build), on a background
+  thread; the plan before it stays on screen until then.
 - Taps, selection and the corner buttons use the drawn area: the bubble's shape,
   the box as it is turned, or the text where there is no box.
 - A box as big as several bubbles or the whole page comes from the grouping
@@ -595,35 +596,44 @@ key, and Gemini's free tier is not private.
 The default engine, *On-device (PaddleOCR)*, reads each line up to three times:
 
 1. ML Kit finds the lines (`PageTextRecognizer.recognizeLines`): box, corner
-   points, its own reading.
+   points, its own reading. At the same time PP-OCRv6's small detector looks for
+   lines (`PaddleTextDetector`), to be used in step 5.
 2. A line ML Kit cut in two is joined, and one it ran across two columns is cut
    (`LineCuts`). Each line is cut out (`OcrLayout.lineCrop`), laid flat along the corners if it
    leans by 3° or more (`Pixels.straightened`), and read by PaddleOCR.
-3. Where that differs from ML Kit's reading, or a word is not common, OpenOCRv2
-   reads the line too and `WordVote` decides word by word.
+3. Where that differs from ML Kit's reading, or a word is not common and PaddleOCR
+   is under 98.5% sure of the line, OpenOCRv2 reads the line too and `WordVote`
+   decides word by word.
 4. `MissedInk` looks for letters beside each line that its box misses. A box that
-   grew past what was read is read again.
-5. `RowSearch` reads rows of letters above and below the lines, up to six rounds
-   until nothing new turns up. A row, or a line ML Kit found a scrap of, is read
-   as wide as the lines around it when both models then agree.
+   grew past what was read is read again (OpenOCRv2 waits for that reading).
+5. `RowSearch` takes what only the detector has and reads it: a region with less
+   than 30% of it under lines is a line of its own if it reads as text. Then a line
+   that is a scrap of its row is read again as far as the detector's region
+   reaches, or as wide as the lines around it. Then the rows of letters above
+   and below the lines, up to six rounds until nothing new turns up. A wider
+   reading counts only when both models agree on it or PaddleOCR is sure.
+
+Where ML Kit finds no line at all, the detector's are read all the same.
 
 A block outside bubbles that no reader is sure of is dropped later, in
 `OcrLayout.layOut`, as "ink of the drawing".
 
 The log gives the count and the time of each part: `Read 45 lines, 13 of them
 twice, in 2742 ms (crops 1, first reader 1514, second 992, vote 6, ink 47, its
-reading 171, rows 90); 1 boxes widened, 0 lines added, 0 halves joined`. Why it is done this way and what
-it costs: `decisions.md` ("English lines: three readers"). If the second model
+reading 171, waiting 0, regions 40, rows 90); 1 boxes widened, 0 lines added, 0
+halves joined`; before it `ML Kit: 45 lines after 320 ms` and `Detector: 47
+regions after 900 ms`. Why it is done this way and what it costs: `decisions.md`
+("English lines: three readers", "A second finder of lines helps ML Kit"). If the second model
 does not load, PaddleOCR's reading stands, or ML Kit's when it is over twice as
 long. The dictionary repair does not run on these lines.
 
 All of it is free of Android (`Pixels`, `LineScores`, `WordVote`, `MissedInk`, `RowSearch`,
-`PaddleReader`, `OpenOcrReader`), so `RereadPagesTest` runs it on page images.
+`PaddleReader`, `OpenOcrReader`, `RegionReader`, `TextRegions`), so `RereadPagesTest` runs it on page images.
 
 ### PaddleOCR (`PaddleTextRecognizer`)
 
 Recognition **only**: ML Kit's line boxes are accurate even on lettering it
-cannot read, so PP-OCR's detection stage is not carried.
+cannot read. The few lines it misses come from PP-OCRv6's detector (below).
 
 The contract was verified against the real model on a desktop before any Kotlin
 was written, which is worth repeating for any future model:
@@ -645,8 +655,8 @@ language falls back to ML Kit regardless of the setting — enforced in
 Japanese returns confident gibberish.
 
 **Verify it before trusting it.** Settings → Translation → Text recognition →
-*On-device (PaddleOCR)* → **Test on-device recognition** renders a line and
-reads it back, showing exactly what came out. `PaddleSelfTest` exists because
+*On-device (PaddleOCR)* → **Test on-device recognition** renders a line, finds it
+and reads it back, showing exactly what came out. `PaddleSelfTest` exists because
 this feature shipped silently doing nothing twice, and because the development
 device's ROM blocks instrumentation tests — `PaddleTextRecognizerTest` in
 `app/src/androidTest` is written and correct but has never run on that hardware
@@ -655,7 +665,7 @@ mismatch). Desktop agreement proves the model; only the self-test proves the
 app.
 
 **Cost: ~38 MB of APK** — 30 MB of ONNX Runtime native libraries across two ABIs
-and 7.5 MB of model. Per-ABI splits mean a phone downloads only its half; see
+and 7.5 MB of model. OpenOCRv2 adds 20 MB, the detector 10. Per-ABI splits mean a phone downloads only its half; see
 `context/decisions.md`. If the accuracy does not justify the rest, the levers
 are downloading the model on demand, or `onnxruntime-mobile` with an ORT-format
 model.
@@ -682,6 +692,18 @@ is no help either — R8 omits members whose names did not change, so a stripped
 constructor and a kept one look identical there. Run the in-app self-test
 on the **published release**, after updating through the in-app updater, every
 time (never an adb-installed release APK: `build-and-install.md`).
+
+### PP-OCRv6's detector (`PaddleTextDetector`)
+
+- Input: `(1, 3, height, width)`, BGR, ImageNet's mean and deviation, the page
+  resized bilinearly to 1280 px of height (at most 2048 of width) but never
+  enlarged, both sides multiples of 32. A page, or a band of a long strip, goes
+  in whole.
+- Output: `(1, 1, height, width)`, how likely each pixel is a line's core.
+  `TextRegions.decode` does what PaddleOCR's own code does: over 0.2, the smallest
+  turned rectangle round each piece, a mean of 0.45 or more, grown by 1.4.
+- The region reaches past its letters by 0.15 of its height on every side, so
+  `textBox` is what goes in the place of an ML Kit line's box.
 
 ### OpenOCRv2 (`OpenOcrTextRecognizer`)
 

@@ -63,15 +63,17 @@ class WordVoteTest {
 
         @Test
         fun `not when both read the same common words, case and punctuation aside`() {
-            vote.needsSecond("Go home!", "GO HOME") shouldBe false
+            vote.needsSecond(LineReading("Go home!", 0.95f), "GO HOME") shouldBe false
         }
 
         @Test
         fun `when they differ, or a word is not common`() {
-            vote.needsSecond("GO HOME", "GO HONE") shouldBe true
-            vote.needsSecond("GO HOWE", "GO HOWE") shouldBe true
-            vote.needsSecond("AS.WELL?", "AS.WELL?") shouldBe true
-            vote.needsSecond("AS... WELL?", "AS... WELL?") shouldBe false
+            vote.needsSecond(LineReading("GO HOME", 0.95f), "GO HONE") shouldBe true
+            vote.needsSecond(LineReading("GO HOWE", 0.95f), "GO HOWE") shouldBe true
+            // Sure of it, and ML Kit says the same: a name
+            vote.needsSecond(LineReading("GO HOWE", 0.99f), "GO HOWE") shouldBe false
+            vote.needsSecond(LineReading("AS.WELL?", 0.95f), "AS.WELL?") shouldBe true
+            vote.needsSecond(LineReading("AS... WELL?", 0.95f), "AS... WELL?") shouldBe false
         }
     }
 

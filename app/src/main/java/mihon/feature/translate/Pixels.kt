@@ -32,7 +32,11 @@ class Pixels(val pixels: IntArray, val width: Int, val height: Int) {
      * bottom left) and laid flat, with the room of [OcrLayout.lineCrop] around
      * it measured along the text. Null when the corners span nothing.
      */
-    fun straightened(corners: List<Float>): Pixels? {
+    fun straightened(
+        corners: List<Float>,
+        side: Float = OcrLayout.CROP_SIDE_PADDING,
+        above: Float = OcrLayout.CROP_VERTICAL_PADDING,
+    ): Pixels? {
         // Along the text, and down across it: the mean of the two opposite sides
         val alongX = (corners[2] - corners[0] + corners[4] - corners[6]) / 2
         val alongY = (corners[3] - corners[1] + corners[5] - corners[7]) / 2
@@ -42,8 +46,8 @@ class Pixels(val pixels: IntArray, val width: Int, val height: Int) {
         val size = hypot(downX, downY)
         if (length < 2 || size < 2) return null
 
-        val halfWidth = length / 2 + OcrLayout.sideRoom(size)
-        val halfHeight = size / 2 + OcrLayout.roomAbove(size)
+        val halfWidth = length / 2 + OcrLayout.sideRoom(size, side)
+        val halfHeight = size / 2 + OcrLayout.roomAbove(size, above)
         val outWidth = round(2 * halfWidth).toInt()
         val outHeight = round(2 * halfHeight).toInt()
         val centreX = (corners[0] + corners[2] + corners[4] + corners[6]) / 4
@@ -78,7 +82,7 @@ class Pixels(val pixels: IntArray, val width: Int, val height: Int) {
         return Pixels(resized, toWidth, toHeight)
     }
 
-    /** The colour at ([x], [y]), pixel centres at whole numbers, mixed from the four around; past an edge, the edge's. */
+    /** The colour at ([x], [y]), pixel centres at whole numbers, mixed from the four around; past an edge, its own. */
     private fun between(x: Float, y: Float): Int {
         val left = floor(x).toInt()
         val top = floor(y).toInt()

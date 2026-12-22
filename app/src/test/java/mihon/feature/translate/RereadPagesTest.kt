@@ -36,6 +36,26 @@ class RereadPagesTest {
         LineReader(RegressionSet.costs, first::read, second::read)
     }
 
+    private val detector by lazy { RegionReader(File(assets, "paddle_det.onnx").readBytes()) }
+
+    /** The second finder's regions on [page], in what the app would read of it for [selection]. */
+    private fun regionsOf(page: Pixels, selection: TextBox = TextBox(0, 0, page.width, page.height)): List<TextRegion> {
+        val across = maxOf((selection.width * 0.35).toInt(), 48)
+        val down = maxOf((selection.height * 0.35).toInt(), 48)
+        val area = TextBox(
+            (selection.left - across).coerceAtLeast(0),
+            (selection.top - down).coerceAtLeast(0),
+            (selection.right + across).coerceAtMost(page.width),
+            (selection.bottom + down).coerceAtMost(page.height),
+        )
+        return detector.find(page.crop(area)).map { region ->
+            TextRegion(
+                region.corners.mapIndexed { i, at -> at + if (i % 2 == 0) area.left else area.top },
+                region.score,
+            )
+        }
+    }
+
     private fun imageOf(file: File): Pixels {
         val image = RegressionSet.read(file)
         return Pixels(
@@ -65,10 +85,16 @@ class RereadPagesTest {
         assumeTrue(pages.isNotEmpty(), "no page images in ${RegressionSet.pageFolder.path}")
         val reread = pages.map { (name, trace, image) ->
             val found = trace.lines.filter { it.mlKit != null }
+            val page = imageOf(image)
             val read = reader.read(
-                imageOf(image),
+                page,
                 found.map { FoundLine(it.box.toTextBox(), it.corners, it.mlKit.orEmpty()) },
+                { regionsOf(page, trace.selection.toTextBox()) },
             )
+            read.lines.filter { it.found == null }.forEach { line ->
+                val by = if (line.region == null) "from ink" else "by the detector"
+                println("$name added $by: '${line.text}' ${line.box}")
+            }
 
             // A line ML Kit cut in two is one now: every number of a line moves
             fun numberNow(line: Int) = read.lines.indexOf(read.lines.holding(found[line].box.toTextBox()))
@@ -115,10 +141,23 @@ class RereadPagesTest {
                 val image = listOf("png", "jpg", "jpeg").map { File(folder, "$name.$it") }.firstOrNull { it.exists() }
                     ?: RegressionSet.pageImage(name) ?: continue
                 val found = page.lines.map { FoundLine(it.box.toTextBox(), it.quad, it.mlKit) }
-                val result = reader.read(imageOf(image), found)
+                val pixels = imageOf(image)
+                val result = reader.read(pixels, found) { regionsOf(pixels) }
+                result.lines.filter { it.found == null }.forEach { line ->
+                    val by = if (line.region == null) "from ink" else "by the detector"
+                    println("$name added $by: '${line.text}' ${line.box}")
+                }
                 twice += result.readTwice
                 fun readingOf(line: CheckedLine) =
                     result.lines.holding(line.box.toTextBox()).text
+
+                // Lines that are one now have to read as all of them did
+                val truths = page.lines.groupBy { result.lines.holding(it.box.toTextBox()) }.values
+                    .filter { it.size > 1 }
+                    .flatMap { pieces ->
+                        val whole = pieces.sortedBy { it.box[0] }.joinToString(" ") { it.truth ?: it.chosen }
+                        pieces.map { it to whole }
+                    }.toMap()
                 page.lines.forEachIndexed { index, line ->
                     val read = readingOf(line)
                     lineCount++
@@ -129,7 +168,7 @@ class RereadPagesTest {
                     }
                     if (!line.truth.isNullOrEmpty()) {
                         checked++
-                        if (ReadWords.of(read) == ReadWords.of(line.truth)) {
+                        if (ReadWords.of(read) in listOfNotNull(line.truth, truths[line]).map(ReadWords::of)) {
                             right++
                         } else {
                             appendLine("$name $index WRONG: '$read', should be '${line.truth}'")

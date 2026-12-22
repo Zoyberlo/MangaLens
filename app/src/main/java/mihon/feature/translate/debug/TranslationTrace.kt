@@ -101,7 +101,8 @@ data class TranslationTrace(
  * One line as recognition returned it.
  *
  * [box] and [mlKit] are ML Kit's; [mlKit] is null for a line it did not find,
- * read from ink beside another ([MissedInk]). [corners] are its text's, for a
+ * read from ink beside another ([MissedInk]) or, with [detector] true, where the
+ * second finder has it ([RegionReader]). [corners] are its text's, for a
  * line that leans ([FoundLine.corners]). [paddle] with its [confidence] and
  * [second] are the recognizers' own readings, [second] null when it was not
  * asked. [read] is what [LineReader] made of them, [wide] the box it took when
@@ -118,6 +119,7 @@ data class TraceLine(
     val read: String? = null,
     val wide: List<Int>? = null,
     val doubtful: Boolean? = null,
+    val detector: Boolean? = null,
 ) {
     /** What the pipeline goes on with. */
     val text: String get() = read ?: mlKit.orEmpty()
@@ -138,7 +140,7 @@ data class TraceLine(
     companion object {
         fun of(line: ReadLine) = TraceLine(
             box = (line.found?.box ?: line.box).toTrace(),
-            corners = line.found?.corners?.takeIf { abs(LineReader.angleOf(it)) >= 1 }
+            corners = line.corners?.takeIf { abs(LineReader.angleOf(it)) >= 1 }
                 ?.map { (it * 10).roundToInt() / 10f },
             mlKit = line.found?.mlKit,
             paddle = line.first?.text,
@@ -147,6 +149,7 @@ data class TraceLine(
             read = line.text,
             wide = line.box.toTrace().takeIf { line.found != null && it != line.found.box.toTrace() },
             doubtful = true.takeIf { line.isDoubtful },
+            detector = true.takeIf { line.region != null },
         )
     }
 }

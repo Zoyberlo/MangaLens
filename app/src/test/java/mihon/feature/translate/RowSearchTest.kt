@@ -20,9 +20,22 @@ class RowSearchTest {
     private fun reading(text: String, confidence: Float, first: String = text) =
         CropReading(text, LineReading(first, confidence), LineReading(text, confidence))
 
-    private fun search(ink: List<TextBox>, read: (TextBox) -> CropReading?): RowSearch {
+    private fun search(
+        ink: List<TextBox>,
+        regions: List<TextRegion> = emptyList(),
+        read: (TextBox) -> CropReading?,
+    ): RowSearch {
         val grey = page(ink)
-        return RowSearch(grey, MissedInk(grey), RegressionSet.costs) { boxes, _ -> boxes.map(read) }
+        return RowSearch(grey, MissedInk(grey), RegressionSet.costs, regions) { crops, _ -> crops.map { read(it.box) } }
+    }
+
+    /** What the second finder makes of letters that fill [left] to [right] and [top] to [bottom]. */
+    private fun region(left: Int, top: Int, right: Int, bottom: Int = top + 20): TextRegion {
+        val room = (bottom - top) * 0.15f / 0.7f
+        val (from, to) = left - room to right + room
+        val (above, below) = top - room to bottom + room
+        return TextRegion(listOf(from, above, to, above, to, below, from, below), score = 0.9f)
+            .also { it.textBox shouldBe TextBox(left, top, right, bottom) }
     }
 
     private fun added(lines: List<ReadLine>) = lines.filter { it.found == null }.map { it.text }
@@ -82,5 +95,102 @@ class RowSearchTest {
         // Nothing drawn beside it: a short line of its own
         val alone = letters(100, 80, 13) + letters(100, 106, 3) + letters(100, 132, 13)
         search(alone) { reading("TRACK TEAM. WHAT", 0.95f) }.withWholeRows(lines) shouldBe lines
+    }
+
+    @Test
+    fun `a region of the second finder with no line in it is one, if it reads as text`() {
+        val above = line("ALL OF IT", 100, 80, 244)
+        val ink = letters(100, 80, 9) + letters(100, 106, 4)
+        val missed = region(100, 106, 164)
+        fun linesOf(region: TextRegion, text: String) =
+            search(ink, listOf(region)) { reading(text, 0.9f) }.linesOfRegions(listOf(above))
+
+        val found = linesOf(missed, "WHAT").single()
+        found.text shouldBe "WHAT"
+        found.box shouldBe TextBox(100, 106, 164, 126)
+        found.region shouldBe missed
+        linesOf(missed, "VEARNQ").shouldBeEmpty()
+        // Over a third of it lies under the line above; and one upright, as sounds are drawn
+        linesOf(region(200, 80, 300), "WHAT").shouldBeEmpty()
+        linesOf(region(100, 106, 120, 166), "WHAT").shouldBeEmpty()
+    }
+
+    @Test
+    fun `a region may be the end of a word broken above it`() {
+        val broken = line("PROVOCA-", 100, 80, 224)
+        fun after(text: String) =
+            search(letters(100, 80, 8) + letters(116, 106, 5), listOf(region(116, 106, 192))) {
+                reading(text, 0.7f, first = "?")
+            }.linesOfRegions(listOf(broken)).map { it.text }
+        after("TION!!") shouldBe listOf("TION!!")
+        after("XQTI").shouldBeEmpty()
+    }
+
+    @Test
+    fun `a scrap goes as far as the region round it, not as the lines above and below`() {
+        val lines = listOf(
+            line("THE FIRST ROW", 100, 80, 308),
+            line("TRA", 100, 106, 144),
+            line("THE THIRD ROW", 100, 132, 308),
+        )
+        val ink = letters(100, 80, 13) + letters(100, 106, 10) + letters(100, 132, 13)
+        val whole = search(ink, listOf(region(100, 106, 260))) { reading("TRACK TEAM", 0.95f) }.withWholeRows(lines)
+        whole.map { it.text } shouldBe listOf("THE FIRST ROW", "TRACK TEAM", "THE THIRD ROW")
+        whole[1].box shouldBe TextBox(100, 106, 260, 126)
+    }
+
+    @Test
+    fun `the row of a scrap is cut out as its region leans, and its box ends where the letters do`() {
+        val lines = listOf(
+            line("THE FIRST ROW OF THESE", 60, 80, 412),
+            line("TRA", 100, 106, 144),
+            line("THE THIRD ROW OF THESE", 60, 132, 412),
+        )
+        // Higher on the right, over more rows than the scrap has
+        val leaning = TextRegion(listOf(94f, 106f, 266f, 98f, 268f, 124f, 96f, 132f), score = 0.9f)
+        val grey = page(letters(60, 80, 22) + letters(100, 106, 10) + letters(60, 132, 22))
+        val cut = mutableListOf<RowCrop>()
+        val whole = RowSearch(grey, MissedInk(grey), RegressionSet.costs, listOf(leaning)) { crops, _ ->
+            cut += crops
+            crops.map { reading("TRACK TEAM", 0.95f) }
+        }.withWholeRows(lines)
+
+        whole[1].text shouldBe "TRACK TEAM"
+        whole[1].box shouldBe lines[1].box.union(leaning.textBox)
+        cut.first().corners shouldBe leaning.corners
+    }
+
+    @Test
+    fun `pieces the second finder has as one line are one, with a name no list knows`() {
+        val above = line("THE FIRST ROW IS HERE", 100, 80, 436)
+        val pieces = listOf(line("HIS", 100, 106, 144), line("NAME IS QORVAT", 164, 106, 384))
+        val ink = letters(100, 80, 21) + letters(100, 106, 3) + letters(164, 106, 14)
+        fun joined(regions: List<TextRegion>, text: String) =
+            search(ink, regions) { reading(text, 0.95f) }.withWholeRows(pieces + above)
+
+        val row = joined(listOf(region(100, 106, 384)), "HIS NAME IS QORVAT").first()
+        row.text shouldBe "HIS NAME IS QORVAT"
+        row.box shouldBe TextBox(100, 106, 384, 126)
+        row.found?.mlKit shouldBe "HIS NAME IS QORVAT"
+        // Without the region they are two texts side by side; and what neither piece said is made up
+        joined(emptyList(), "HIS NAME IS QORVAT") shouldBe pieces + above
+        joined(listOf(region(100, 106, 384)), "HIS GAME IS QORVATS") shouldBe pieces + above
+    }
+
+    @Test
+    fun `the second recognizer is spared what the first makes nothing of, or is sure of`() {
+        val looks = mutableListOf<(LineReading?) -> Look>()
+        val grey = page(letters(100, 80, 4))
+        RowSearch(grey, MissedInk(grey), RegressionSet.costs, listOf(region(100, 80, 164))) { crops, look ->
+            looks += look
+            crops.map { null }
+        }.linesOfRegions(emptyList())
+        val look = looks.single()
+        look(LineReading("cYnm", 0.45f)) shouldBe Look.DROP
+        look(LineReading("WHAT", 0.6f)) shouldBe Look.ASK
+        look(LineReading("WHAT", 0.99f)) shouldBe Look.TAKE
+        look(LineReading("QORVAT", 0.99f)) shouldBe Look.ASK
+        look(LineReading("AS.WELL?", 0.99f)) shouldBe Look.ASK
+        look(null) shouldBe Look.ASK
     }
 }

@@ -111,6 +111,16 @@ Used for on-device English text recognition where the bundled ML Kit model
 misreads hand-lettered comic fonts.
 
 --------------------------------------------------------------------------------
+PP-OCRv6 small text detection model (app/src/main/assets/paddle_det.onnx)
+
+From https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx (inference.onnx,
+revision 28fe5895c24fd108c19eb3e8479f4ab385fbfc62), part of PaddleOCR
+(https://github.com/PaddlePaddle/PaddleOCR), Apache License 2.0. Unmodified.
+
+Finds, on the device, lines of English text that ML Kit misses. TextRegions.kt
+turns the model's output into boxes the way PaddleOCR's own code does.
+
+--------------------------------------------------------------------------------
 OpenOCRv2 text recognition model (app/src/main/assets/openocr_rec.onnx)
 
 From https://huggingface.co/Yesianrohn/OpenOCRv2-CPU (ctc/int8/recognizer.onnx),

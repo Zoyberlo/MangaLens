@@ -183,9 +183,10 @@ per reader that has the same word.
 **Why:** no reader is right everywhere, and none is wrong everywhere in the same
 line. On the regression set's 191 blocks, every word right (2026-12-22, the
 app's own code): PaddleOCR alone 149; OpenOCRv2's whole line in place of the
-doubtful ones 166; this 179, and 186 with the rows ML Kit misses. On 53 pages of
-20 titles nothing was tuned on: 1,367 of 1,373 hand-checked lines. The weights hardly matter: on the PC every
-variant tried stayed within 3 blocks and 2 lines.
+doubtful ones 166; this 179, 186 with the rows ML Kit misses, and 187 with the
+second finder (below). On 53 pages of 20 titles nothing was tuned on: 1,366 of
+1,373 hand-checked lines. The weights hardly matter: on the PC every variant tried
+stayed within 3 blocks and 2 lines.
 - **Two word lists.** `english_words.txt` holds "andi", "zo" and "astone", so it
   calls a garble a word. `common_words.txt` (SCOWL to size 60) costs nothing, a
   word only the big list has a little, an unknown one a lot. A name all readers
@@ -210,6 +211,12 @@ variant tried stayed within 3 blocks and 2 lines.
   search takes them for ink and draws the shape round them (a line's first "A"
   stayed visible beside its translation). It runs before the
   bubbles and the grouping, which then see the whole line.
+- **Where the second model is not asked:** a line PaddleOCR is 98.5% sure of when
+  ML Kit reads the same words, a new row it is as sure of when all words are known,
+  a piece of the page it can make nothing of, a line about to be read again wider.
+  Of 122 such lines ML Kit agreed on, the second changed no word; of 48 sure rows it
+  changed 4, two of them for the worse. Under 98.5% it still repairs spaces and "l"
+  for "I" (6 of 75), so don't lower it.
 - **A new row has to prove it is text** (`RowSearch.accepts`): 85% sure, or 60%
   when both models read the same words; no unknown word and a common one. One
   letter alone counts only between two lines and only as "I" or "A".
@@ -240,20 +247,74 @@ variant tried stayed within 3 blocks and 2 lines.
 - It loads when a page's reading starts, not in the reader's warm-up: someone
   who never translates does not pay for it.
 
-**Cost** on the MI 9, debug build, median page against the build before the
-second model: *World God* p6 2.7 → 4.6 s, p25 2.3 → 3.2 s, *Kaze* p8 1.6 → 2.1
-s, p10 2.0 → 2.8 s. Nearly all of it is the two models; the vote takes 6 ms and
+**Cost** (the times since are under "A second finder of lines helps ML Kit") on
+the MI 9, debug build, median page against the build before the second model:
+*World God* p6 2.7 → 4.6 s, p25 2.3 → 3.2 s, *Kaze* p8 1.6 → 2.1 s, p10 2.0 → 2.8 s.
+Nearly all of it is the two models; the vote takes 6 ms and
 the ink search 50 to 200. The APK grew by 20 MB. The rows ML Kit misses add 45 to
 700 ms a page, 1.5 s on the cover (page 2) with its many scraps.
 **ONNX Runtime's memory arena is off** for both models (`lineReaderOptions`):
 every line has another width, and the arena kept the largest buffer of each. Off,
 the app holds about 440 MB after four pages instead of 650, for at most 5% more
 time. Four threads instead of eight gained nothing.
+**Threads,** measured on the MI 9 (2026-12-22), ms a line at widths 128 / 256 / 640:
+PaddleOCR with four threads on one line 19 / 34 / 86, four lines at once with one
+each 10 / 19 / 50. So a page's lines are read four at once, the longest first, and
+a single line by a second session with four threads (`PaddleReader`). OpenOCRv2
+gains nothing from it: its time goes into attention over 1,280 tokens. Cutting its
+19,685 characters to our 102 gains 3 to 7%. Turning off the threads' spinning made a
+page 10% slower, ONNX Runtime's dynamic block size gained nothing.
 **Don't:** go back to taking one reader's whole line, or trust a word because the
 big list has it. Don't let unmasked characters in, or read the second model's
 scores through `OnnxTensor.value`: a batch has 20 MB of them, and the pinned
 buffer is there to avoid two copies. Don't turn the repair back on after the
 vote without scoring it on the new pages.
+
+## A second finder of lines helps ML Kit, and does not replace it
+
+**What** (2026-12-22): PP-OCRv6's small detector runs beside ML Kit on English pages
+(`PaddleTextDetector`). A region of it with less than 30% under ML Kit's lines is
+read, and becomes a line if it passes the same test as a row found by its ink. A
+region that reaches further than a scrap says how far to read it again.
+**Why a helper:** on 126 fresh pages with 2,408 lines it finds 17 that ML Kit with
+our ink search misses, and misses 5 that those find. Alone it gives 166 of the
+set's 191 blocks against 186: it melts tight rows into one and cuts narrow
+columns into words. It is what found "WHAT" of an outlined "WHAT THE" (*World God*
+p25), and the whole third row of the caption on p2.
+**Why not the one tuned on manga** (`Kellenok/PP-OCRv6_manga`): better alone, but
+beside ML Kit it adds 12 lines, not 17, and takes Korean and Japanese sound
+effects for words. The tiny official one adds 15 at half the time.
+- **The region is not the line's box.** It reaches past the letters by 0.15 of its
+  height on every side. `textBox`, without that, is what the grouping, the bubble
+  search and the 30% rule get: measured on the region itself, "IS" on *World God*
+  p36 lay 29% under its own line, and came out double.
+- **Pieces the detector has as one line may be joined** though each is real words
+  ("HIS" and "NAME IS KEIMA KATSURAGI…"), which the row search otherwise takes for two
+  texts side by side. Names no list knows pass when the whole has exactly the
+  letters of the pieces.
+- **A scrap is cut out as its region leans,** and the row's box ends where the
+  region's letters do. As wide as the lines round it, the box took a piece of the
+  bubble's outline, and the bubble lost its shape (DEF-24).
+- **Nothing is enlarged for it** (`RegionReader`), and a band of a long strip goes in
+  whole. Scaled up to 1280 px of height, a few lines selected by hand took 0.9 s, as
+  long as a page, and found nothing more; now 0.1 s.
+- **On long strips it has added nothing so far** (15 strips, 462 lines). It stays on
+  there for 0 to 0.4 s a strip; that is the first thing to drop if strips get slow.
+- **Regions are read after the widening** (`MissedInk`), or a word a line was about
+  to take in becomes a line of its own.
+- **No old rule is gone yet.** Of the rows the ink search used to add, the detector
+  now finds all but two ("HE" on *World God* p19, "HOW'D I PULL" on *Hero* p18).
+- **On the regression set:** 187 of 191 blocks read right (186 before), 183 grouped
+  (182), the fresh pages the same 1,366 of 1,373 lines, no new false block on the 31
+  pages looked at on the phone.
+- **Cost:** 0.65 s a page alone on the MI 9 (four threads, plain CPU), but it runs
+  beside ML Kit and the first reading and is hardly ever waited for. Whole pages of
+  the set, together with the threads above, before → after in seconds: *World God* p2
+  10.0 → 9.0, p6 6.6 → 5.1, p9 5.2 → 4.6, p14 5.8 → 3.9, p20 6.7 → 5.1, p23 2.0 → 2.1,
+  p25 5.2 → 3.6, the *Kaze* p10 spread 7.0 → 6.3. The APK grew by 10 MB, the
+  app's memory after four pages by 35 MB (478 → 512).
+**Don't:** cut a page into tiles (lines double at the seams), resize by the longer
+side (a spread's small captions vanish), or put `box` where `textBox` goes.
 
 ## A letter any recognizer read as a capital is a capital
 
@@ -343,7 +404,9 @@ and drawn larger when the reader zooms in.
 ("назива / ється", DEF-14), breaks after a hyphen only sometimes, and needs a
 whole new layout for every try of a width per line. **Why not again at each
 zoom:** the lines broke differently at every step of a pinch, and the text
-jumped.
+jumped. **Not on the main thread** (2026-12-22): it took up to 0.32 s there, and
+held up a page turn. The plan before stays on screen until the next is ready; the
+originals are laid out after it, for a tap on a block.
 **The rules**, each measured on 979 bubbles and 212 boxes of 62 titles with a
 tested Python version (`TextFitPagesTest` holds the Kotlin to it):
 - margin 3.5% of the shorter side in a bubble, 6% in a box (it has a border), at
@@ -551,7 +614,13 @@ pink, grey or black.
 - **Cost** on the MI 9, debug build, the whole bubble step, before → after: ordinary
   pages 60–80 → 230–460 ms, large scans and strips 220–330 → 550–900 ms, *World
   God*'s cover 0.12 → 1.3 s, the *Kaze* p10 spread 0.07 → 1.8 s (two dozen captions
-  on one black ground). It runs after the reading; beside it is an idea not tried.
+  on one black ground).
+- **On four threads** (2026-12-22): up to eight lines are searched at once and their
+  results taken in one by one, in the old order, since one search spares lines after
+  it; the shapes are the same to the point on all 179 pages. 0.1 s less on
+  a page with many of them, on the MI 9.
+- **Not beside the reading:** on 19 of the set's 23 pages the reading widens, adds or
+  joins lines, and the shapes depend on the lines' boxes. It would be done twice.
 **Don't:** loosen a test for one missed bubble without the 179 pages
 (`BubbleSearchPagesTest`): text over a drawing passes most of them.
 
