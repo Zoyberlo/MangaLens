@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PointF
 import android.graphics.RectF
 import android.text.Layout
 import android.text.StaticLayout
@@ -14,7 +15,13 @@ import android.view.View
 import androidx.core.graphics.withSave
 import mihon.feature.translate.debug.TraceOverlayPainter
 import mihon.feature.translate.debug.TranslationTrace
+import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.hypot
+import kotlin.math.roundToInt
+
+/** How wide a frame is free, left to right, all the way between two heights; null for not at all. */
+private typealias Rows = (top: Float, bottom: Float) -> ClosedFloatingPointRange<Float>?
 
 /**
  * Draws translated text blocks over a manga page. Must be a sibling of the
@@ -135,10 +142,15 @@ class TranslationOverlayView(context: Context) : View(context) {
     /** Called after the user removes a block, with the remaining blocks. */
     var onBlocksChanged: ((List<TranslatedBlock>) -> Unit)? = null
 
-    // Layout of the currently selected block, kept for word hit-testing
+    // Layout of the currently selected block, kept for word hit-testing: its
+    // origin, and the turn it was drawn with around the pivot (a vertical
+    // column), which a touch is turned back by
     private var selectedLayout: StaticLayout? = null
     private var selectedLayoutLeft = 0f
     private var selectedLayoutTop = 0f
+    private var selectedTurn = 0f
+    private var selectedPivotX = 0f
+    private var selectedPivotY = 0f
     private var selectedLayoutText: String = ""
 
     private var imageWidth = 0
@@ -180,6 +192,12 @@ class TranslationOverlayView(context: Context) : View(context) {
     private val selectedBoxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFFFFF3D8.toInt()
         style = Paint.Style.FILL
+    }
+
+    /** Widens a bubble's shape by its drawn outline ([withDrawnOutline]). */
+    private val outlineBandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
     }
 
     /** A bubble's outline in view pixels, rebuilt for each block drawn. */
@@ -239,7 +257,9 @@ class TranslationOverlayView(context: Context) : View(context) {
 
     fun setTranslation(translation: PageTranslation?) {
         blocks.clear()
-        piecesCache.clear()
+        // A page's blocks arrive one by one, each time as a new set: those
+        // already shown keep their fitted texts
+        if (translation == null) clearFitted()
         selectedBlock = null
         clearPhrase(notify = false)
         trace = translation?.debug
@@ -274,11 +294,15 @@ class TranslationOverlayView(context: Context) : View(context) {
             return RectF(topLeft.x, topLeft.y, bottomRight.x, bottomRight.y)
         }
 
-        for (block in blocks) {
-            // In a bubble: its shape, the text in its inner rectangle. Outside
+        val shapes = blocks.map { block -> block.bubble?.let { bubblePoints(it, page, scaleX, scaleY) } }
+        // Bubbles over boxes: a bubble's shape is known to the pixel, a box is
+        // the text's bounds and may reach into the bubble beside it
+        for ((index, block) in blocks.withIndex().sortedBy { shapes[it.index] != null }) {
+            // In a bubble: its shape, the text laid out to it row by row. Outside
             // one: the text's box, a fifth of a line bigger
             val bubble = block.bubble
-            val outline = bubble?.let { bubbleOutline(it, page, scaleX, scaleY) }
+            val shape = shapes[index]
+            val outline = shape?.let(::bubbleOutline)
             val rect: RectF
             val textRect: RectF
             if (bubble != null && outline != null) {
@@ -303,7 +327,19 @@ class TranslationOverlayView(context: Context) : View(context) {
             // translation; untranslated blocks (original-first mode) always
             // show the original
             val text = if (isSelected || block.translatedText.isBlank()) block.sourceText else block.translatedText
-            val drawnRect = drawBlock(canvas, text, rect, textRect, outline, cornerRadius, isSelected, block.confident)
+            val drawnRect = drawBlock(
+                canvas,
+                block,
+                text,
+                rect,
+                textRect,
+                shape?.takeIf { outline != null },
+                obstacles = if (shape != null) emptyList() else obstaclesIn(rect, shapes),
+                sourcePixel = rect.height() / (block.bounds.height() + 2 * block.margin).coerceAtLeast(1),
+                vertical = block.vertical && outline == null,
+                cornerRadius = cornerRadius,
+                isSelected = isSelected,
+            )
             hitRects += drawnRect to block
 
             if (isSelected) {
@@ -421,53 +457,217 @@ class TranslationOverlayView(context: Context) : View(context) {
         icon.draw(canvas)
     }
 
-    /**
-     * [bubble]'s outline in view pixels, in [bubblePath]; null when a point
-     * does not map (the page view is not laid out).
-     */
-    private fun bubbleOutline(bubble: BubbleShape, page: PageCoordinates, scaleX: Float, scaleY: Float): Path? {
+    /** [bubble]'s outline in view pixels, as x, y pairs; null when a point does not map (the page view is not laid out). */
+    private fun bubblePoints(bubble: BubbleShape, page: PageCoordinates, scaleX: Float, scaleY: Float): FloatArray? {
         val points = bubble.outline
         if (points.size < 6) return null
-        bubblePath.rewind()
+        val view = FloatArray(points.size)
         for (i in points.indices step 2) {
             val point = page.sourceToView(points[i] * scaleX, points[i + 1] * scaleY) ?: return null
-            if (i == 0) bubblePath.moveTo(point.x, point.y) else bubblePath.lineTo(point.x, point.y)
+            view[i] = point.x
+            view[i + 1] = point.y
         }
+        return view
+    }
+
+    /** The bubbles among [blocks], drawn as [shapes], whose bounds reach into [rect]. */
+    private fun obstaclesIn(rect: RectF, shapes: List<FloatArray?>): List<Obstacle> =
+        blocks.mapIndexedNotNull { index, block ->
+            val points = shapes[index]?.takeIf { it.reaches(rect) }
+            block.bubble?.let { bubble -> points?.let { Obstacle(bubble, it) } }
+        }
+
+    /** These x, y pairs from [rect]'s top-left corner. */
+    private fun FloatArray.relativeTo(rect: RectF) =
+        FloatArray(size) { i -> this[i] - if (i % 2 == 0) rect.left else rect.top }
+
+    /** Whether the bounds of these x, y pairs overlap [rect]. */
+    private fun FloatArray.reaches(rect: RectF): Boolean {
+        val bounds = RectF(this[0], this[1], this[0], this[1])
+        for (i in 2 until size step 2) bounds.union(this[i], this[i + 1])
+        return RectF.intersects(bounds, rect)
+    }
+
+    /**
+     * The bubble [points] together with its drawn outline, which lies outside
+     * them, as a path to keep a neighbouring box out of.
+     */
+    private fun withDrawnOutline(points: FloatArray, sourcePixel: Float): Path {
+        val shape = Path(bubbleOutline(points))
+        val wider = Path()
+        outlineBandPaint.strokeWidth = 2 * DRAWN_OUTLINE_PX * sourcePixel
+        outlineBandPaint.getFillPath(shape, wider)
+        wider.op(shape, Path.Op.UNION)
+        return wider
+    }
+
+    /** [points] as a closed path, in [bubblePath]. */
+    private fun bubbleOutline(points: FloatArray): Path {
+        bubblePath.rewind()
+        bubblePath.moveTo(points[0], points[1])
+        for (i in 2 until points.size step 2) bubblePath.lineTo(points[i], points[i + 1])
         bubblePath.close()
         return bubblePath
     }
 
     /**
+     * A fitted text: its layout at [textSize], and where the layout's top-left
+     * corner goes in the frame it was fitted to (the drawn rect, or for a
+     * vertical column that rect turned on its side).
+     *
+     * A layout draws and measures with the paint it was built with, so each
+     * fitted text has a paint of its own: with a shared one, a cached layout
+     * would come out in the size of whichever text was fitted last.
+     */
+    private class Placed(val layout: StaticLayout, val textSize: Float, val left: Float, val top: Float)
+
+    private data class PlacedKey(
+        val block: TranslatedBlock,
+        val text: String,
+        val width: Int,
+        val height: Int,
+        val obstacles: List<BubbleShape>,
+    )
+
+    /** A bubble reaching into a box beside it, and its outline in view pixels. */
+    private class Obstacle(val bubble: BubbleShape, val points: FloatArray)
+
+    /**
+     * Fitted texts by block, text and frame size. The overlay is redrawn on
+     * every pan and zoom frame; a pan keeps the size, so only a zoom fits again.
+     */
+    private val placedCache = HashMap<PlacedKey, Placed?>()
+
+    private fun clearFitted() {
+        piecesCache.clear()
+        breaksCache.clear()
+        placedCache.clear()
+    }
+
+    /**
      * Draws one translation and returns the rect it occupies, for touches and
-     * the corner buttons: [rect]. In a bubble [outline] is painted (the
-     * bubble's white inside, its outline left showing) and the text goes in
-     * [textRect], the largest rectangle inside it; outside one the box is
-     * [rect] and so is [textRect]. Opaque either way. The text takes the
-     * largest size, up to [MAX_TEXT_SP], at which its lines fit [textRect]'s
-     * height and its widest word a line, down to a technical floor
+     * the corner buttons: [rect]. Opaque either way.
+     *
+     * In a bubble ([shape], its outline in view pixels, the bubble's white
+     * inside painted with its outline left showing) the text is laid out to the
+     * shape row by row: each line as wide as the bubble is at that line's
+     * height, so an oval's middle rows are used whole. When no size fits that
+     * way it goes in [textRect], the shape's largest inner rectangle. Outside a
+     * bubble the box is [rect], its fill and text kept clear of the
+     * [obstacles], the bubbles reaching into it ([sourcePixel]: a page pixel on
+     * screen); a [vertical] column's text is turned to run along it.
+     *
+     * The text takes the largest size, up to [MAX_TEXT_SP], at which its lines
+     * fit and no word is cut mid-letter, down to a technical floor
      * ([MIN_TEXT_SP]). All in view coordinates, so zooming in refits the text
      * larger.
      */
     private fun drawBlock(
         canvas: Canvas,
+        block: TranslatedBlock,
         text: String,
         rect: RectF,
         textRect: RectF,
-        outline: Path?,
+        shape: FloatArray?,
+        obstacles: List<Obstacle>,
+        sourcePixel: Float,
+        vertical: Boolean,
         cornerRadius: Float,
-        isSelected: Boolean = false,
-        confident: Boolean = true,
+        isSelected: Boolean,
     ): RectF {
         val padding = 3 * density
+        val fill = if (isSelected) selectedBoxPaint else boxPaint
+        val outline = shape?.let(::bubbleOutline)
+        if (outline != null) {
+            // The bubble's own outline frames it; only a guess gets a border
+            canvas.drawPath(outline, fill)
+            if (!block.confident) canvas.drawPath(outline, uncertainBorderPaint)
+        } else {
+            canvas.withSave {
+                obstacles.forEach { clipOutPath(withDrawnOutline(it.points, sourcePixel)) }
+                drawRoundRect(rect, cornerRadius, cornerRadius, fill)
+                drawRoundRect(
+                    rect,
+                    cornerRadius,
+                    cornerRadius,
+                    if (block.confident) borderPaint else uncertainBorderPaint,
+                )
+            }
+        }
+
+        // The frame the text is fitted to: a vertical column's is turned on its side
+        val frameWidth = if (vertical) rect.height() else rect.width()
+        val frameHeight = if (vertical) rect.width() else rect.height()
+        if (placedCache.size > PLACED_CACHE_SIZE) clearFitted()
+        val key = PlacedKey(
+            block,
+            text,
+            frameWidth.roundToInt(),
+            frameHeight.roundToInt(),
+            obstacles.map { it.bubble },
+        )
+        val placed = placedCache.getOrPut(key) {
+            if (shape != null) {
+                val polygon = shape.relativeTo(rect)
+                val body = PointF(textRect.centerX() - rect.left, textRect.centerY() - rect.top)
+                placeInRows(text, rect.width(), rect.height(), body, padding) { top, bottom ->
+                    OverlayTextFit.bandSpan(polygon, top, bottom)
+                } ?: placeInBox(text, textRect.width(), textRect.height(), padding)?.let {
+                    Placed(
+                        it.layout,
+                        it.textSize,
+                        it.left + textRect.left - rect.left,
+                        it.top + textRect.top - rect.top,
+                    )
+                }
+            } else if (obstacles.isNotEmpty() && !vertical) {
+                val bubbles = obstacles.map { it.points.relativeTo(rect) }
+                val body = PointF(rect.width() / 2, rect.height() / 2)
+                placeInRows(text, rect.width(), rect.height(), body, padding) { top, bottom ->
+                    OverlayTextFit.freeSpan(0f..rect.width(), bubbles, top, bottom)
+                } ?: placeInBox(text, frameWidth, frameHeight, padding)
+            } else {
+                placeInBox(text, frameWidth, frameHeight, padding)
+            }
+        } ?: return rect
+
+        val turn = if (vertical) VERTICAL_TURN else 0f
+        val frameLeft = rect.centerX() - frameWidth / 2
+        val frameTop = rect.centerY() - frameHeight / 2
+        if (isSelected) {
+            selectedLayout = placed.layout
+            selectedLayoutLeft = frameLeft + placed.left
+            selectedLayoutTop = frameTop + placed.top
+            selectedLayoutText = text
+            selectedTurn = turn
+            selectedPivotX = rect.centerX()
+            selectedPivotY = rect.centerY()
+        }
+        canvas.withSave {
+            if (outline != null) clipPath(outline) else clipRect(rect)
+            if (turn != 0f) rotate(turn, rect.centerX(), rect.centerY())
+            translate(frameLeft + placed.left, frameTop + placed.top)
+            if (isSelected) {
+                drawPhraseHighlight(this, placed.layout)
+            }
+            placed.layout.draw(this)
+        }
+        return rect
+    }
+
+    /**
+     * [text] in a [width] × [height] box: the largest size at which its lines
+     * fit the height and its widest word a line, so no word is cut mid-letter.
+     */
+    private fun placeInBox(text: String, width: Float, height: Float, padding: Float): Placed? {
         val minTextPx = MIN_TEXT_SP * density
         val pieces = piecesCache.getOrPut(text) { OverlayTextFit.unbreakablePieces(text) }
-        val availableWidth = (textRect.width() - 2 * padding).toInt()
-        val availableHeight = textRect.height() - 2 * padding
-        if (availableWidth <= 0) return rect
+        val availableWidth = (width - 2 * padding).toInt()
+        val availableHeight = height - 2 * padding
+        if (availableWidth <= 0) return null
 
-        // The largest size that still fits: the lines within the height, and
-        // the widest word within a line, so no word is cut mid-letter
-        var layout = buildLayout(text, minTextPx, availableWidth)
+        val paint = TextPaint(textPaint)
+        var layout = buildLayout(text, minTextPx, availableWidth, paint)
         var low = minTextPx
         var high = minOf(MAX_TEXT_SP * density, availableHeight)
         repeat(FIT_SEARCH_STEPS) {
@@ -477,7 +677,7 @@ class TranslationOverlayView(context: Context) : View(context) {
                 high = mid
                 return@repeat
             }
-            val candidate = buildLayout(text, mid, availableWidth)
+            val candidate = buildLayout(text, mid, availableWidth, paint)
             if (candidate.height <= availableHeight) {
                 low = mid
                 layout = candidate
@@ -485,33 +685,160 @@ class TranslationOverlayView(context: Context) : View(context) {
                 high = mid
             }
         }
+        paint.textSize = low
+        return Placed(layout, low, padding, ((height - layout.height) / 2).coerceAtLeast(padding))
+    }
 
-        val fill = if (isSelected) selectedBoxPaint else boxPaint
-        if (outline != null) {
-            // The bubble's own outline frames it; only a guess gets a border
-            canvas.drawPath(outline, fill)
-            if (!confident) canvas.drawPath(outline, uncertainBorderPaint)
+    /**
+     * [text] laid out row by row in a [width] × [height] frame, each line as wide
+     * as [rows] says the frame is free between two heights, at the largest size
+     * that fits; null when even the floor does not, and the caller falls back to
+     * a rectangle.
+     *
+     * The lines are centred on [body]: for a bubble the middle of its inner
+     * rectangle, since its bounding box is pulled aside by a tail. Every row
+     * there is at least as wide as the rectangle, so the text never comes out
+     * smaller than in it. In an uneven shape the frame's middle row may still
+     * hold a larger text, so that is tried too.
+     */
+    private fun placeInRows(
+        text: String,
+        width: Float,
+        height: Float,
+        body: PointF,
+        padding: Float,
+        rows: Rows,
+    ): Placed? {
+        val onBody = fitToRows(text, width, height, body.y, padding, MIN_TEXT_SP * density, rows)
+        val from = onBody?.let { it.textSize + LARGER_TEXT_SP * density } ?: (MIN_TEXT_SP * density)
+        val placed = if (abs(body.y - height / 2) < height * SAME_CENTRE || from > MAX_TEXT_SP * density) {
+            onBody
         } else {
-            canvas.drawRoundRect(rect, cornerRadius, cornerRadius, fill)
-            canvas.drawRoundRect(rect, cornerRadius, cornerRadius, if (confident) borderPaint else uncertainBorderPaint)
+            fitToRows(text, width, height, height / 2, padding, from, rows) ?: onBody
         }
-        val textLeft = textRect.left + padding
-        val textTop = textRect.top + ((textRect.height() - layout.height) / 2).coerceAtLeast(padding)
-        if (isSelected) {
-            selectedLayout = layout
-            selectedLayoutLeft = textLeft
-            selectedLayoutTop = textTop
-            selectedLayoutText = text
+        return placed?.let { alignLines(it, text, width, padding, body.x, rows) }
+    }
+
+    /**
+     * [placed] with each line moved towards column [axis], as far as its row
+     * allows ([OverlayTextFit.alignedSpan]). Same size, same line ends.
+     */
+    private fun alignLines(
+        placed: Placed,
+        text: String,
+        width: Float,
+        padding: Float,
+        axis: Float,
+        rows: Rows,
+    ): Placed {
+        val layout = placed.layout
+        val spans = (0 until layout.lineCount).map { line ->
+            val span = rows(placed.top + layout.getLineTop(line), placed.top + layout.getLineBottom(line))
+                ?: return placed
+            val room = (span.start + padding)..(span.endInclusive - padding)
+            // A pixel or two over the text, or rounding the indents would push its last word down
+            val aligned = OverlayTextFit.alignedSpan(room, ceil(layout.getLineMax(line)) + 2, axis)
+            (aligned.start - padding)..(aligned.endInclusive + padding)
         }
-        canvas.withSave {
-            clipRect(textRect)
-            translate(textLeft, textTop)
-            if (isSelected) {
-                drawPhraseHighlight(this, layout)
+        val moved = indentedLayout(text, spans, (width - 2 * padding).toInt(), padding, layout.paint) ?: return placed
+        val sameLines = moved.lineCount == layout.lineCount &&
+            (0 until layout.lineCount).all { moved.getLineEnd(it) == layout.getLineEnd(it) }
+        return if (sameLines) Placed(moved, placed.textSize, placed.left, placed.top) else placed
+    }
+
+    /**
+     * [text] in [width] pixels from the frame's [padding] on, line `i` centred
+     * in the `i`-th of [spans] (in the frame's pixels) with a [padding] kept
+     * on each side; null when a line has no room at all.
+     */
+    private fun indentedLayout(
+        text: String,
+        spans: List<ClosedFloatingPointRange<Float>>,
+        width: Int,
+        padding: Float,
+        paint: TextPaint,
+    ): StaticLayout? {
+        val left = IntArray(spans.size) { ceil(spans[it].start).toInt().coerceAtLeast(0) }
+        val right = IntArray(spans.size) {
+            ceil(width + 2 * padding - spans[it].endInclusive).toInt().coerceAtLeast(0)
+        }
+        if (spans.indices.any { width - left[it] - right[it] < 1 }) return null
+        return StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
+            .setAlignment(Layout.Alignment.ALIGN_CENTER)
+            .setIncludePad(false)
+            .setIndents(left, right)
+            .build()
+    }
+
+    /** The largest size, [from] up, at which [text] fits [rows] centred on height [centre]; null when [from] does not. */
+    private fun fitToRows(
+        text: String,
+        width: Float,
+        height: Float,
+        centre: Float,
+        padding: Float,
+        from: Float,
+        rows: Rows,
+    ): Placed? {
+        val paint = TextPaint(textPaint)
+        var best = rowsAt(text, from, width, height, centre, padding, paint, rows) ?: return null
+        var low = from
+        var high = MAX_TEXT_SP * density
+        repeat(FIT_SEARCH_STEPS) {
+            if (high - low < 0.5f) return@repeat
+            val mid = (low + high) / 2
+            val candidate = rowsAt(text, mid, width, height, centre, padding, paint, rows)
+            if (candidate != null) {
+                low = mid
+                best = candidate
+            } else {
+                high = mid
             }
-            layout.draw(this)
         }
-        return rect
+        paint.textSize = best.textSize
+        return best
+    }
+
+    /**
+     * [text] at [textSize], its lines centred on height [centre] and each
+     * indented to the width [rows] gives it; null when a line has none, falls
+     * outside the frame, or a word is cut mid-letter.
+     * How many lines there are depends on the widths, and the widths on how
+     * many lines are centred, so it lays out again until the lines fit the rows
+     * they were given.
+     */
+    private fun rowsAt(
+        text: String,
+        textSize: Float,
+        width: Float,
+        height: Float,
+        centre: Float,
+        padding: Float,
+        paint: TextPaint,
+        rows: Rows,
+    ): Placed? {
+        paint.textSize = textSize
+        val metrics = paint.fontMetricsInt
+        val lineHeight = (metrics.descent - metrics.ascent).toFloat()
+        val layoutWidth = (width - 2 * padding).toInt()
+        if (layoutWidth <= 0 || lineHeight <= 0f) return null
+        val breaks = breaksCache.getOrPut(text) { OverlayTextFit.lineBreaks(text) }
+        var lines = 1
+        repeat(SHAPE_PASSES) {
+            val top = centre - lines * lineHeight / 2
+            if (top < padding || top + lines * lineHeight > height - padding) return null
+            val spans = (0 until lines).map { line ->
+                rows(top + line * lineHeight, top + (line + 1) * lineHeight) ?: return null
+            }
+            val layout = indentedLayout(text, spans, layoutWidth, padding, paint) ?: return null
+            // Fewer lines than rows still sit in rows measured for them
+            if (layout.lineCount <= lines) {
+                val cut = (0 until layout.lineCount - 1).any { layout.getLineEnd(it) !in breaks }
+                return if (cut) null else Placed(layout, textSize, padding, top)
+            }
+            lines = layout.lineCount
+        }
+        return null
     }
 
     private fun drawPhraseHighlight(canvas: Canvas, layout: StaticLayout) {
@@ -520,8 +847,11 @@ class TranslationOverlayView(context: Context) : View(context) {
         val startLine = layout.getLineForOffset(phraseStart)
         val endLine = layout.getLineForOffset(end - 1)
         for (line in startLine..endLine) {
-            val left = if (line == startLine) layout.getPrimaryHorizontal(phraseStart) else layout.getLineLeft(line)
-            val right = if (line == endLine) layout.getPrimaryHorizontal(end) else layout.getLineRight(line)
+            // From the characters, not getLineLeft / getLineRight: those leave
+            // out the indents a line laid out to a bubble has
+            val lineLeft = layout.getPrimaryHorizontal(layout.getLineStart(line))
+            val left = if (line == startLine) layout.getPrimaryHorizontal(phraseStart) else lineLeft
+            val right = if (line == endLine) layout.getPrimaryHorizontal(end) else lineLeft + layout.getLineMax(line)
             canvas.drawRoundRect(
                 RectF(
                     minOf(left, right),
@@ -542,15 +872,18 @@ class TranslationOverlayView(context: Context) : View(context) {
      */
     private val piecesCache = HashMap<String, List<String>>()
 
+    /** Each drawn text's allowed line ends ([OverlayTextFit.lineBreaks]). */
+    private val breaksCache = HashMap<String, Set<Int>>()
+
     /** Width of the widest piece a line keeps whole, at [textSize]. */
     private fun widestPiece(pieces: List<String>, textSize: Float): Float {
         textPaint.textSize = textSize
         return pieces.maxOfOrNull { textPaint.measureText(it) } ?: 0f
     }
 
-    private fun buildLayout(text: String, textSize: Float, width: Int): StaticLayout {
-        textPaint.textSize = textSize
-        return StaticLayout.Builder.obtain(text, 0, text.length, textPaint, width.coerceAtLeast(1))
+    private fun buildLayout(text: String, textSize: Float, width: Int, paint: TextPaint): StaticLayout {
+        paint.textSize = textSize
+        return StaticLayout.Builder.obtain(text, 0, text.length, paint, width.coerceAtLeast(1))
             .setAlignment(Layout.Alignment.ALIGN_CENTER)
             .setIncludePad(false)
             .build()
@@ -596,9 +929,19 @@ class TranslationOverlayView(context: Context) : View(context) {
      * text via layout hit-testing. Returns null when the touch misses the
      * text (padding, gaps between lines).
      */
-    private fun wordRangeAt(x: Float, y: Float): IntRange? {
+    private fun wordRangeAt(viewX: Float, viewY: Float): IntRange? {
         val layout = selectedLayout ?: return null
         val text = selectedLayoutText
+        // A turned column was drawn rotated about its centre: turn the touch back
+        var x = viewX
+        var y = viewY
+        if (selectedTurn != 0f) {
+            val angle = Math.toRadians(selectedTurn.toDouble())
+            val dx = viewX - selectedPivotX
+            val dy = viewY - selectedPivotY
+            x = selectedPivotX + (dx * kotlin.math.cos(angle) + dy * kotlin.math.sin(angle)).toFloat()
+            y = selectedPivotY + (-dx * kotlin.math.sin(angle) + dy * kotlin.math.cos(angle)).toFloat()
+        }
         val localY = (y - selectedLayoutTop).toInt()
         if (localY < 0 || localY > layout.height) return null
         val line = layout.getLineForVertical(localY)
@@ -703,6 +1046,27 @@ class TranslationOverlayView(context: Context) : View(context) {
 
         // From 1 to 40 sp in under half a pixel at any density
         private const val FIT_SEARCH_STEPS = 9
+
+        // Lay-outs of one size before its lines fit the rows measured for them
+        private const val SHAPE_PASSES = 6
+
+        // How far out a bubble's drawn outline reaches from its shape, in page
+        // pixels: the 2 the shape is pulled in, and a line about 4 thick
+        private const val DRAWN_OUTLINE_PX = 6
+
+        // Closer than this share of the height, a bubble's two centres are one
+        private const val SAME_CENTRE = 0.02f
+
+        // The bounding box's middle has to win by this much to be worth a second fit
+        private const val LARGER_TEXT_SP = 0.5f
+
+        private const val PLACED_CACHE_SIZE = 256
+
+        // A vertical column's translation runs bottom to top, its letters
+        // turned counter-clockwise, as the originals in the set are lettered
+        // (page 6). One direction for every column: the recognizer's line
+        // angle is not carried this far. The owner's call, 2026-12-22
+        private const val VERTICAL_TURN = -90f
         private const val ICON_SCALE = 0.62f
         private const val SPIN_PERIOD_MS = 1000L
         private const val SPIN_SWEEP_DEGREES = 100f

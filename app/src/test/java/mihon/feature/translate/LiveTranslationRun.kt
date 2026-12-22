@@ -28,6 +28,9 @@ class LiveTranslationRun {
     fun `translate the set through the provider and store the answers`() {
         val provider = System.getProperty("translation.live")
         val stored = mutableListOf<StoredTranslation>()
+        // -PtranslationMissing: leave the answers already stored as they are
+        val known = StoredTranslations.load(RegressionSet.storedTranslations)
+            .takeIf { System.getProperty("translation.missing") == "true" }
         val today = LocalDate.now().toString()
         RegressionSet.fixtures.forEach { (name, trace) ->
             val from = TranslationSourceLanguage.valueOf(trace.language).langCode
@@ -40,6 +43,8 @@ class LiveTranslationRun {
                 .map { OcrText.normalizeForTranslation(it.text) }
                 .filter { it.isNotEmpty() }
                 .distinct()
+                .minus(known?.of(provider, from, RegressionSet.TARGET)?.keys.orEmpty())
+            if (texts.isEmpty()) return@forEach
             val answers = translator.translatePage(texts)
             texts.zip(answers).forEach { (text, answer) ->
                 if (answer !=

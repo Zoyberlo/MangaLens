@@ -107,6 +107,17 @@ object OcrLayout {
     }
 
     /**
+     * Whether [lines] are lettering set vertically: each stands on its side, at
+     * least [OcrText.VERTICAL_LINE_ASPECT] times taller than wide, and holds a
+     * few letters. One letter or a "!" can be that narrow too; a word laid
+     * flat never is. The overlay turns such a block's translation along it.
+     */
+    fun isVerticalLettering(lines: List<TextItem>): Boolean = lines.isNotEmpty() && lines.all { line ->
+        line.box.height >= line.box.width * OcrText.VERTICAL_LINE_ASPECT &&
+            line.text.count(Char::isLetterOrDigit) >= MIN_VERTICAL_LETTERS
+    }
+
+    /**
      * Whether two lines outside bubbles can be lines of one block, box to box:
      * heights within [MAX_HEIGHT_RATIO]; on one row with at most a word's gap,
      * or stacked less than [VERTICAL_GAP_RATIO] of a line apart on a shared
@@ -311,6 +322,9 @@ object OcrLayout {
 
     /** Stacked lines further apart than this many lines are two blocks. */
     const val VERTICAL_GAP_RATIO = 0.9f
+
+    /** A line on its side holds at least this many letters or digits to count as vertical lettering. */
+    private const val MIN_VERTICAL_LETTERS = 3
 
     /** Lines whose heights differ more than this are two blocks: a caption and its heading. */
     const val MAX_HEIGHT_RATIO = 1.6f

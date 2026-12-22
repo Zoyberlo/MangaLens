@@ -201,6 +201,25 @@ object OcrText {
     const val VERTICAL_LINE_ASPECT = 3
 
     /**
+     * [paddle]'s reading with every capital [mlKit] saw, when the two read the
+     * same letters. PaddleOCR returns some of a comic font's capitals in lower
+     * case ("you" for "YOU", "ThE" for "THE"), and ML Kit now and then too
+     * ("YOu"), so a letter either one read as a capital is one. Without it "you
+     * MIGHT" had too few capitals to be taken for shouting, stayed as it was
+     * ([normalizeForTranslation]) and came back as "ти МОЖЕШ".
+     */
+    fun withCapitalsOf(mlKit: String, paddle: String): String {
+        val letters = mlKit.filter(Char::isLetter)
+        if (!letters.equals(paddle.filter(Char::isLetter), ignoreCase = true)) return paddle
+        var next = 0
+        return buildString(paddle.length) {
+            for (c in paddle) {
+                append(if (c.isLetter() && letters[next++].isUpperCase()) c.uppercaseChar() else c)
+            }
+        }
+    }
+
+    /**
      * Comic lettering is typically all-caps and hard-wrapped, both of which
      * badly degrade machine translation. Rejoin hyphenated line breaks,
      * collapse whitespace, and convert shouty text to sentence case.

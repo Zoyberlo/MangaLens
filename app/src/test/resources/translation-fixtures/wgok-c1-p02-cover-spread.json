@@ -51,7 +51,7 @@
     {"lines":[19],"box":[1704,1157,1778,1176],"text":"comics","repaired":null,"confident":true,"translation":"комікси","dropped":null},
     {"lines":[20,21,22,23,24],"box":[1840,720,1995,771],"text":"LARGE FINANCIAL GROUP. CRET DOES THIS RUDE ANDE HAUGHTY GIRL HIDE?","repaired":"LARGE FINANCIAL GROUP. CRIT DOES THIS RUDE ANDE HAUGHTY GIRL HIDE?","confident":true,"translation":"Велика фінансова група. Чи приховує критику ця груба та гордовита дівчина?","dropped":null}
   ],
-  "bubbleVersion": 1,
+  "bubbleVersion": 2,
   "bubbles": [],
   "bubbleOf": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
   "inkBetween": [],

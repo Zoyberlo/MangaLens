@@ -27,6 +27,33 @@ class OcrLayoutTest {
         TextItem(text, line(left, top, width, height))
 
     @Nested
+    inner class VerticalLettering {
+
+        @Test
+        fun `a column of words on its side is vertical`() {
+            OcrLayout.isVerticalLettering(listOf(item("A NOTICE FOR THOSE", 5, 514, width = 22, height = 766))) shouldBe
+                true
+        }
+
+        @Test
+        fun `a narrow letter or mark standing alone is not`() {
+            OcrLayout.isVerticalLettering(listOf(item("!!", 0, 0, width = 8, height = 30))) shouldBe false
+        }
+
+        @Test
+        fun `a block with one flat line is not`() {
+            OcrLayout.isVerticalLettering(
+                listOf(item("A NOTICE FOR THOSE", 5, 514, width = 22, height = 766), item("SERIES", 40, 514)),
+            ) shouldBe false
+        }
+
+        @Test
+        fun `a tall line not three times its width is not`() {
+            OcrLayout.isVerticalLettering(listOf(item("WORD", 0, 0, width = 30, height = 80))) shouldBe false
+        }
+    }
+
+    @Nested
     inner class CanJoin {
 
         @Test

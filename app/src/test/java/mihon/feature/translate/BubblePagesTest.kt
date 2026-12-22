@@ -1,5 +1,7 @@
 package mihon.feature.translate
 
+import io.kotest.assertions.withClue
+import io.kotest.matchers.ints.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.shouldBe
 import mihon.feature.translate.debug.FixtureJson
 import mihon.feature.translate.debug.TranslationTrace
@@ -42,6 +44,8 @@ class BubblePagesTest {
     fun `detect the bubbles on the local page images`() {
         assumeTrue(pages.isNotEmpty(), "no page images in ${RegressionSet.pageFolder.path}")
         val out = File("build/reports/bubbles").apply { mkdirs() }
+        var foundWhole = 0
+        var falseBubbles = 0
         val report = buildString {
             var expectedTotal = 0
             var inBubble = 0
@@ -142,9 +146,18 @@ class BubblePagesTest {
             misses.forEach { appendLine("    $it") }
             appendLine("Put in a bubble though outside one:")
             wrong.forEach { appendLine("    $it") }
+            foundWhole = found
+            falseBubbles = wrong.size
         }
         println(report)
         File("build/reports/translation-bubbles.txt").writeText(report)
+        // A ratchet: a detector change may not lose a real bubble or add a false one
+        withClue("bubble blocks found whole; see build/reports/translation-bubbles.txt") {
+            foundWhole shouldBeGreaterThanOrEqual MIN_FOUND_WHOLE
+        }
+        withClue("blocks outside bubbles put in one; see build/reports/translation-bubbles.txt") {
+            falseBubbles shouldBe MAX_FALSE_BUBBLES
+        }
     }
 
     @Test
@@ -157,6 +170,14 @@ class BubblePagesTest {
             FixtureJson.decodeFromString(TranslationTrace.serializer(), refreshed.toFixtureJson()) shouldBe refreshed
             file.writeText(refreshed.toFixtureJson())
         }
+    }
+
+    private companion object {
+        /** Hand-marked bubble blocks the detector must find whole (of 112), 2026-12-22. */
+        const val MIN_FOUND_WHOLE = 102
+
+        /** Blocks outside bubbles it may put in one. */
+        const val MAX_FALSE_BUBBLES = 0
     }
 
     private fun render(image: BufferedImage, trace: TranslationTrace, boxes: List<TextBox>, ink: PageInk, file: File) {

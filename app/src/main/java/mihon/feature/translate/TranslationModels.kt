@@ -119,6 +119,8 @@ data class RecognizedBlock(
     val bubble: BubbleShape? = null,
     /** See [TranslatedBlock.margin]. */
     val margin: Int = 0,
+    /** See [TranslatedBlock.vertical]. */
+    val vertical: Boolean = false,
 )
 
 /**
@@ -147,6 +149,11 @@ data class TranslatedBlock(
     val bubble: BubbleShape? = null,
     /** Outside a bubble: how far the drawn box reaches past [bounds], about a fifth of a line. */
     val margin: Int = 0,
+    /**
+     * The original is lettered on its side (`OcrLayout.isVerticalLettering`):
+     * outside a bubble the overlay turns the translation to run along it.
+     */
+    val vertical: Boolean = false,
 )
 
 /**

@@ -182,6 +182,9 @@ effect `THE'`, and the page got a box with a dot.
 - rejoins hyphenated line breaks (`IMPRES- SION` → `IMPRESSION`),
 - collapses whitespace,
 - converts SHOUTY ALL-CAPS lettering to sentence case (>80% uppercase letters).
+  PaddleOCR's lower-case misreadings ("you MIGHT") are put right before this,
+  when its reading is chosen: a letter ML Kit read as a capital stays one
+  (`OcrText.withCapitalsOf`).
 
 Comic lettering is all-caps, and machine translation of all-caps text drops or
 invents words. Do not remove this step.
@@ -316,31 +319,53 @@ found by flood fill, before any model").
   the side is on a panel's background.
 - The shape: the bubble eroded by 2 px (so its outline stays visible when
   painted), traced and simplified to a polygon, plus its largest upright
-  inner rectangle.
+  inner rectangle (the overlay's fallback, and the text-overflow test).
+- Its text's rows fit inside it: text over 1.2× as tall as the inner
+  rectangle runs across the shape, as over the white of a sound effect's
+  letter, and is in no bubble.
 - Between two lines outside bubbles, **ink** is a chain of pixels unlike both
   lines' backgrounds crossing the gap from side to side: a panel border or a
   bubble's outline.
-- Cost on the phone (debug build, 2026-12-21): 133–161 ms per full page warm,
-  about 700 ms on the first call after the app starts.
+- Cost on the phone (debug build), per full page: 133–161 ms warm and about
+  700 ms on the first call on the earlier phone (2026-12-21); 80–110 ms and
+  200–300 ms on the MI 9 (2026-12-22).
 
 On the regression set it finds 102 of the 112 hand-marked bubble blocks whole,
-and one false positive; the misses are in `defects.md` (DEF-15).
+with no false positive since detector version 2; the misses are in
+`defects.md` (DEF-15). `BubblePagesTest` fails if that falls.
 
 ## Overlay behavior
 
 - Box positions come from `PageCoordinates.sourceToView`, so they track pan/zoom.
-- **In a bubble, the bubble is painted:** its shape, opaque white, with the
-  text laid out in its largest inner rectangle (an oval's corners are outline
-  and art, so the bounding box would spill over them). The bubble's own outline
-  frames it; only an uncertain reading gets the amber border.
+- **In a bubble, the bubble is painted:** its shape, opaque white. The text is
+  laid out to the shape **row by row** (since 2026-12-22): each line is as wide
+  as the bubble at that line's height, minus a padding (`OverlayTextFit.bandSpan`,
+  `StaticLayout` indents per line). The middle rows of an oval are used whole,
+  and both arms of an L-shaped fill. The lines then move towards one axis, as
+  far as their rows allow (`alignedSpan`). When no size fits that way, the text goes
+  in the shape's largest inner rectangle. The bubble's own outline frames it;
+  only an uncertain reading gets the amber border.
+- **Vertical columns are turned:** a block outside bubbles whose every line
+  stands on its side, at least 3× taller than wide with three or more letters
+  (`OcrLayout.isVerticalLettering`, `TranslatedBlock.vertical`), is laid out
+  along the column and drawn turned 90° counter-clockwise, reading bottom to
+  top like the originals in the set (the owner's choice, 2026-12-22; one
+  direction for every column). Word picking turns the touch back the same way.
+  Ordinary boxes never turn.
 - **Outside a bubble, a box covers its text:** the block's OCR bounds plus a
   fifth of a line (`TranslatedBlock.margin`), opaque, with a thin border. It
   never widens, grows or moves further (the owner's rule, 2026-12-21: the
   picture comes first).
+- Bubbles are drawn over boxes. A box a neighbouring bubble reaches into keeps
+  its text to the rows the bubble leaves free (`OverlayTextFit.freeSpan`).
 - Taps, selection and the corner buttons use the drawn area: the bubble's
   bounding box, or the box with its margin.
+- Fitted layouts are cached by block, text and frame size: a pan reuses them,
+  a zoom fits again.
 - Text size is chosen by binary search: the **largest** size up to 40sp at
-  which the lines fit the text area's height **and its widest word fits a line**
+  which the lines fit the text area's height **and no word is cut**: in a box
+  its widest word fits a line; in a bubble every line ends where a line may
+  break (`OverlayTextFit.lineBreaks`)
   (`OverlayTextFit.fitsLine`), down to a 1sp floor that only keeps the size
   above zero. The owner zooms in to read small text: in paged mode the box is
   mapped through the zoomed view on every frame, so the text refits larger; in
@@ -443,7 +468,8 @@ Google alone, not the Auto chain's fallbacks.
 ## Caching
 
 Two layers in `TextTranslator`: an in-memory LRU (1000 entries) and a 4 MB
-`DiskLruCache` in `cacheDir/translations` (key = SHA-1 of `from:to:text`). The disk
+`DiskLruCache` in `cacheDir/translations` (key = SHA-1 of `from:to:text`, the
+text as sent, case included). The disk
 layer makes re-reading a chapter instant and offline. Region OCR itself is not
 cached — only text→translation pairs. An answer with no letters is never stored,
 and one stored before that rule (the "." for `THE'`) counts as a miss and is

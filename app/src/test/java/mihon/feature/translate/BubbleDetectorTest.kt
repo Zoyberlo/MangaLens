@@ -1,6 +1,7 @@
 package mihon.feature.translate
 
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -145,6 +146,40 @@ class BubbleDetectorTest {
         }
         val bubble = BubbleDetector.detect(luma, lines).bubbles.single()
         bubble.outline.chunked(2).filterNot { (x, y) -> inside(x, y) }.shouldBeEmpty()
+    }
+
+    @Test
+    fun `text running across a slanted white stroke is in no bubble`() {
+        // The white inside a sound effect's slanted letter, outlined like a
+        // bubble: two lines cross it, taller than any upright rectangle in it
+        fun axis(y: Int) = 80 + (y - 40) * 3 / 4
+        val stroke = { x: Int, y: Int ->
+            val off = kotlin.math.abs(x - axis(y))
+            when {
+                y in 40..200 && off <= 40 -> white
+                y in 37..203 && off <= 43 -> black
+                else -> null
+            }
+        }
+        val lines = listOf(TextBox(110, 83, 170, 117), TextBox(110, 123, 170, 157))
+        val notes = mutableListOf<String>()
+        BubbleDetector.debug = { notes += it }
+        val ink = try {
+            BubbleDetector.detect(page(extra = stroke), lines)
+        } finally {
+            BubbleDetector.debug = null
+        }
+        ink.bubbleOf shouldBe listOf(null, null)
+        // Turned down by this rule, not by another one
+        notes.filter { "text overflows" in it }.shouldNotBeEmpty()
+    }
+
+    @Test
+    fun `text overflow is measured across the rows`() {
+        val horizontal = listOf(TextBox(0, 0, 100, 20), TextBox(0, 25, 100, 45))
+        BubbleDetector.textOverflow(horizontal, TextBox(0, 0, 100, 45), TextBox(0, 0, 60, 50)) shouldBe 0.9
+        val vertical = listOf(TextBox(0, 0, 20, 100), TextBox(25, 0, 45, 100))
+        BubbleDetector.textOverflow(vertical, TextBox(0, 0, 45, 100), TextBox(0, 0, 30, 60)) shouldBe 1.5
     }
 
     @Test

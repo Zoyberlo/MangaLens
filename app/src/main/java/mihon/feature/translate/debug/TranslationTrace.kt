@@ -93,6 +93,7 @@ data class TraceLine(val box: List<Int>, val mlKit: String, val paddle: String? 
      */
     val text: String get() = paddle
         ?.takeIf { OcrText.prefersPaddleReading(mlKit, it, box[2] - box[0], box[3] - box[1]) }
+        ?.let { OcrText.withCapitalsOf(mlKit, it) }
         ?: mlKit
 }
 

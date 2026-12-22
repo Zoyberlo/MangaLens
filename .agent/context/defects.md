@@ -397,7 +397,11 @@ translation. The page came from the app's `cache/chapter_cache/images`.
       - Kaze p10 #12: soft white glow, no outline.
     - One false positive: on *World God* p25 the white gaps in a "Z" sound
       effect read as a bubble around lines 39–40 (painted on the phone, amber
-      for an uncertain reading).
+      for an uncertain reading). Rejected since 2026-12-22 (detector version
+      2): its text is 1.33× as tall as the shape's inner rectangle, and real
+      bubbles reach 1.05. Hits stay 102 of 112; false positives 0.
+      `BubblePagesTest` now fails if hits drop below 102 or a false one
+      returns.
     - A model detector would be judged on these 10 misses (9%).
   - **Still not grouped, 18 blocks, all marked `knownFailure: "DEF-15"`:**
     - the 6 bubble pairs above;
@@ -408,9 +412,14 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   - **On the phone** (debug build, before/after screenshots of p25 paged,
     zoomed and long strip, p6, Kaze p8, a Hero strip): bubbles keep their
     outline and no English shows through.
-    - Narrow bubbles get small text: Kaze p08 "THIS GUY," has a 40×84 px
-      inner rectangle.
-    - Page 6's vertical side columns get narrow boxes of tiny text.
+    - Narrow bubbles got small text, and page 6's side columns tiny text.
+      **Since 2026-12-22** text is laid out to the bubble row by row and side
+      columns are turned (`decisions.md`): larger text in most bubbles of the
+      four pages shot, the columns readable. A long word still sets the size in
+      a narrow bubble ("хлопець,": soft hyphens are the queue's item).
+    - Page 25's narration, one block without the false "Z" bubble, covered the
+      bubble beside it. Bubbles are drawn over boxes now and the box's text
+      keeps clear.
   - **Not done here:** "OUS 3D" (still never recognized), "WOLVED", rejoining
     split words (DEF-19), the second detector.
 - **Status:** partly addressed (the bubble grouping), awaiting owner review.
@@ -477,6 +486,31 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   repair should go on 3–4 letter tokens.
 - **Status:** fixed (2026-12-21, JVM tests and the regression set: text on
   pages 19, 29 and 41 up, the halves on pages 8, 14 and 41 kept).
+
+### DEF-20 — A tap on a translated block also turns the page (2026-12-22)
+
+- **What:** in paged mode a tap on a bubble or box in a side tap zone turns the
+  page, so the block can't be selected there; in the middle it selects the
+  block and opens the reader menu too. Long strip not checked.
+- **Evidence:** the MI 9, *World God* page 6, tap zones at Default: a tap on
+  "Вааа, але без цього…" and on a side column went to the next page. With tap
+  zones Disabled the same tap selects.
+- **Where it goes wrong:** `Pager.dispatchTouchEvent` (upstream) hands every
+  event to its gesture detector, also one the overlay consumed.
+- **Files a fix would touch:** `Pager.kt` (upstream: skip the detector for a
+  touch the overlay took) and the overlay. It touches page turning: ask first.
+- **Status:** open.
+
+### DEF-21 — Sentence case takes the capital off names (2026-12-22)
+
+- **What:** `OcrText.normalizeForTranslation` lowers every word but a
+  sentence's first: "MY NAME IS ELSEA DE LUTE IRMA" is sent as "…elsea de lute
+  irma", and Google returns "elsesa de lute irma" in Latin letters; "WHO THE
+  HELL IS HAIJI" gives "хайдзі".
+- **Evidence:** *World God* page 25, *Kaze* Ch.6 page 8, on the MI 9.
+- **A fix to weigh:** keep a capital on words the dictionary doesn't know. A
+  misread word would get one too, so score it on the set.
+- **Status:** open.
 
 ### DEF-16 — One junk block shows "." and holds up the whole page for ~10 s (2026-12-20)
 

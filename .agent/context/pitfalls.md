@@ -48,8 +48,10 @@ happened, then how to avoid it.
    and the project's `.gradle/` locks: the second waits on a lock or times out,
    or one deletes outputs the other is packaging. **Avoid:** before a Gradle run,
    check «In progress» in [`defects.md`](./defects.md) for another agent in the
-   same folder, and run one build at a time. A separate git worktree is a
-   separate folder and does not collide.
+   same folder, and run one build at a time. A separate git worktree has its own
+   `build/`, but still shares the build cache in `~/.gradle/caches`: two builds
+   at once, one in a worktree, ended one of them with "Timeout waiting to lock
+   Build cache" after six minutes (2026-12-22). Run them one after the other.
 
 ## Upstream
 

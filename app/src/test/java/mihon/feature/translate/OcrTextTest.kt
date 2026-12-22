@@ -428,5 +428,33 @@ class OcrTextTest {
             // An I or a J is taller than wide, but not three times
             OcrText.prefersPaddleReading("J", "J", width = 12, height = 22) shouldBe true
         }
+
+        @Test
+        fun `a letter either recognizer read as a capital is one`() {
+            // The World God Only Knows Ch.1: pages 26, 25, 41, 54
+            OcrText.withCapitalsOf(mlKit = "YOU", paddle = "you") shouldBe "YOU"
+            OcrText.withCapitalsOf(mlKit = "GO BUYA", paddle = "Go BUY A") shouldBe "GO BUY A"
+            OcrText.withCapitalsOf(mlKit = "YOu!!", paddle = "yOU!!") shouldBe "YOU!!"
+            OcrText.withCapitalsOf(mlKit = "IVE BEEN", paddle = "I've been") shouldBe "I'VE BEEN"
+        }
+
+        @Test
+        fun `different letters keep PaddleOCR's reading as it is`() {
+            OcrText.withCapitalsOf(mlKit = "GOb", paddle = "God") shouldBe "God"
+            OcrText.withCapitalsOf(mlKit = "1SN'T MUuCH", paddle = "Isn't much") shouldBe "Isn't much"
+        }
+
+        @Test
+        fun `lettering in lower case stays in lower case`() {
+            OcrText.withCapitalsOf(mlKit = "Comics", paddle = "comics") shouldBe "Comics"
+            OcrText.withCapitalsOf(mlKit = "see you", paddle = "see you") shouldBe "see you"
+        }
+
+        @Test
+        fun `a misread case no longer keeps a bubble shouting`() {
+            val read = OcrText.withCapitalsOf(mlKit = "YOU", paddle = "you") + " MIGHT"
+            OcrText.normalizeForTranslation(read) shouldBe "You might"
+            OcrText.normalizeForTranslation("you MIGHT") shouldBe "you MIGHT"
+        }
     }
 }

@@ -41,7 +41,10 @@ system `java` is 17, see [`context/pitfalls.md`](../context/pitfalls.md)):
   .\gradlew.bat --init-script app/src/test/translation-live.init.gradle.kts :app:testDebugUnitTest --tests "mihon.feature.translate.LiveTranslationRun"
   ```
 
-  Then run the second gate command again and compare the columns.
+  Then run the second gate command again and compare the columns. After a
+  change to a few blocks add `-PtranslationMissing`: it asks only for the texts
+  with no stored answer (the report counts them), so the provider's day-to-day
+  variation stays out of the comparison.
   `-PtranslationLive=<provider>` picks another provider once one exists (Google
   only so far).
 - **Bubble detection.** Changed `BubbleDetector`? `BubblePagesTest` (in the

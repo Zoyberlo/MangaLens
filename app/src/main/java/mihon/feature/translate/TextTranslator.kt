@@ -214,7 +214,11 @@ class TextTranslator(
         }
     }
 
-    private fun cacheKey(text: String, from: String, to: String) = "$from:$to:${text.lowercase()}"
+    /**
+     * Case counts: "He's FAST!!" comes back as "Він ШВИДКИЙ!!", and in lower
+     * case the key gave that answer to "He's fast!!" too.
+     */
+    private fun cacheKey(text: String, from: String, to: String) = "$from:$to:$text"
 
     /**
      * The cached translation of [text], from memory or disk. Logged because a

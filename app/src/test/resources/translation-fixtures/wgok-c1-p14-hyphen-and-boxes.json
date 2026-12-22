@@ -72,7 +72,7 @@
     {"lines":[22,23,24,25,26,27,28],"box":[44,1197,300,1286],"text":"PR NOTE: THIS IS A PORTMANTEAU OF THE WORDS \"OTAKU\" AND \"MEGANE\" WHICH MEAN NERD AND GLASSES RESPECTIVELY. WE HAVE DECIDED THAT THERE IS NO ENGLISH EQUIVALENT THAT SOUNDS GOOD AND SO WE ARE LEAVING IT UNTRANSLATED.","repaired":null,"confident":true,"translation":"Примітка: це портманто зі слів \"otaku\" та \"megane\", які означають ботанік та окуляри відповідно. Ми вирішили, що немає англійського еквівалента, який добре звучить, і тому ми залишаємо його без перекладу.","dropped":null},
     {"lines":[50,51,52,53],"box":[690,810,778,892],"text":"MY INTEREST IS…. GIRLS.","repaired":null,"confident":true,"translation":"Мій інтерес полягає в... дівчата","dropped":null}
   ],
-  "bubbleVersion": 1,
+  "bubbleVersion": 2,
   "bubbles": [
     {"outline":[67,134,146,134,146,262,67,262],"inner":[67,134,147,263]},
     {"outline":[70,379,203,380,203,611,70,611],"inner":[70,380,204,611]},

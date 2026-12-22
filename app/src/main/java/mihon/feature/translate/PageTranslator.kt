@@ -250,6 +250,9 @@ class PageTranslator(
                 bounds = cluster.box.toRect(),
                 bubble = bubble,
                 margin = if (bubble != null) 0 else marginFor(cluster.members.map(lineBoxes::get)),
+                vertical = OcrLayout.isVerticalLettering(
+                    cluster.members.map { TextItem(recognized[it].text, lineBoxes[it]) },
+                ),
             )
         }
 
@@ -327,7 +330,9 @@ class PageTranslator(
         val requested = requestedEngineFor(from)
         val used = primaryEngineFor(from)
         if (originalFirst) {
-            val blocks = candidates.map { TranslatedBlock(it.text, "", it.bounds, it.confident, it.bubble, it.margin) }
+            val blocks = candidates.map {
+                TranslatedBlock(it.text, "", it.bounds, it.confident, it.bubble, it.margin, it.vertical)
+            }
             return RegionTranslateResult.Success(
                 PageTranslation(imageWidth, imageHeight, blocks),
                 requested,
@@ -621,7 +626,7 @@ class PageTranslator(
             if (text.isNullOrBlank()) return@map line
             val box = line.bounds
             val chosen = if (OcrText.prefersPaddleReading(line.text, text, box.width(), box.height())) {
-                text
+                OcrText.withCapitalsOf(line.text, text)
             } else {
                 logcat(LogPriority.DEBUG) { "Kept ML Kit's reading '${line.text}' over PaddleOCR's '$text'" }
                 line.text
@@ -717,7 +722,15 @@ class PageTranslator(
             }
             val source = recognized[index]
             val block =
-                TranslatedBlock(source.text, translation, source.bounds, source.confident, source.bubble, source.margin)
+                TranslatedBlock(
+                    source.text,
+                    translation,
+                    source.bounds,
+                    source.confident,
+                    source.bubble,
+                    source.margin,
+                    source.vertical,
+                )
             lock.withLock {
                 translatedCount++
                 val dropped = dropReason(block)

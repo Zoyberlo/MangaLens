@@ -1,6 +1,7 @@
 # Spec: speech bubbles: detect, group and draw by bubble
 
-- **Status:** built 2026-12-21, awaiting owner review on the device
+- **Status:** built 2026-12-21, text layout by shape 2026-12-22, awaiting
+  owner review on the device
 - **Date:** 2026-12-21
 - **Touches:** [`features/translate.md`](../context/features/translate.md),
   [`defects.md`](../context/defects.md) (DEF-15),
@@ -47,7 +48,9 @@ recognizer A/B; text on art still gets a box, not inpainting.
    joined: two groups of lines are cut apart when the widest path between them
    is under 0.88 of the narrower part's own width.
 4. A bubble's text is near its centre (within 0.25 of its size) or it is a
-   panel's background, not a bubble.
+   panel's background, not a bubble. Its rows fit inside it: text over 1.2×
+   as tall as the shape's inner rectangle runs across the shape (the white of
+   a sound effect's letter), not a bubble (added 2026-12-22).
 5. Lines in one bubble are one block; lines in different bubbles, or one in a
    bubble and one not, never are.
 6. Lines outside bubbles join pairwise (union-find over the original boxes, never
@@ -55,8 +58,11 @@ recognizer A/B; text on art still gets a box, not inpainting.
    or right within a line), the gap is under 0.9 of a line (or a word on one
    row), and no line of ink crosses the gap.
 7. In a bubble the overlay paints the shape (pulled in 2 px) opaque white and
-   lays the text out in the inner rectangle, 1 to 40 sp. Outside bubbles: the
-   text's box, opaque, grown by 0.2 of a line.
+   lays the text out to the shape row by row, each line as wide as the shape
+   at its height (2026-12-22; before that, in the inner rectangle, which stays
+   the fallback), 1 to 40 sp. Outside bubbles: the text's box, opaque, grown
+   by 0.2 of a line; a clearly vertical column's text turned to run along it,
+   bottom to top like the original.
 8. Selection (showing the original), hit testing and the ✕/+ buttons work on the
    drawn area.
 9. The fixtures record the detector's output, so CI replays the grouping

@@ -186,6 +186,23 @@ junk: "SDANGER" → "DANGER"), so a higher cut would lose good readings.
 that ratio PaddleOCR more often fixes ML Kit. `TraceLine.text` applies the same
 rule, so old fixtures replay it: keep them one function.
 
+## A letter either recognizer read as a capital is a capital
+
+**What:** when PaddleOCR's reading replaces ML Kit's and both have the same
+letters, it keeps every capital ML Kit saw (`OcrText.withCapitalsOf`).
+**Why:** PaddleOCR reads some of a comic font's capitals as lower case. *World
+God* page 26's "YOU / MIGHT" came out as "you MIGHT": 5 capitals of 8, under
+the 80% that makes text shouting, so it skipped the sentence-case step and was
+translated as "ти МОЖЕШ", in wide capitals that also shrank the text. In the
+regression set 27 of 633 lines differ only in case: PaddleOCR lost a capital in
+24, ML Kit in 3 ("YOu"), and in none was the lower case the page's own. The
+translation cache's key keeps the text's case for the same reason: in lower case
+it handed "He's fast!!" the shouted answer stored for a misread "He's FAST!!".
+Entries from before (2026-12-22) miss once and are translated again.
+**Don't:** lower the 80% instead: it also guards mixed-case text with one
+stressed word. Don't merge the case when the letters differ: the readings then
+don't line up.
+
 ## All-caps text is converted to sentence case before translating
 
 **What:** `TextTranslator.normalizeForTranslation()`.
@@ -282,6 +299,13 @@ blocks, 2026-12-21):
   and height). A fill beside the text is a gap in the art (Hero strips b, g).
 - text within 0.25 of the shape's centre: text off to one side lies on a
   panel's white corner.
+- text at most 1.2× as tall as the shape's inner rectangle (as wide, for
+  vertical text): a bubble is drawn round its rows. Real bubbles reach 1.05;
+  the white inside the "Z" on *World God* page 25 measured 1.32, with the
+  narration's "A / MAN OF" across it (2026-12-22). Text wider than the inner
+  rectangle is normal (an oval trades width for height: up to 2.0×), and
+  solidity can't separate it either: a real "I AM" bubble measured 0.49, the
+  Z 0.75.
 - neck 0.88: two parts of one fill stay one bubble only where the widest
   path between them is at least 0.88 of the narrower part's own width.
   Separate bubbles drawn touching measured 0.03 to 0.87; parts of one bubble
@@ -300,11 +324,42 @@ blocks, 2026-12-21):
 "HECK?!" under "Чорт?!"). The brief asked for a pixel or two inside the
 outline so the bubble keeps its shape; at 2 px the outline still shows on the
 phone, paged, zoomed and in the long strip.
-**The inner rectangle, not the bounding box:** an oval's bounding box has its
-corners on the outline and the art outside it. Text there spills out of the
-bubble.
+**Row by row through the shape, not one rectangle** (2026-12-22, the owner's
+pick of options the coordinator laid out): an oval's bounding box has its
+corners on the outline and the art outside it, and its largest inner rectangle
+gets only about 0.7 of each axis, picked for area, not for the text. On Kaze
+p08 a 112 px wide text got a 73 px rectangle in one arm of an L-shaped fill.
+Each line now gets the shape's width at its own height, so the middle rows are
+used whole. The lines are centred on the inner rectangle's middle, not the
+bounding box's, which a tail pulls aside; the box's middle is tried second, for
+uneven shapes. Once the size is chosen, each line moves towards one common axis
+as far as its row allows (`alignedSpan`): centred each on its own row, the lines
+of a slanted bubble drifted like steps. The inner rectangle stays as the
+fallback when no size fits that way. Not chosen: a rectangle picked to the text's aspect (looks the same, gains
+less, no help in an L), and soft hyphens, queue item 6 (the biggest gain in
+narrow bubbles, where a long Ukrainian word like "хлопець," sets the floor, but
+it shows hyphens).
+**Bubbles are drawn over boxes:** a bubble's shape is known to the pixel, a box
+is only its text's bounds. Without the false "Z" bubble, *World God* page 25's
+narration is one block, and its box covered half of "Отже, сьогодні четвер."
+beside it (the only such overlap among the set's 61 boxes). A box a bubble
+reaches into lays its text out in the rows the bubble leaves (`freeSpan`).
+**Each fitted text keeps its own `TextPaint`:** a `StaticLayout` draws and
+measures with the paint it was built with. Layouts are cached across frames, so
+with one shared paint every bubble would draw at the size fitted last.
+**Vertical columns turn along the column, bottom to top:** page 6's side
+columns are lettered on their side, 22 px wide, so flat text in them was about
+1 sp. A block outside bubbles whose every line stands at least 3× taller than
+wide with three or more letters turns 90° counter-clockwise and reads bottom to
+top, like the original (the owner's choice: "the translation runs along the
+column, like the original", 2026-12-22). One letter or a "!" is that narrow too,
+which is why letters are counted. The direction is one constant
+(`VERTICAL_TURN`), not read per column: the recognizer's line angle (ML Kit's
+`Line.angle`) is not carried past recognition. A page lettered top to bottom
+would need that angle carried through.
 **Cost:** 20–50 ms a page on the JVM, warm. On the phone (debug build): 133–161
-ms a full page warm, about 700 ms on the first call after the app starts.
+ms a full page warm, about 700 ms on the first call after the app starts; on
+the MI 9 80–110 and 200–300 ms.
 **The fixtures' copy is a cache:** CI replays the grouping from the stored
 bubble data, since it has no images. So the data carries `bubbleVersion`, the
 replay refuses another version, and a machine with the images scores the

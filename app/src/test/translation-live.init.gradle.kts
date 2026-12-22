@@ -4,6 +4,9 @@
 // .agent/processes/verify.md, "The translation score".
 // With -PtranslationRefresh it turns on BubblePagesTest's fixture refresh
 // instead, which rewrites the fixtures' bubble data from the local page images.
+// With -PtranslationMissing a live run asks only for the texts nothing is stored
+// for: the provider's answers vary from day to day, and re-asking them all
+// would mix that into the score of a small change.
 
 // beforeProject, not allprojects: the build runs with isolated projects. The
 // action refers to nothing of this script, or the configuration cache cannot
@@ -11,11 +14,13 @@
 gradle.lifecycle.beforeProject {
     val refresh = providers.gradleProperty("translationRefresh").isPresent
     val live = providers.gradleProperty("translationLive").getOrElse("google")
+    val missing = providers.gradleProperty("translationMissing").isPresent
     tasks.withType(Test::class.java).configureEach {
         if (refresh) {
             systemProperty("translation.refresh", "true")
         } else {
             systemProperty("translation.live", live)
+            if (missing) systemProperty("translation.missing", "true")
         }
         // A live run asks the provider again even when nothing else changed
         outputs.upToDateWhen { false }

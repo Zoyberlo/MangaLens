@@ -119,7 +119,7 @@ object BubbleDetector {
      * the replay refuses another; rewrite them from the page images in the
      * same commit (`processes/verify.md`).
      */
-    const val VERSION = 1
+    const val VERSION = 2
 
     fun detect(luma: Luma, lines: List<TextBox>): PageInk = analyze(luma, lines).ink
 
@@ -215,6 +215,14 @@ object BubbleDetector {
                     debug?.invoke("    off centre ${lobe.lines}: %.2f, %.2f".format(offX, offY))
                     continue
                 }
+                // A bubble is drawn round its lettering, so its rows fit inside it;
+                // text far taller than the room inside runs across the shape,
+                // as over the white of a sound effect's letter
+                val overflow = textOverflow(lobe.lines.map(lines::get), text, shape.inner)
+                if (overflow > MAX_TEXT_OVERFLOW) {
+                    debug?.invoke("    text overflows ${lobe.lines}: %.2f".format(overflow))
+                    continue
+                }
                 lobe.lines.forEach { bubbleOf[it] = bubbles.size }
                 bubbles += shape
             }
@@ -241,6 +249,20 @@ object BubbleDetector {
         val order = bubbleOf.filterNotNull().distinct()
         val renumbered = bubbleOf.map { it?.let(order::indexOf) }
         return Analysis(PageInk(order.map(bubbles::get), renumbered, ink), stats, lightShare)
+    }
+
+    /**
+     * How far [text], the union of [lines], overflows [inner] across its rows:
+     * its height over the inner rectangle's, or its width for vertical text
+     * (every line much taller than wide), whose rows run side by side.
+     */
+    internal fun textOverflow(lines: List<TextBox>, text: TextBox, inner: TextBox): Double {
+        val vertical = lines.all { it.height > it.width * VERTICAL_ASPECT }
+        return if (vertical) {
+            text.width.toDouble() / inner.width.coerceAtLeast(1)
+        } else {
+            text.height.toDouble() / inner.height.coerceAtLeast(1)
+        }
     }
 
     /**
@@ -1004,6 +1026,16 @@ object BubbleDetector {
 
     /** Text further from its bubble's centre than this share of the bubble's size is not in a bubble. */
     const val MAX_CENTRE_OFFSET = 0.25
+
+    /**
+     * Text taller than this many times its shape's inner rectangle runs across
+     * the shape: real bubbles in the regression set reach 1.05, the white of
+     * the "Z" on *World God* page 25 1.32.
+     */
+    const val MAX_TEXT_OVERFLOW = 1.2
+
+    /** A line this many times taller than wide is set vertically. */
+    private const val VERTICAL_ASPECT = 1.5f
 
     /** A fill enclosing more than this share of art (not near a line) is a panel's background, not a bubble. */
     const val MAX_ART_SHARE = 0.05
