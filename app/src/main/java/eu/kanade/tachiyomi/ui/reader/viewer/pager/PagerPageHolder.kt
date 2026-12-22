@@ -2,7 +2,11 @@ package eu.kanade.tachiyomi.ui.reader.viewer.pager
 
 import android.annotation.SuppressLint
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import eu.kanade.tachiyomi.source.model.Page
+import eu.kanade.tachiyomi.ui.reader.model.InsertPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageErrorView
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
@@ -18,6 +22,7 @@ import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.feature.translate.PageTranslationBinder
+import mihon.feature.translate.saved.PageHalf
 import okio.Buffer
 import tachiyomi.core.common.util.system.ImageUtil
 import tachiyomi.core.common.util.system.logcat
@@ -55,12 +60,19 @@ class PagerPageHolder(
      */
     private var loadJob: Job? = null
 
+    /** Fork: whether this is half of a double page, which shows once the image is read. */
+    private var isSplit by mutableStateOf(item is InsertPage)
+
     /** Fork: the translation overlay and everything it can do to this page. */
     val translation = PageTranslationBinder(
         scope = scope,
         view = this,
         activity = { viewer.activity },
-        pageKey = { "${page.chapter.chapter.id}:${page.index}" },
+        page = { page },
+        half = {
+            PageHalf.of(page is InsertPage, viewer is L2RPagerViewer, viewer.simplePaged.dualPageInvert)
+                .takeIf { isSplit }
+        },
         pageBytes = {
             page.stream?.let { open ->
                 // The half on screen, without telling the viewer of a split it already made
@@ -164,6 +176,7 @@ class PagerPageHolder(
             // Splitting, merging and sampling the background decode the image, which is CPU work
             val (source, isAnimated, background) = withContext(Dispatchers.Default) {
                 val source = viewer.simplePaged.processPagedImage(item, buffer, viewer is L2RPagerViewer) {
+                    isSplit = true
                     viewer.onPageSplit(item, it)
                 }
                 val isAnimated = ImageUtil.isAnimatedAndSupported(source)

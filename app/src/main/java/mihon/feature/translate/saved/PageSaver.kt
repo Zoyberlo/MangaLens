@@ -4,6 +4,7 @@ import android.graphics.RectF
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.util.system.toast
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -34,7 +35,7 @@ class PageSaver(private val activity: ReaderActivity, private val scope: Corouti
 
     /** Saves the page of [holder] with what its translations saw, or removes it if it is saved. */
     fun toggle(holder: PageTranslationBinder) {
-        val page = holder.page ?: return
+        val page = holder.savedPage ?: return
         scope.launch(Dispatchers.IO) {
             if (page in savedPages.linesByPage.value) {
                 report(savedPages.remove(page), MR.strings.saved_page_removed)
@@ -49,9 +50,9 @@ class PageSaver(private val activity: ReaderActivity, private val scope: Corouti
 
     /** Saves [viewRect], in the page view's coordinates, as text that was not found on the page of [holder]. */
     fun saveFrame(holder: PageTranslationBinder, viewRect: RectF) {
-        val page = holder.page ?: return
+        val page = holder.savedPage ?: return
         val (rect, sourceWidth) = holder.toSource(viewRect) ?: return
-        val title = holder.describePlace(page)
+        val title = holder.describePlace()
         scope.launch(Dispatchers.IO) {
             val image = imageOf(holder, page)
             val (width, height) = image?.let { BitmapRegionPageImage(it).use { page -> page.width to page.height } }
@@ -73,7 +74,9 @@ class PageSaver(private val activity: ReaderActivity, private val scope: Corouti
 
     /** Null as well when the holder shows another page by now. */
     private suspend fun imageOf(holder: PageTranslationBinder, page: String): ByteArray? = try {
-        holder.image().takeIf { holder.page == page }
+        holder.image().takeIf { holder.savedPage == page }
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         logcat(LogPriority.WARN, e) { "Could not read page $page to save it" }
         null

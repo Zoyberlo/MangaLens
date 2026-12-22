@@ -439,8 +439,10 @@ page in front for fine-tuning the recognizer later:
 
 The binder records a trace on every translation (`SavedPages.remember`; the last 30
 pages stay in memory). The files are in `translation-errors/` in the storage folder,
-`<chapterId>-<page>.jpg`, `….t<n>.<lines>.json` and `….f.<frames>.json`: the count is
-read from the names alone. Nothing is uploaded, and they never go into the repo.
+`<hash>-<page>.jpg`, `….t<n>.<lines>.json` and `….f.<frames>.json`: the count is
+read from the names alone. The hash is of the source, the manga's URL and the
+chapter's; half of a double page adds `l` or `r`. Nothing is uploaded, and they never
+go into the repo.
 
 ## Regression fixtures and the debug view (dev builds)
 

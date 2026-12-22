@@ -8,6 +8,7 @@ import android.widget.FrameLayout
 import androidx.core.view.children
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
+import eu.kanade.tachiyomi.ui.reader.ReaderViewModel
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerViewer
 import eu.kanade.tachiyomi.ui.reader.viewer.webgpu.WebGpuViewer
 import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonPageHolder
@@ -23,6 +24,7 @@ import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.feature.translate.saved.PageSaver
 import mihon.feature.translate.saved.SavePageActions
+import mihon.feature.translate.saved.SavedPageNames
 import mihon.feature.translate.webgpu.WebGpuPanelTranslation
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
@@ -370,9 +372,21 @@ class ReaderTranslationController(
      * What the bar's save button does on the page the reader counts as the
      * current one; null in the WebGPU reader, whose pages have no holder.
      */
-    fun savePageActions(chapterId: Long?, pageIndex: Int): SavePageActions? {
-        if (currentViewer() is WebGpuViewer) return null
-        val page = "$chapterId:$pageIndex"
+    fun savePageActions(state: ReaderViewModel.State): SavePageActions? {
+        val viewer = currentViewer()
+        if (viewer is WebGpuViewer) return null
+        val chapter = state.currentChapter?.chapter
+        // Of a double page shown in halves, only its holder knows which one is in front
+        val page = (viewer as? PagerViewer)?.currentPageHolder()?.translation?.savedPage
+            ?: state.manga?.let {
+                if (chapter !=
+                    null
+                ) {
+                    SavedPageNames.page(it, chapter, state.currentPage - 1)
+                } else {
+                    null
+                }
+            }
         return SavePageActions(
             page = page,
             onClick = { holderOf(page)?.let(pageSaver::toggle) },
@@ -383,11 +397,11 @@ class ReaderTranslationController(
         )
     }
 
-    private fun holderOf(page: String): PageTranslationBinder? = when (val viewer = currentViewer()) {
+    private fun holderOf(page: String?): PageTranslationBinder? = when (val viewer = currentViewer()) {
         is PagerViewer -> viewer.currentPageHolder()?.translation
         is WebtoonViewer -> with(viewer.recycler) {
             children.mapNotNull { (getChildViewHolder(it) as? WebtoonPageHolder)?.translation }
-                .firstOrNull { it.page == page }
+                .firstOrNull { it.savedPage == page }
         }
         else -> null
     }

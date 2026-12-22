@@ -817,8 +817,7 @@ class ReaderActivity : BaseActivity() {
             onClickTranslateSelection = translation::startSelection.takeIf { hasViewer },
             onLongClickTranslateSelection = translation::translateFullPage.takeIf { hasViewer },
             onClickManualTranslate = translation::startManualTranslate.takeIf { hasViewer },
-            savePage = translation.savePageActions(state.currentChapter?.chapter?.id, state.currentPage - 1)
-                .takeIf { hasViewer },
+            savePage = translation.savePageActions(state).takeIf { hasViewer },
             onClickSettings = viewModel::openSettingsDialog,
         )
     }

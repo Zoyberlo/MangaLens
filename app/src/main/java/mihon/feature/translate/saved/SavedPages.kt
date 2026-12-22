@@ -34,7 +34,7 @@ import tachiyomi.domain.storage.service.StoragePreferences
  * that was not found. They lie in the app's storage folder and go nowhere from
  * there. Spec: `.agent/specs/save-misread-pages.md`.
  *
- * A page is `chapterId:pageIndex`. Call the suspend functions off the main thread.
+ * A page is what [SavedPageNames.page] calls it. Call the suspend functions off the main thread.
  */
 @Inject
 @SingleIn(AppScope::class)
@@ -50,9 +50,9 @@ class SavedPages(
     /** The saved pages, each with the number of its lines. */
     val linesByPage: StateFlow<Map<String, Int>> = lines.asStateFlow()
 
-    /** Keeps what a translation saw for as long as the app runs, in case its page gets saved. */
-    fun remember(trace: TranslationTrace) {
-        synchronized(traces) { traces.put(trace.page, withNewer(traces.get(trace.page).orEmpty(), trace)) }
+    /** Keeps what a translation of [page] saw for as long as the app runs, in case the page gets saved. */
+    fun remember(page: String, trace: TranslationTrace) {
+        synchronized(traces) { traces.put(page, withNewer(traces.get(page).orEmpty(), trace.copy(page = page))) }
     }
 
     fun isTranslated(page: String): Boolean = synchronized(traces) { traces.get(page) != null }

@@ -53,14 +53,16 @@ only under the Developer switches: it keeps references to what the pipeline has 
 anyway. The last traces stay in memory beside the overlays. A page can have several (one
 bubble selected, then another): a new one replaces those whose selection it covers.
 
-**Files**, in `<storage folder>/translation-errors/` with a `.nomedia`, by chapter and page
-number of this device's library:
+**Files**, in `<storage folder>/translation-errors/` with a `.nomedia`. The folder outlives
+the installation and its database, and two builds may share it, so a page goes by a hash
+of source id, manga URL and chapter URL, then the page index, then `l` or `r` for half of a
+double page:
 
 | File | What |
 |---|---|
-| `1234-7.jpg` | the page as recognition got it (a split page: its half) |
-| `1234-7.t1.26.json`, `1234-7.t2.3.json` | one trace each, in the fixtures' format, 26 and 3 lines |
-| `1234-7.f.2.json` | the frames, two of them, in full-image pixels |
+| `0f3a…-7.jpg` | the page as recognition got it (a split page: its half) |
+| `0f3a…-7.t1.26.json`, `0f3a…-7.t2.3.json` | one trace each, in the fixtures' format, 26 and 3 lines |
+| `0f3a…-7.f.2.json` | the frames, two of them, in full-image pixels |
 
 The number of lines stands in the name so that the count needs one listing of the
 folder and no file opened. The image is written first and removed last; a page counts as
@@ -69,6 +71,7 @@ saved when it has a `.json`. The folder is made at the first save, not before.
 ```kotlin
 /** Pure: names and counts. Covered by a test. */
 object SavedPageNames {
+    fun page(manga: Manga, chapter: Chapter, index: Int, half: PageHalf?): String
     fun image(page: String, extension: String): String   // and trace(…), frames(…)
     fun linesByPage(names: List<String>): Map<String, Int>
 }
@@ -79,7 +82,7 @@ data class SavedFrames(val page: String, val title: String, val imageWidth: Int,
 @Inject @SingleIn(AppScope::class)
 class SavedPages(context: Context, storagePreferences: StoragePreferences) {
     val linesByPage: StateFlow<Map<String, Int>>
-    fun remember(trace: TranslationTrace)
+    fun remember(page: String, trace: TranslationTrace)
     suspend fun refresh()
     suspend fun save(page: String, image: ByteArray): Boolean
     suspend fun addFrame(frames: SavedFrames, image: ByteArray): Boolean

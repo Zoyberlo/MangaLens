@@ -30,7 +30,10 @@ import kotlin.math.roundToInt
 @Serializable
 data class TranslationTrace(
     val version: Int = VERSION,
-    /** `chapterId:pageIndex` on the device that captured it. */
+    /**
+     * `chapterId:pageIndex` on the device that captured it, with `l` or `r` for
+     * half of a double page; of a saved misread page, its `SavedPageNames.page`.
+     */
     val page: String,
     /** "Manga - Chapter, page n": how to open the page again. */
     val title: String,

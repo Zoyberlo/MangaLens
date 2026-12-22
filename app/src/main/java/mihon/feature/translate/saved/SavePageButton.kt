@@ -24,7 +24,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
 /**
- * What the save button works on: the [page] in front, `chapterId:pageIndex`,
+ * What the save button works on: the [page] in front, by its [SavedPageNames.page],
  * and what a tap and a long press do.
  */
 class SavePageActions(val page: String?, val onClick: () -> Unit, val onLongClick: () -> Unit)

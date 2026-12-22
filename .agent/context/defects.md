@@ -555,6 +555,15 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   Where the finder has no region of a row, the old width still holds.
 - **Status:** fixed, awaiting owner review.
 
+### DEF-26 — One half of a split double page shows the other's translation (2026-12-22)
+
+- **What:** with "Split wide pages" on, both halves had one key in the overlay cache
+  (`InsertPage` takes its parent's index): the second half translated also drew the
+  first one's boxes, in the first one's places.
+- **Evidence:** *World God* page 2 split, on the MI 9.
+- **Fix** (2026-12-22): the key ends with the half (`PageTranslationBinder.pageKey`).
+- **Status:** fixed, awaiting owner review.
+
 ### DEF-25 — A word stays in its bubble when it touches the outline (2026-12-22)
 
 - **What:** letters that touch a bubble's outline on both sides are one with it, so

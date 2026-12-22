@@ -4,6 +4,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
+import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CoroutineScope
@@ -14,6 +15,8 @@ import logcat.LogPriority
 import mihon.feature.translate.debug.FixtureWriter
 import mihon.feature.translate.debug.TraceRecorder
 import mihon.feature.translate.debug.TranslationTrace
+import mihon.feature.translate.saved.PageHalf
+import mihon.feature.translate.saved.SavedPageNames
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
 
@@ -31,8 +34,8 @@ import tachiyomi.i18n.MR
  *
  * @param view the image view the overlay is drawn on. The paged holder *is*
  * one; the webtoon holder owns one in a field.
- * @param pageKey identifies the page for the overlay cache, or null when the
- * holder is not currently bound to a page.
+ * @param page the page the holder is bound to, or null when it is to none.
+ * @param half which half of a double page it shows, or null when all of it.
  * @param pageBytes the decoded page, already run through the holder's own image
  * processing — which is private to it, and differs between the two.
  */
@@ -40,7 +43,8 @@ class PageTranslationBinder(
     private val scope: CoroutineScope,
     private val view: ReaderPageImageView,
     private val activity: () -> ReaderActivity,
-    private val pageKey: () -> String?,
+    private val page: () -> ReaderPage?,
+    private val half: () -> PageHalf? = { null },
     private val pageBytes: suspend () -> ByteArray?,
 ) {
 
@@ -48,8 +52,16 @@ class PageTranslationBinder(
     private val translationPreferences by lazy { view.context.translationGraph.translationPreferences }
     private val savedPages by lazy { view.context.translationGraph.savedPages }
 
-    /** The page it shows, `chapterId:pageIndex`; null when it shows none. */
-    val page: String? get() = pageKey()
+    /** What the page it shows is saved as; null when it shows none. Read on the main thread. */
+    val savedPage: String?
+        get() {
+            val page = page() ?: return null
+            return activity().viewModel.manga?.let { SavedPageNames.page(it, page.chapter.chapter, page.index, half()) }
+        }
+
+    /** The page for the overlay cache. The halves of a double page have one index, and each its own boxes. */
+    private fun pageKey(): String? =
+        page()?.let { "${it.chapter.chapter.id}:${it.index}${half()?.mark.orEmpty()}" }
 
     /** The page as recognition reads it, or null when it has not loaded. */
     suspend fun image(): ByteArray? = pageBytes()
@@ -99,7 +111,8 @@ class PageTranslationBinder(
             logcat(LogPriority.INFO) { "Translate area: page $key is not on screen yet" }
             return
         }
-        val where = describePlace(key)
+        val where = describePlace()
+        val savedPage = savedPage
         // Always: the reader's save button may want it later
         val recorder = TraceRecorder(key, where)
         // Dev builds only: the regression fixture and the debug view
@@ -148,17 +161,19 @@ class PageTranslationBinder(
                     "$where, selection ${sourceRect.toShortString()} of $sourceWidth px wide"
             }
             val trace = recorder.build()
-            if (trace != null && result != RegionTranslateResult.Failed) savedPages.remember(trace)
+            if (trace != null && savedPage != null && result != RegionTranslateResult.Failed) {
+                savedPages.remember(savedPage, trace)
+            }
             if (trace != null && saveFixture) page?.let { FixtureWriter.write(view.context, trace, it) }
             withContext(Dispatchers.Main) { showRegionResult(key, result, trace.takeIf { debugView }) }
         }
     }
 
     /** Read on the main thread, where the reader's state lives. */
-    fun describePlace(key: String): String = try {
-        activity().describePage(key.substringBefore(':').toLongOrNull(), key.substringAfter(':').toIntOrNull())
+    fun describePlace(): String = try {
+        activity().describePage(page()?.chapter?.chapter?.id, page()?.index)
     } catch (_: Exception) {
-        "page $key"
+        "page ${pageKey()}"
     }
 
     /** [debug]: the debug view's trace, drawn on the page in place of the boxes. */

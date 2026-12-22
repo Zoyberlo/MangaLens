@@ -74,7 +74,7 @@ class WebtoonPageHolder(
         scope = scope,
         view = frame,
         activity = { viewer.activity },
-        pageKey = { page?.let { "${it.chapter.chapter.id}:${it.index}" } },
+        page = { page },
         pageBytes = {
             page?.stream?.let { open ->
                 open().use { viewer.simpleLongStrip.page.processStripImage(Buffer().readFrom(it)) }.readByteArray()

@@ -382,13 +382,17 @@ button would have stayed hidden from exactly those who had set up their bar.
 **Don't:** add an id to `ReaderBarAction.FIRST`: it stands for the time before the
 second preference, and an id there stays hidden for those people.
 
-## A saved page's line count is in its file names
+## A saved page is named by its address, and its line count is in the name
 
-**What** (2026-12-22, `saved/SavedPageNames`): `1234-7.t1.26.json` holds 26 lines.
+**What** (2026-12-22, `saved/SavedPageNames`): `0f3a…-7l.t1.26.json` is the left half of
+page 7, with 26 lines; the hash is of source id, manga URL and chapter URL.
 **Why:** the button shows the count whenever the reader opens, and through the storage
 framework opening some hundred files takes seconds; one listing of the folder does not.
 The folder is the only record, so files deleted by hand are simply gone from the count.
-**Don't:** keep the count in a preference: it would drift from the folder.
+It outlives the installation, and a debug and a release build can share it, so a chapter
+id, which means something in one database only, would mark other pages as saved.
+**Don't:** keep the count in a preference: it would drift from the folder. Don't name
+the files by the overlay cache's key: that one has the chapter id, and may.
 
 ## Region coordinates are rescaled through `sourceWidth`
 
