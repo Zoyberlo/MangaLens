@@ -2,18 +2,23 @@ package mihon.feature.translate
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
+import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withSave
 import eu.kanade.tachiyomi.util.system.isDebugBuildType
 import mihon.feature.translate.debug.TextFitReport
 import mihon.feature.translate.debug.TraceOverlayPainter
 import mihon.feature.translate.debug.TranslationTrace
+import java.nio.ByteBuffer
 import kotlin.math.hypot
 
 /**
@@ -174,8 +179,13 @@ class TranslationOverlayView(context: Context) : View(context) {
 
     // Opaque: the original's letters must not show through (DEF-15's first step)
 
-    /** For a bubble that is not white. */
-    private val groundPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    /** For a bubble that is not white, and for painting letters out on plain ground. */
+    private val groundPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+    /** Takes away what was painted: the drawings in a bubble. */
+    private val leavingPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+    }
 
     private val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFFFFFFFF.toInt()
@@ -303,7 +313,10 @@ class TranslationOverlayView(context: Context) : View(context) {
         canvas.withSave {
             translate(pageLeft, pageTop)
             scale(pageZoom, pageZoom)
-            plan.inOrder.filter(::isOnScreen).forEach { shown ->
+            val onScreen = plan.inOrder.filter(::isOnScreen)
+            // First of all: paint over a letter must not reach what another block shows
+            onScreen.forEach { paintLettersOut(this, it) }
+            onScreen.forEach { shown ->
                 drawBlock(this, shown)
                 drawn += shown
             }
@@ -438,14 +451,28 @@ class TranslationOverlayView(context: Context) : View(context) {
     }
 
     /**
-     * A block in the [Plan]: its [place], and the texts fitted into it, its
-     * translation and, once selected, the original.
+     * A block in the [Plan], [scale] times larger there than on the page: its
+     * [place], and the texts laid out for it, its translation and, once
+     * selected, the original.
      */
-    private class Shown(val block: TranslatedBlock, val place: PlannedBlock, val cutBy: List<TranslatedBlock>) {
-        val fitted = HashMap<String, FittedText?>()
+    private class Shown(
+        val block: TranslatedBlock,
+        val place: PlannedBlock,
+        val cutBy: List<TranslatedBlock>,
+        val scale: Float,
+    ) {
+        /** By the text, and whether it may stand on plain ground. */
+        val written = HashMap<Pair<String, Boolean>, WrittenText>()
+
+        /** Set when there it would meet another block. */
+        var needsBox = false
 
         /** What the block fills, on the page. */
         val outline: Path by lazy { pathOf(place.frame.border) }
+
+        /** What is drawn in the bubble, and the original's letters on plain ground. */
+        val drawings: PlacedMask? by lazy { block.bubble?.drawings?.let { PlacedMask(it, scale) } }
+        val letters: PlacedMask? by lazy { block.plain?.letters?.let { PlacedMask(it, scale) } }
 
         /** The bubbles over it with their drawn outlines, which are not painted over. */
         val shapesOver: List<Path> by lazy {
@@ -470,6 +497,14 @@ class TranslationOverlayView(context: Context) : View(context) {
         }
     }
 
+    /** Some of the page's pixels as a [bitmap] to paint through, and [where] they go in the plan. */
+    private class PlacedMask(mask: PixelMask, scale: Float) {
+        val where = with(mask.box) { RectF(left * scale, top * scale, right * scale, bottom * scale) }
+        val bitmap: Bitmap = createBitmap(mask.box.width, mask.box.height, Bitmap.Config.ALPHA_8).apply {
+            copyPixelsFromBuffer(ByteBuffer.wrap(mask.toAlpha(rowBytes)))
+        }
+    }
+
     /** All [blocks] on a page [pageWidth] pixels wide, in the order they are drawn. */
     private class Plan(val blocks: List<TranslatedBlock>, val pageWidth: Int, val inOrder: List<Shown>)
 
@@ -482,6 +517,7 @@ class TranslationOverlayView(context: Context) : View(context) {
         val old = plan?.takeIf { it.pageWidth == width }
         if (old != null && old.blocks == blocks) return old
         val started = System.nanoTime()
+        val scale = width.toFloat() / imageWidth
         val layout = OverlayPlan.of(
             blocks.map { block ->
                 BlockPlace(
@@ -489,26 +525,34 @@ class TranslationOverlayView(context: Context) : View(context) {
                     margin = block.margin,
                     outline = block.bubble?.outline?.takeIf { it.size >= 6 },
                     turned = block.turned,
+                    drawings = block.bubble?.drawings,
                 )
             },
-            scale = width.toFloat() / imageWidth,
+            scale = scale,
         )
         val shown = layout.order.map { index ->
             val block = blocks[index]
             val place = layout.blocks[index]
             val cutBy = place.cutBy.map { blocks[it.index] }
-            old?.inOrder?.firstOrNull { it.block == block && it.cutBy == cutBy } ?: Shown(block, place, cutBy)
+            old?.inOrder?.firstOrNull { it.block == block && it.cutBy == cutBy } ?: Shown(block, place, cutBy, scale)
         }
         // Here rather than while drawing each: for the report's time
-        shown.forEach { it.fittedText(textOf(it.block)) }
+        shown.forEach { it.needsBox = false }
+        val needing = BlockWriter(density, scale, fitter)
+            .needingBoxes(shown.map { it.writtenText() }, shown.map { it.place })
+        needing.forEach { shown[it].needsBox = true }
         fitReport?.took(System.nanoTime() - started)
         return Plan(blocks.toList(), width, shown).also { plan = it }
     }
 
     private fun isOnScreen(shown: Shown): Boolean {
-        val frame = shown.place.frame
-        if (minOf(frame.width, frame.height) * pageZoom < 8 * density) return false
+        val written = shown.writtenText()
+        if (written.room * pageZoom < 8 * density) return false
         val bounds = RectF().also { shown.outline.computeBounds(it, true) }
+        if (written.onGround) {
+            val corners = written.frame.corners
+            for (i in corners.indices step 2) bounds.union(corners[i], corners[i + 1])
+        }
         return bounds.right * pageZoom + pageLeft >= 0 && bounds.bottom * pageZoom + pageTop >= 0 &&
             bounds.left * pageZoom + pageLeft <= width && bounds.top * pageZoom + pageTop <= height
     }
@@ -525,22 +569,30 @@ class TranslationOverlayView(context: Context) : View(context) {
         textPaint.measureText(text) / MEASURED_SIZE
     }
 
-    private fun Shown.fittedText(text: String): FittedText? = fitted.getOrPut(text) {
-        val lettering = block.lettering * width.toFloat() / imageWidth
-        if (place.inBubble) {
-            fitter.inBubble(text, place.area, lettering)
-        } else {
-            fitter.inBox(text, place.area, lettering)
+    /** What stands in the block now, laid out. A selected one has its box, whatever it stands on. */
+    private fun Shown.writtenText(): WrittenText {
+        val text = textOf(block)
+        val plain = block.plain?.takeUnless { needsBox || block === selectedBlock }
+        return written.getOrPut(text to (plain != null)) {
+            BlockWriter(density, scale, fitter).write(text, place, block.lettering, plain)
         }
     }
 
     private fun isDark(colour: Int): Boolean = Luma.of(colour) < DARK_GROUND
 
+    /** Paints the original's letters over in their ground's colour, when the translation goes without a box. */
+    private fun paintLettersOut(canvas: Canvas, shown: Shown) {
+        val plain = shown.block.plain?.takeIf { shown.writtenText().onGround } ?: return
+        val letters = shown.letters ?: return
+        canvas.drawBitmap(letters.bitmap, null, letters.where, groundPaint.apply { color = plain.colour })
+    }
+
     /**
      * Draws one translation, opaque, on a canvas in the plan's pixels: in a
-     * bubble its inside painted in its own colour, the drawn outline left
-     * showing; outside one a box, turned along a text that leans. The box keeps
-     * clear of the bubbles over it.
+     * bubble its inside painted in its own colour, the drawn outline and what is
+     * drawn in it left showing; outside one a box, turned along a text that
+     * leans, or on plain ground nothing, its letters being painted out already
+     * ([paintLettersOut]). The box keeps clear of the bubbles over it.
      */
     private fun drawBlock(canvas: Canvas, shown: Shown) {
         val block = shown.block
@@ -552,31 +604,77 @@ class TranslationOverlayView(context: Context) : View(context) {
             ground != null -> groundPaint.apply { color = ground }
             else -> boxPaint
         }
-        val text = textOf(block)
-        val fitted = shown.fittedText(text)
+        val written = shown.writtenText()
+        val fitted = written.fitted
+        val plain = block.plain?.takeIf { written.onGround }
         // Not inside withSave: there `density` is the canvas's own, 0
         val radius = 3 * density / pageZoom
+        val gap = 2 * density
         canvas.withSave {
             shown.shapesOver.forEach { clipOutPath(it) }
             if (shown.place.inBubble) {
+                fillBubble(this, shown, written, fill)
                 // The bubble's own outline frames it; only a guess gets a border
-                drawPath(shown.outline, fill)
                 if (!block.confident) drawPath(shown.outline, uncertainBorderPaint)
             }
-            rotate(frame.angle, frame.centreX, frame.centreY)
-            translate(frame.centreX - frame.width / 2, frame.centreY - frame.height / 2)
-            if (!shown.place.inBubble) {
+            with(written.frame) {
+                rotate(angle, centreX, centreY)
+                translate(centreX - width / 2, centreY - height / 2)
+            }
+            if (plain != null) {
+                if (!block.confident) {
+                    // Round the box it would have, and the text wherever that reaches past it
+                    val x = (written.frame.width - frame.width) / 2
+                    val y = (written.frame.height - frame.height) / 2
+                    val around = RectF(x, y, x + frame.width, y + frame.height)
+                    written.textBounds?.let { (left, top, right, bottom) ->
+                        around.union(left - gap, top - gap, right + gap, bottom + gap)
+                    }
+                    drawRoundRect(around, radius, radius, uncertainBorderPaint)
+                }
+            } else if (!shown.place.inBubble) {
                 drawRoundRect(0f, 0f, frame.width, frame.height, radius, radius, fill)
                 val border = if (block.confident) borderPaint else uncertainBorderPaint
                 drawRoundRect(0f, 0f, frame.width, frame.height, radius, radius, border)
             }
             if (fitted == null) return@withSave
             textPaint.textSize = fitted.size
-            textPaint.color = if (ground != null && isDark(ground)) Color.WHITE else TEXT_COLOUR
+            textPaint.color = when {
+                plain != null -> if (plain.isDark) Color.WHITE else TEXT_COLOUR
+                ground != null && isDark(ground) -> Color.WHITE
+                else -> TEXT_COLOUR
+            }
             if (isSelected) drawPhraseHighlight(this, fitted)
             val middle = (textPaint.ascent() + textPaint.descent()) / 2
             for (line in fitted.lines) {
                 drawText(line.text, line.centre - line.width / 2, line.top + fitted.lineHeight / 2 - middle, textPaint)
+            }
+        }
+    }
+
+    /** Paints a bubble's inside with [fill], all but what is drawn in it and not under its lines. */
+    private fun fillBubble(canvas: Canvas, shown: Shown, written: WrittenText, fill: Paint) {
+        val drawings = shown.drawings
+        if (drawings == null) {
+            canvas.drawPath(shown.outline, fill)
+            return
+        }
+        // On a layer of its own, so that taking the drawings out of the paint leaves the page under them
+        val bounds = RectF().also { shown.outline.computeBounds(it, true) }
+        val layer = canvas.saveLayer(bounds, null)
+        canvas.drawPath(shown.outline, fill)
+        canvas.drawBitmap(drawings.bitmap, null, drawings.where, leavingPaint)
+        canvas.restoreToCount(layer)
+        if (!written.overDrawings || written.fitted == null) return
+        val gap = 2 * density
+        val left = shown.place.frame.run { centreX - width / 2 }
+        val top = shown.place.frame.run { centreY - height / 2 }
+        canvas.withSave {
+            clipPath(shown.outline)
+            for (line in written.fitted.lines) {
+                val from = left + line.centre - line.width / 2 - gap
+                val row = top + line.top
+                drawRect(from, row, from + line.width + 2 * gap, row + written.fitted.lineHeight, fill)
             }
         }
     }
@@ -606,9 +704,16 @@ class TranslationOverlayView(context: Context) : View(context) {
     private val logFit = Runnable {
         fitReport?.log(
             drawn.map { shown ->
-                val text = textOf(shown.block)
-                val lettering = shown.block.lettering * width.toFloat() / imageWidth
-                TextFitReport.Block(text, shown.place, shown.fittedText(text), lettering)
+                TextFitReport.Block(
+                    text = textOf(shown.block),
+                    place = shown.place,
+                    written = shown.writtenText(),
+                    lettering = shown.block.lettering * shown.scale,
+                    mayWrite = { x, y ->
+                        val free = shown.block.plain?.free
+                        free?.at((x / shown.scale).toInt(), (y / shown.scale).toInt()) == true
+                    },
+                )
             },
             density,
         )
@@ -645,15 +750,19 @@ class TranslationOverlayView(context: Context) : View(context) {
                 return TouchTarget.RetryButton
             }
         }
+        val pageX = (x - pageLeft) / pageZoom
+        val pageY = (y - pageTop) / pageZoom
         return drawn.lastOrNull { shown ->
-            val (inX, inY) = shown.toFrame(x, y)
-            inX in 0f..shown.place.frame.width && inY in 0f..shown.place.frame.height
+            val (inX, inY) = shown.place.frame.toFrame(pageX, pageY)
+            val isInPlace = inX in 0f..shown.place.frame.width && inY in 0f..shown.place.frame.height
+            // On plain ground the text may reach past the block's own box
+            isInPlace || shown.writtenText().let { written ->
+                val (left, top, right, bottom) = written.textBounds ?: return@let false
+                val (textX, textY) = written.frame.toFrame(pageX, pageY)
+                textX in left..right && textY in top..bottom
+            }
         }?.let { TouchTarget.Block(it.block) }
     }
-
-    /** A point of this view in the block's own frame. */
-    private fun Shown.toFrame(x: Float, y: Float) =
-        place.frame.toFrame((x - pageLeft) / pageZoom, (y - pageTop) / pageZoom)
 
     /**
      * The word of the selected block's text at a touch; null when the touch
@@ -662,8 +771,9 @@ class TranslationOverlayView(context: Context) : View(context) {
     private fun wordRangeAt(viewX: Float, viewY: Float): IntRange? {
         val shown = drawn.firstOrNull { it.block === selectedBlock } ?: return null
         val text = textOf(shown.block)
-        val fitted = shown.fittedText(text) ?: return null
-        val (x, y) = shown.toFrame(viewX, viewY)
+        val written = shown.writtenText()
+        val fitted = written.fitted ?: return null
+        val (x, y) = written.frame.toFrame((viewX - pageLeft) / pageZoom, (viewY - pageTop) / pageZoom)
         val line = fitted.lines.firstOrNull { y >= it.top && y < it.top + fitted.lineHeight } ?: return null
         textPaint.textSize = fitted.size
         val within = x - (line.centre - line.width / 2)

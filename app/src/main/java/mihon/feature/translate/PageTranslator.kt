@@ -234,7 +234,8 @@ class PageTranslator(
         }
 
         val lineBoxes = recognized.map { it.bounds.asTextBox() }
-        val (ink, grounds) = if (bubbles) findBubbles(image, padded, lineBoxes) else NO_BUBBLES
+        val seen = if (bubbles) findBubbles(image, padded, lineBoxes) else null
+        val ink = seen?.ink ?: PageInk.NONE
 
         // Dedupe, group by bubble, then filter by the selection: the order
         // matters, see OcrLayout.layOut
@@ -249,24 +250,15 @@ class PageTranslator(
             ink,
         )
         val keptClusters = layout.kept
-        // Several utterances in one shape: a part of it for each
-        val shapes = layout.blocks.indices.groupBy { ink.bubble(layout.blocks[it].members.first()) }
-            .flatMap { (bubble, held) ->
-                val shape = bubble?.let(ink.bubbles::getOrNull) ?: return@flatMap emptyList()
-                held.zip(BubbleParts.split(shape, held.map { layout.blocks[it].box }))
-            }.toMap()
-        val merged = keptClusters.map { index ->
-            val cluster = layout.blocks[index]
-            val bubble = shapes[index]
-            val lines = cluster.members.map(items::get)
-            val turned = if (bubble == null) OcrLayout.turnedBox(lines) else null
+        val merged = seen.use { BlockGrounds.of(items, layout, ink, it) }.map { block ->
             RecognizedBlock(
-                text = cluster.text,
-                bounds = cluster.box.toRect(),
-                bubble = bubble,
-                lettering = OcrLayout.lettering(lines, turned),
-                ground = ink.bubble(cluster.members.first())?.let(grounds::get),
-                turned = turned,
+                text = layout.blocks[block.index].text,
+                bounds = layout.blocks[block.index].box.toRect(),
+                bubble = block.bubble,
+                lettering = block.lettering,
+                ground = ink.bubble(layout.blocks[block.index].members.first())?.let { seen?.grounds?.get(it) },
+                turned = block.turned,
+                plain = block.plain,
             )
         }
 
@@ -345,7 +337,7 @@ class PageTranslator(
         val used = primaryEngineFor(from)
         if (originalFirst) {
             val blocks = candidates.map {
-                TranslatedBlock(it.text, "", it.bounds, it.confident, it.bubble, it.lettering, it.ground, it.turned)
+                it.translated("")
             }
             return RegionTranslateResult.Success(
                 PageTranslation(imageWidth, imageHeight, blocks),
@@ -387,22 +379,22 @@ class PageTranslator(
     /**
      * The speech bubbles around [lines] (`BubbleDetector`), read from [region]
      * decoded once more: the recognizer's bands are recycled by now, and they
-     * were upscaled. Nothing on any failure: the lines are then grouped by
-     * their boxes alone.
+     * were upscaled. Null on any failure: the lines are then grouped by their
+     * boxes alone. The caller closes what it gets.
      */
     private fun findBubbles(
         image: PageImage,
         region: android.graphics.Rect,
         lines: List<TextBox>,
-    ): Pair<PageInk, List<Int?>> {
-        if (lines.isEmpty()) return NO_BUBBLES
+    ): SeenRegion? {
+        if (lines.isEmpty()) return null
         val started = System.nanoTime()
         val bitmap = try {
             image.decodeRegion(region)
         } catch (e: Exception) {
             logcat(LogPriority.WARN, e) { "Bubbles: the region could not be decoded" }
             null
-        } ?: return NO_BUBBLES
+        } ?: return null
         return try {
             val decoded = System.nanoTime()
             // A decoder may hand back a smaller bitmap than asked; read what came
@@ -429,14 +421,41 @@ class PageTranslator(
                     "(decode ${(decoded - started) / 1_000_000}, grey ${(read - decoded) / 1_000_000}, " +
                     "find ${(filled - read) / 1_000_000})"
             }
-            ink to grounds
+            SeenRegion(luma, ink, grounds, bitmap)
         } catch (e: Exception) {
             logcat(LogPriority.WARN, e) { "Bubbles: detection failed" }
-            NO_BUBBLES
-        } finally {
             bitmap.recycle()
+            null
         }
     }
+
+    /** The region read with its bubbles, whose [grounds] are their colours; holds its [bitmap] until closed. */
+    private class SeenRegion(
+        override val luma: Luma,
+        val ink: PageInk,
+        val grounds: List<Int?>,
+        private val bitmap: android.graphics.Bitmap,
+    ) : BlockGrounds.Page, AutoCloseable {
+        override fun read(box: TextBox): Pixels {
+            val pixels = IntArray(box.width * box.height)
+            bitmap.getPixels(pixels, 0, box.width, box.left - luma.left, box.top - luma.top, box.width, box.height)
+            return Pixels(pixels, box.width, box.height)
+        }
+
+        override fun close() = bitmap.recycle()
+    }
+
+    private fun RecognizedBlock.translated(translation: String) = TranslatedBlock(
+        sourceText = text,
+        translatedText = translation,
+        bounds = bounds,
+        confident = confident,
+        bubble = bubble,
+        lettering = lettering,
+        ground = ground,
+        turned = turned,
+        plain = plain,
+    )
 
     /**
      * Every "No text recognized" toast leaves a line saying which check
@@ -724,17 +743,7 @@ class PageTranslator(
                 return@translateAll
             }
             val source = recognized[index]
-            val block =
-                TranslatedBlock(
-                    source.text,
-                    translation,
-                    source.bounds,
-                    source.confident,
-                    source.bubble,
-                    source.lettering,
-                    source.ground,
-                    source.turned,
-                )
+            val block = source.translated(translation)
             lock.withLock {
                 translatedCount++
                 val dropped = dropReason(block)
@@ -820,8 +829,6 @@ class PageTranslator(
     // endregion
 
     companion object {
-        private val NO_BUBBLES = PageInk.NONE to emptyList<Int?>()
-
         // Bands overlap so a line of text never falls on a seam
         private const val BAND_OVERLAP_PX = 160
 

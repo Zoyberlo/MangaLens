@@ -1,8 +1,40 @@
 package mihon.feature.translate
 
+import java.util.BitSet
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
+
+/** Some of a page's pixels: those of [box] set in [bits], row by row. Compared by identity, as it never changes. */
+class PixelMask private constructor(val box: TextBox, private val bits: BitSet) {
+
+    /** [on]: [box]'s pixels, row by row. */
+    constructor(box: TextBox, on: BooleanArray) : this(
+        box,
+        BitSet(on.size).also { bits -> on.indices.forEach { if (on[it]) bits.set(it) } },
+    )
+
+    /** Whether the page's pixel ([x], [y]) is one of them. */
+    fun at(x: Int, y: Int): Boolean =
+        x in box.left until box.right && y in box.top until box.bottom &&
+            bits[(y - box.top) * box.width + x - box.left]
+
+    val isEmpty: Boolean get() = bits.isEmpty
+
+    /** How many pixels it has. */
+    val count: Int get() = bits.cardinality()
+
+    /** One byte a pixel, 255 where set, [stride] bytes a row: an alpha bitmap's pixels. */
+    fun toAlpha(stride: Int): ByteArray {
+        val alpha = ByteArray(stride * box.height)
+        var index = bits.nextSetBit(0)
+        while (index >= 0) {
+            alpha[index / box.width * stride + index % box.width] = -1
+            index = bits.nextSetBit(index + 1)
+        }
+        return alpha
+    }
+}
 
 /**
  * Arithmetic on pixel masks, `width` × `height` booleans row by row, that the
@@ -209,6 +241,69 @@ internal object Masks {
             twice += polygon[i] * polygon[next + 1] - polygon[next] * polygon[i + 1]
         }
         return abs(twice) / 2
+    }
+
+    /** [mask] grown [by] pixels to every side, corners too. */
+    fun grown(mask: BooleanArray, width: Int, height: Int, by: Int): BooleanArray {
+        // Along the rows, then down the columns: how many pixels since the last one set, and until the next
+        fun along(from: BooleanArray, lines: Int, length: Int, index: (Int, Int) -> Int): BooleanArray {
+            val grown = BooleanArray(from.size)
+            for (line in 0 until lines) {
+                var reach = -1
+                for (at in 0 until length) {
+                    if (from[index(line, at)]) reach = at + by
+                    if (at <= reach) grown[index(line, at)] = true
+                }
+                reach = length
+                for (at in length - 1 downTo 0) {
+                    if (from[index(line, at)]) reach = at - by
+                    if (at >= reach) grown[index(line, at)] = true
+                }
+            }
+            return grown
+        }
+        return along(along(mask, height, width) { y, x -> y * width + x }, width, height) { x, y -> y * width + x }
+    }
+
+    /** The 8-connected pieces of a mask: [of] each pixel, -1 outside any, and the bounds of each. */
+    class Pieces(val of: IntArray, val boxes: List<TextBox>)
+
+    /** The pieces of [mask], corners touching counted as joined. */
+    fun pieces(mask: BooleanArray, width: Int, height: Int): Pieces {
+        val piece = IntArray(mask.size) { -1 }
+        val boxes = mutableListOf<TextBox>()
+        var queue = IntArray(1024)
+        for (start in mask.indices) {
+            if (!mask[start] || piece[start] >= 0) continue
+            var head = 0
+            var tail = 0
+            var left = width
+            var top = height
+            var right = 0
+            var bottom = 0
+            piece[start] = boxes.size
+            queue[tail++] = start
+            while (head < tail) {
+                val index = queue[head++]
+                val x = index % width
+                val y = index / width
+                left = minOf(left, x)
+                top = minOf(top, y)
+                right = maxOf(right, x + 1)
+                bottom = maxOf(bottom, y + 1)
+                for (ny in maxOf(y - 1, 0)..minOf(y + 1, height - 1)) {
+                    for (nx in maxOf(x - 1, 0)..minOf(x + 1, width - 1)) {
+                        val next = ny * width + nx
+                        if (!mask[next] || piece[next] >= 0) continue
+                        piece[next] = boxes.size
+                        if (tail == queue.size) queue = queue.copyOf(queue.size * 2)
+                        queue[tail++] = next
+                    }
+                }
+            }
+            boxes += TextBox(left, top, right, bottom)
+        }
+        return Pieces(piece, boxes)
     }
 
     /** The largest 4-connected piece of [mask], null when it is empty. */

@@ -47,7 +47,7 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 
 | Since | Who | Task | Files |
 |---|---|---|---|
-| 2026-12-22 | side session of `local_6030509f` ("WebGPU translation") | Drawings inside a painted shape, no box on a plain ground, a floor for the text's upper limit | `mihon/feature/translate/` (`BubbleDetector.kt`, `BubbleSearch.kt`, `BubbleParts.kt`, `Masks.kt`, `OverlayPlan.kt`, `TextFitter.kt`, `TranslationOverlayView.kt`, `PageTranslator.kt`, `TranslationModels.kt`, `debug/`), their tests and the fixtures, the docs that name them |
+| 2026-12-22 | side session of `local_6030509f` ("WebGPU translation") | A second line finder beside ML Kit (PP-OCRv6 small), and the speed of a page | `mihon/feature/translate/` (`LineReader.kt`, `RowSearch.kt`, `MissedInk.kt`, `PaddleReader.kt`, `PaddleTextRecognizer.kt`, `OpenOcrReader.kt`, `OpenOcrTextRecognizer.kt`, `PageTextRecognizer.kt`, `PageTranslator.kt`, `BubbleDetector.kt`, `BubbleSearch.kt`, `TranslationOverlayView.kt`, `debug/`, new files), `app/src/main/assets/`, their tests and the fixtures, `NOTICE`, the docs that name them |
 
 ## Known defects
 
@@ -539,6 +539,18 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   but scraps of two captions, which are read whole now (`RowSearch`). Seen on the
   MI 9: no "Поганий день", both captions translated.
 - **Status:** fixed, awaiting owner review.
+
+### DEF-24 — A row found beside a bubble can cost the bubble its shape (2026-12-22)
+
+- **What:** `RowSearch` gives a new row the width of the lines round it, though its
+  letters may fill half of that. On a page of another title such a row, a side
+  remark across the bubble's outline, reached 45 px past its letters. The bubble
+  search erases the ink in a line's box, took a piece of the outline with it, and
+  the bubble's text got a box, joined with the remark.
+- **Evidence:** the MI 9, before and after `702f2913c`, and the page's trace
+  replayed on the PC.
+- **A fix to weigh:** cut the row's box to its letters.
+- **Status:** open.
 
 ### DEF-21 — Sentence case takes the capital off names (2026-12-22)
 

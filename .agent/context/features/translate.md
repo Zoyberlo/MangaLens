@@ -351,8 +351,17 @@ the search to 179 pages of other titles (outside git).
   its ground (`TranslatedBlock.ground`; white text on a dark one). The text fills
   the shape **row by row**: each line is as wide as the bubble is there. The
   bubble's own outline frames it; only an uncertain reading gets the amber border.
-- **Outside a bubble, a box covers its text:** the block's OCR bounds plus a
-  fifth of a line (`TranslatedBlock.margin`), opaque, with a thin border. It
+- **What is drawn in a bubble stays** (`Drawings`): a small head, a heart, a
+  button's frame. The text keeps 2 dp off it, or goes across when it would be under
+  85% of its size otherwise; then only the rows under its lines are painted.
+- **On a plain ground there is no box** (`PlainGrounds`): the original's letters are
+  painted out in the ground's colour and the text stands on the page, black or
+  white, whichever shows better. It may use the free ground round the block, up to
+  1.42× the original's capitals, and keeps off other lines, blocks, bubbles and all
+  that is drawn. An unsure reading keeps the thin orange outline, a selected block
+  its tinted box.
+- **Elsewhere outside a bubble a box covers the text:** the block's OCR bounds plus
+  a fifth of a line (`TranslatedBlock.margin`), opaque, with a thin border. It
   never widens, grows or moves further (the owner's rule, 2026-12-21: the
   picture comes first).
 - **A leaning text gets a leaning box** (`OcrLayout.turnedBox`,
@@ -363,14 +372,15 @@ the search to 179 pages of other titles (outside git).
   tenth or more of its text inside a shape over that shape. A block's text keeps
   out of everything drawn over it, so no block hides another's text.
 - **Text size** (`TextFitter`): the largest at which every line fits its row, up to
-  1.8× the original's capitals. Small text (under 10 sp) may break a word between
+  1.8× the original's capitals, or 10 sp if that is more. Small text (under 10 sp)
+  may break a word between
   syllables with a hyphen (`Hyphenation`), once a word, if that makes it 20%
   larger. No word is cut otherwise.
 - **Laid out once,** with the page as wide as the view, kept until the blocks
   change (`currentPlan`), and only drawn larger on zoom: the lines stay as they
   are. Up to 0.18 s a page on the MI 9 (debug build), on the main thread.
 - Taps, selection and the corner buttons use the drawn area: the bubble's shape,
-  or the box as it is turned.
+  the box as it is turned, or the text where there is no box.
 - A box as big as several bubbles or the whole page comes from the grouping
   (DEF-15), not from the overlay. Boxes outside bubbles hold the smallest text:
   Ukrainian runs longer than the English it replaces, and they may not grow.

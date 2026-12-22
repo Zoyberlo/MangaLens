@@ -21,7 +21,7 @@ internal object BubbleParts {
             if (!inside[index]) return@IntArray -1
             val x = index % width + box.left
             val y = index / width + box.top
-            texts.indices.minBy { text -> squaredDistance(texts[text], x, y) }
+            texts.indices.minBy { text -> texts[text].squaredDistance(x, y) }
         }
         return texts.mapIndexed { text, at ->
             val mine = BooleanArray(nearest.size) { nearest[it] == text }
@@ -34,14 +34,9 @@ internal object BubbleParts {
                 outline,
                 TextBox(inner.left + box.left, inner.top + box.top, inner.right + box.left, inner.bottom + box.top),
                 shape.second,
+                shape.drawings,
             )
         }
-    }
-
-    private fun squaredDistance(box: TextBox, x: Int, y: Int): Long {
-        val dx = max(max(box.left - x, x - (box.right - 1)), 0).toLong()
-        val dy = max(max(box.top - y, y - (box.bottom - 1)), 0).toLong()
-        return dx * dx + dy * dy
     }
 
     /** The connected piece of [mask] most of [text] lies in; the largest when it lies in none. */

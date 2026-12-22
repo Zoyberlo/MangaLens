@@ -316,7 +316,8 @@ turns, zoom and the menu toggle.
 **What:** a block outside a speech bubble is drawn over its OCR bounds plus a
 fifth of a line, never more; a block in a bubble paints the bubble (next
 section). The text takes the largest size at which it fits, up to 1.8× the
-original's capitals. Both are opaque.
+original's capitals, or 10 sp where that is less. Both are opaque. On a plain
+ground there is no box at all ("No box where the ground is plain", below).
 **Why:** the owner's rule (2026-12-21): the picture comes first. The fifth of a
 line came with the bubbles (same day, the owner's brief): boxes cut tight to
 the OCR bounds let the original's letter edges show round the translation, and
@@ -325,7 +326,8 @@ grew for their text (DEF-14, DEF-17) and covered the art around the bubble. The
 owner zooms in to read small text instead.
 Growing to fill stays: the first version only shrank text, so large bubbles got
 tiny text floating in the middle. The cap is 1.8× because a "Hm" filling a big
-bubble shouts.
+bubble shouts. The 10 sp under it (2026-12-22) is only for the cap: lettering of
+3 to 5 sp in a roomy bubble stayed unreadable at 1.8×.
 **Don't:** widen, grow or move a box past its text's area and margin, or bring
 back a readable-size floor (it was 11sp): either trades the picture for text
 the owner can zoom into. A box as big as several bubbles comes from the grouping
@@ -354,9 +356,11 @@ tested Python version (`TextFitPagesTest` holds the Kotlin to it):
   under 1.3× the original's capitals, only for a size at least 20% larger, and
   once a word ("темно-синій" counts as one word). `Hyphenation` breaks between
   syllables, by rules, not a dictionary.
-**How it compares:** 3.6% of the bubble texts come out under 7 sp, 18.7% under
-9 sp, 9.5% have a broken word; the Python has 3.2, 17.7 and 9.4. The sizes are
+**How it compares:** 3.6% of the bubble texts came out under 7 sp, 18.7% under
+9 sp, 9.5% with a broken word; the Python has 3.2, 17.7 and 9.4. The sizes are
 the same but for 0.2% (the median); the rest is texts that sit right at 7 or 9 sp.
+With the 10 sp cap it is 3.4, 16.5 and 9.4%: the test's limits sit just above, and
+are not to be raised without the owner.
 **Line ends come from `BreakIterator`, filtered** (`LineBreaks`): only after a
 space, a hyphen or a dash, and between letters of a script without spaces. The
 JVM's own rules also break "...|ТАК?" and "сором’|язливим".
@@ -379,6 +383,53 @@ share less and don't cut each other. A box cut by a shape also keeps 6 page
 pixels off it, the bubble's drawn outline.
 **Don't:** draw boxes over shapes in general: half of *World God* p25's "Отже,
 сьогодні четвер." was covered that way.
+
+## No box where the ground is plain
+
+**What** (2026-12-22): a block outside bubbles whose letters stand on one colour
+gets no box. The letters are painted out in that colour and the translation is
+written on the page (`PlainGrounds`, `BlockWriter`).
+**Why:** the owner's rule, "no frames on a plain ground either". The free ground
+round the block may be used too, so small captions grow: on the 212 blocks
+outside bubbles of the 179 pages 60 lose their box, and their median goes from 10.0
+to 12.4 sp.
+**When it is plain:** 85% of a thin ring round the letters has the ground's colour,
+75% of a wider one, and at most 7% of the lines' room is neither ground nor
+letters. Two rings, because many letters on a screentone have a white rim, and
+painting them out would leave a white patch.
+**What is a letter:** a piece of ink with 80% of it in the lines' own room. The
+rest is drawing: never painted over, never written on. A leaning line's room leans
+with it: its straight box holds the picture above and below, and on *World God* p9
+half a drawn heart counted as letters and was painted over.
+**Painted first, under every box and shape:** the paint of one block must not reach
+what another one shows.
+**When the box stays:** the text on the ground would be smaller than 0.85 of its
+size in the box, or it would meet a block of another selection. An unsure reading
+loses its box as well but keeps the thin orange outline.
+**Two such blocks side by side** each get the half of the ground nearer to them;
+otherwise both would write in the same gap.
+**Too small to show** (under 8 dp) is judged by the room on the ground, not by the
+original's box: a caption 4 px tall on white is readable once it has grown.
+**Don't:** inpaint art to get rid of more boxes: that is the owner's call. Don't
+judge plainness by the box's average colour: thin hatching passes.
+
+## Drawings in a bubble stay
+
+**What** (2026-12-22): painting a shape leaves out what is drawn in it: a small
+head, a heart, a button's frame (`Drawings`). The text keeps 2 dp off it, unless it
+would then be under 85% of its size: it goes across, and only the rows under its
+lines are painted.
+**What is a drawing:** a piece of ink at least 0.6 of a letter long that is not
+lettering, that is, neither half in the room of any line of the page nor inside its
+own block and letter-sized. Lines dropped as "ink of the drawing" are not counted as
+lines, or a face read as "oo" would be painted out.
+**Of 905 shapes** 49 hold one; a tested Python version kept something in 67. The
+difference is slivers of the bubble's own outline, which here lie outside the painted
+shape anyway.
+**Not in the fixtures:** a drawing's mask is a copy of the art, and the pages are
+not ours to publish. The replay doesn't need it: grouping is the same without.
+**Don't:** drop the test against all the page's lines: a letter ML Kit cut off its
+line is a "drawing" otherwise, and stays on the page beside the translation.
 
 ## Text outside bubbles is turned the way the original leans
 
@@ -485,6 +536,10 @@ pink, grey or black.
 - It also finds caption boxes, plates and message windows: 8 blocks the set marks
   as outside bubbles. That is wanted: painted in their own colour (`BubbleGround`)
   they look better than a white box on top.
+- The ball is measured against the text a region holds, not only the line it was
+  sought for (2026-12-22): on *World God* p6 a junk line three times as tall lay
+  across a note, a ball large for the note passed as small, and a leaky shape
+  painted over the art.
 - A shape may leave out one line of five or more in a block, never one of four
   (the Python allowed a quarter): "AND / THE MOTHER WHO…" on *Kaze* p10 lost its
   first line.

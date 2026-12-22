@@ -19,7 +19,7 @@
     {"lines":[0],"box":[32,2552,474,2705],"text":"PARRY","repaired":null,"confident":true,"translation":"Паррі","dropped":null},
     {"lines":[1,2],"box":[162,3368,694,3710],"text":"BASIC ATTACK","repaired":null,"confident":true,"translation":"Базова атака","dropped":null}
   ],
-  "bubbleVersion": 3,
+  "bubbleVersion": 4,
   "bubbles": [],
   "bubbleOf": [null,null,null],
   "inkBetween": [],

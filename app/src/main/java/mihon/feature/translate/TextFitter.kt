@@ -8,9 +8,15 @@ import kotlin.math.min
 
 /**
  * The area a text may be written in: [width] × [height] cells, [free] row by
- * row. A bubble, a box, or what its neighbours leave of either.
+ * row. A bubble, a box, or what its neighbours leave of either. The text goes
+ * round [centre], or the middle of the free cells.
  */
-class FitArea(val width: Int, val height: Int, private val free: BooleanArray) {
+class FitArea(
+    val width: Int,
+    val height: Int,
+    private val free: BooleanArray,
+    centre: Pair<Float, Float>? = null,
+) {
 
     /** For each cell, how many are free from it straight down. */
     private val below = IntArray(free.size).also { below ->
@@ -33,8 +39,8 @@ class FitArea(val width: Int, val height: Int, private val free: BooleanArray) {
             sumX += index % width
             sumY += index / width
         }
-        centreX = if (count == 0L) width / 2f else sumX.toFloat() / count
-        centreY = if (count == 0L) height / 2f else sumY.toFloat() / count
+        centreX = centre?.first ?: if (count == 0L) width / 2f else sumX.toFloat() / count
+        centreY = centre?.second ?: if (count == 0L) height / 2f else sumY.toFloat() / count
     }
 
     private val spans = HashMap<Long, ClosedFloatingPointRange<Float>?>()
@@ -105,15 +111,20 @@ class TextFitter(private val unit: Float, private val widthOf: (String) -> Float
 
     /** [text] in a bubble whose original letters are [lettering] cells tall; null when it does not fit at all. */
     fun inBubble(text: String, area: FitArea, lettering: Float): FittedText? =
-        fit(text, area, lettering, BUBBLE_MARGIN, moveUpAndDown = true)
+        fit(text, area, MAX_ENLARGED, lettering, BUBBLE_MARGIN, moveUpAndDown = true)
 
     /** [text] in a box, round its middle. A box has a border to keep off. */
     fun inBox(text: String, area: FitArea, lettering: Float): FittedText? =
-        fit(text, area, lettering, BOX_MARGIN, moveUpAndDown = false)
+        fit(text, area, MAX_ENLARGED, lettering, BOX_MARGIN, moveUpAndDown = false)
+
+    /** [text] on plain ground, round the area's centre, no larger than the original: nothing frames it there. */
+    fun onGround(text: String, area: FitArea, lettering: Float): FittedText? =
+        fit(text, area, AS_LARGE, lettering, margin = 0f, moveUpAndDown = false)
 
     private fun fit(
         text: String,
         area: FitArea,
+        enlarged: Float,
         lettering: Float,
         margin: Float,
         moveUpAndDown: Boolean,
@@ -122,7 +133,8 @@ class TextFitter(private val unit: Float, private val widthOf: (String) -> Float
         val pad = min(MAX_MARGIN_DP * unit, margin * min(area.width, area.height))
         // One space for each, so that a line's offsets stay the text's own
         val words = Words(text.replace(WHITESPACE, " "))
-        val most = max(MAX_ENLARGED * lettering, MIN_SIZE_SP * unit)
+        // Tiny lettering may grow until it is easily read, when there is room
+        val most = max(enlarged * lettering, SMALL_SP * unit)
 
         fun largest(hyphens: Boolean, most: Float): FittedText? {
             val centred = largestAt(words, area, middle, pad, hyphens, most)
@@ -288,6 +300,7 @@ class TextFitter(private val unit: Float, private val widthOf: (String) -> Float
 
         // Against the original's capitals: no larger than this, and small only below that
         const val MAX_ENLARGED = 1.8f
+        const val AS_LARGE = 1.42f
         const val COMFORTABLE = 1.3f
 
         const val SMALL_SP = 10f

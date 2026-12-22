@@ -8,7 +8,6 @@ import mihon.feature.translate.debug.toTextBox
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import java.io.File
-import javax.imageio.ImageIO
 
 /**
  * Bubbles and grouping on 179 pages of 62 titles nothing here was tuned on, in
@@ -54,7 +53,7 @@ class BubbleSearchPagesTest {
             val name = file.nameWithoutExtension
             val page = FixtureJson.decodeFromString(Page.serializer(), file.readText())
             val image = listOf("png", "jpg", "jpeg", "webp").map { File(folder, "$name.$it") }.first { it.exists() }
-                .let(ImageIO::read)
+                .let(RegressionSet::read)
             val luma = Luma.of(
                 Pixels(image.getRGB(0, 0, image.width, image.height, null, 0, image.width), image.width, image.height),
             )

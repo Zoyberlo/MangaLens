@@ -4,6 +4,7 @@ import mihon.feature.translate.debug.FixtureJson
 import mihon.feature.translate.debug.TranslationTrace
 import mihon.feature.translate.debug.toTextBox
 import java.awt.image.BufferedImage
+import java.awt.image.IndexColorModel
 import java.io.File
 import javax.imageio.ImageIO
 
@@ -34,6 +35,22 @@ object RegressionSet {
     fun pageImage(name: String): File? =
         listOf("png", "jpg", "jpeg", "gif").map { File(pageFolder, "$name.$it") }.firstOrNull { it.exists() }
 
+    /**
+     * A page image with its own levels, as the phone's decoder gives them.
+     * `getRGB` of a picture stored in grey does not: Java takes grey for a linear
+     * colour space and brightens it on the way.
+     */
+    fun read(file: File): BufferedImage {
+        val image = ImageIO.read(file)
+        if (image.raster.numBands != 1 || image.colorModel is IndexColorModel) return image
+        val levels = image.raster.getSamples(0, 0, image.width, image.height, 0, null as IntArray?)
+        val bits = image.colorModel.getComponentSize(0)
+        val own = BufferedImage(image.width, image.height, BufferedImage.TYPE_INT_RGB)
+        for (index in levels.indices) levels[index] = levels[index] * 255 / ((1 shl bits) - 1) * 0x010101
+        own.setRGB(0, 0, image.width, image.height, levels, 0, image.width)
+        return own
+    }
+
     /** The language every reference is in. */
     const val TARGET = "uk"
 
@@ -52,7 +69,7 @@ object RegressionSet {
      */
     val recomputedInk: Map<String, PageInk> by lazy {
         storedFixtures.mapNotNull { (name, trace) ->
-            pageImage(name)?.let { name to inkFromImage(trace, ImageIO.read(it)) }
+            pageImage(name)?.let { name to inkFromImage(trace, read(it)) }
         }.toMap()
     }
 

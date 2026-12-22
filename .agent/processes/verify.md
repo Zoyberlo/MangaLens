@@ -67,8 +67,10 @@ system `java` is 17, see [`context/pitfalls.md`](../context/pitfalls.md)):
 - **The overlay's text.** Changed `TextFitter`, `OverlayPlan` or what they draw?
   Translate the set's pages on a debug build and read the log's `Text fit:` line of
   each: every block as `ratio|sp|flags|text`, the ratio being its capitals against
-  the original's. `cut`, `out`, `covered` and `none` must not appear; `broken` is a
-  word broken with a hyphen, which is allowed.
+  the original's. `cut`, `out`, `covered` and `none` must not appear. `broken` is a
+  word broken with a hyphen, `ground` a text without a box, `across` one over the
+  drawings of its bubble: these are allowed. Then look at the page: no letters of the
+  original beside a text without a box, and no drawing gone.
 - **Bubble detection.** Changed `BubbleDetector`? `BubblePagesTest` (in the
   second gate command) reports it against the fixtures' `bubble` marks in
   `app/build/reports/translation-bubbles.txt`, when the page images are in

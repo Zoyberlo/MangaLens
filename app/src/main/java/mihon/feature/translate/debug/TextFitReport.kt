@@ -1,10 +1,10 @@
 package mihon.feature.translate.debug
 
 import logcat.LogPriority
-import mihon.feature.translate.FittedText
 import mihon.feature.translate.LineBreaks
 import mihon.feature.translate.Masks
 import mihon.feature.translate.PlannedBlock
+import mihon.feature.translate.WrittenText
 import tachiyomi.core.common.util.system.logcat
 import kotlin.math.roundToInt
 
@@ -13,14 +13,32 @@ import kotlin.math.roundToInt
  * once the page has settled. For each block the height of its capitals against
  * the original's (1.0: as large), the size in sp, and what is wrong with it:
  * `cut`, a word broken without a hyphen; `out`, text past its own box or bubble;
- * `covered`, another block over its text; `none`, no text at all. `broken`: a
- * word broken with one, which is allowed. `processes/verify.md` says how to run
- * it over the regression set.
+ * `covered`, another block over its text; `none`, no text at all. Not wrong:
+ * `broken`, a word broken with one; `ground`, written without a box; `across`,
+ * over what is drawn in its bubble. `processes/verify.md` says how to run it
+ * over the regression set.
  */
 class TextFitReport {
 
-    /** A translation as drawn, over lettering [lettering] pixels tall. */
-    class Block(val text: String, val place: PlannedBlock, val fitted: FittedText?, val lettering: Float)
+    /**
+     * A translation as drawn, over lettering [lettering] pixels tall.
+     * [mayWrite]: whether a point of the page is plain ground of its own.
+     */
+    class Block(
+        val text: String,
+        val place: PlannedBlock,
+        val written: WrittenText,
+        val lettering: Float,
+        val mayWrite: (x: Float, y: Float) -> Boolean,
+    ) {
+        /** Whether it paints over the point ([x], [y]) of the page. */
+        fun covers(x: Float, y: Float): Boolean {
+            if (!written.onGround) return Masks.insideAt(place.frame.border, y).any { x in it }
+            val (left, top, right, bottom) = written.textBounds ?: return false
+            val (inX, inY) = written.frame.toFrame(x, y)
+            return inX in left..right && inY in top..bottom
+        }
+    }
 
     private var nanos = 0L
 
@@ -32,10 +50,13 @@ class TextFitReport {
     /** [blocks] in the order they are drawn. */
     fun log(blocks: List<Block>, density: Float) {
         if (blocks.isEmpty()) return
-        val ratios = blocks.map { (it.fitted?.size ?: 0f) * CAPITALS / it.lettering.coerceAtLeast(1f) }
+        val ratios = blocks.map { (it.written.fitted?.size ?: 0f) * CAPITALS / it.lettering.coerceAtLeast(1f) }
         val report = blocks.mapIndexed { index, block ->
-            val above = blocks.drop(index + 1).map { it.place }
-            val sp = ((block.fitted?.size ?: 0f) / density * 10).roundToInt() / 10f
+            // What has no box is not seen under one either, and its text may hide another's
+            val above = blocks.filterIndexed { other, it ->
+                other > index || (other < index && (block.written.onGround || it.written.onGround))
+            }
+            val sp = ((block.written.fitted?.size ?: 0f) / density * 10).roundToInt() / 10f
             "${rounded(ratios[index])}|$sp|${flags(block, above).joinToString(",")}|" +
                 block.text.replace('\n', ' ').take(TEXT_SHOWN)
         }
@@ -49,20 +70,18 @@ class TextFitReport {
     private fun rounded(ratio: Float) = (ratio * 100).roundToInt() / 100f
 
     /** Checked on what is drawn, not on what the layout was told. */
-    private fun flags(block: Block, above: List<PlannedBlock>): List<String> {
-        val fitted = block.fitted ?: return listOf("none")
+    private fun flags(block: Block, above: List<Block>): List<String> {
+        val fitted = block.written.fitted ?: return listOf("none")
         val breaks = LineBreaks.of(block.text)
         val letters = fitted.lines.flatMap { line ->
             val middle = line.top + fitted.lineHeight / 2
             val half = fitted.size * CAPITALS / 2
             listOf(middle - half, middle, middle + half).flatMap { y ->
                 (0..STEPS).map { x ->
-                    block.place.frame.toPage(line.centre + (x / STEPS.toFloat() - 0.5f) * line.width, y)
+                    block.written.frame.toPage(line.centre + (x / STEPS.toFloat() - 0.5f) * line.width, y)
                 }
             }
         }
-        fun PlannedBlock.holds(point: Pair<Float, Float>) =
-            Masks.insideAt(frame.border, point.second).any { point.first in it }
         return listOfNotNull(
             "cut".takeIf {
                 fitted.lines.dropLast(1).any { line ->
@@ -70,8 +89,12 @@ class TextFitReport {
                 }
             },
             "broken".takeIf { fitted.broken > 0 },
-            "out".takeIf { letters.any { !block.place.holds(it) } },
-            "covered".takeIf { letters.any { point -> above.any { it.holds(point) } } },
+            "ground".takeIf { block.written.onGround },
+            "across".takeIf { block.written.overDrawings },
+            "out".takeIf {
+                letters.any { (x, y) -> if (block.written.onGround) !block.mayWrite(x, y) else !block.covers(x, y) }
+            },
+            "covered".takeIf { letters.any { (x, y) -> above.any { it.covers(x, y) } } },
         )
     }
 

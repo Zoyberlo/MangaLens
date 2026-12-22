@@ -62,9 +62,16 @@ class Luma(val left: Int, val top: Int, val width: Int, val height: Int, private
  * pairs going round it, and [inner], the largest upright rectangle inside it,
  * where the translation is laid out. An oval's corners are art, so the text
  * never goes into the bounding box's corners. [second]: found by
- * [BubbleSearch], where the flood fill gave up.
+ * [BubbleSearch], where the flood fill gave up. [drawings]: what is drawn in it
+ * beside the text, not to be painted over ([Drawings]); known only once the
+ * lines are blocks.
  */
-data class BubbleShape(val outline: List<Int>, val inner: TextBox, val second: Boolean = false) {
+data class BubbleShape(
+    val outline: List<Int>,
+    val inner: TextBox,
+    val second: Boolean = false,
+    val drawings: PixelMask? = null,
+) {
 
     /** The outline's bounding box. */
     val box: TextBox
@@ -124,7 +131,7 @@ object BubbleDetector {
      * the replay refuses another; rewrite them from the page images in the
      * same commit (`processes/verify.md`).
      */
-    const val VERSION = 3
+    const val VERSION = 4
 
     fun detect(luma: Luma, lines: List<TextBox>): PageInk = analyze(luma, lines).ink
 

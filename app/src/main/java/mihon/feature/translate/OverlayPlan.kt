@@ -3,6 +3,7 @@ package mihon.feature.translate
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -25,8 +26,15 @@ data class TurnedBox(
 /**
  * Where a block goes, in page pixels: in a bubble its [outline] (x, y pairs),
  * outside one the box round its original [text], [margin] wider, or [turned].
+ * [drawings]: what is drawn in the bubble and stays.
  */
-class BlockPlace(val text: TextBox, val margin: Int, val outline: List<Int>? = null, val turned: TurnedBox? = null)
+class BlockPlace(
+    val text: TextBox,
+    val margin: Int,
+    val outline: List<Int>? = null,
+    val turned: TurnedBox? = null,
+    val drawings: PixelMask? = null,
+)
 
 /**
  * The upright rectangle a block's text is laid out in, before it is turned by
@@ -84,17 +92,39 @@ class BlockFrame(
 
 /**
  * One block's place in an [OverlayPlan]. [cutBy]: the blocks drawn over a part
- * of it, whose place its text keeps out of.
+ * of it, whose place its text keeps out of. [drawings] in its bubble are in the
+ * page's pixels, [scale] times smaller than the plan's.
  */
-class PlannedBlock(val frame: BlockFrame, val inBubble: Boolean, val cutBy: List<Cut>) {
+class PlannedBlock(
+    val frame: BlockFrame,
+    val inBubble: Boolean,
+    val cutBy: List<Cut>,
+    val drawings: PixelMask? = null,
+    private val scale: Float = 1f,
+) {
 
     /** Block [index]'s [border], kept [distance] away from. */
     class Cut(val index: Int, val border: FloatArray, val distance: Float)
 
+    private val width = ceil(frame.width).toInt() + 1
+    private val height = ceil(frame.height).toInt() + 1
+
     /** Where the text may go. */
-    val area: FitArea by lazy {
-        val width = ceil(frame.width).toInt() + 1
-        val height = ceil(frame.height).toInt() + 1
+    val area: FitArea by lazy { FitArea(width, height, free) }
+
+    /** The same, further than [distance] from what is drawn in the bubble; null when nothing is. */
+    fun areaBesideDrawings(distance: Float): FitArea? {
+        val drawings = drawings ?: return null
+        val taken = BooleanArray(width * height) { index ->
+            val (x, y) = frame.toPage(index % width + 0.5f, index / width + 0.5f)
+            drawings.at(floor(x / scale).toInt(), floor(y / scale).toInt())
+        }
+        if (taken.none { it }) return null
+        val away = Masks.distances(taken, width, height, edgeCounts = false)
+        return FitArea(width, height, BooleanArray(taken.size) { free[it] && away[it] > distance * Masks.PIXEL })
+    }
+
+    private val free: BooleanArray by lazy {
         val free = BooleanArray(width * height)
         Masks.paint(free, width, height, frame.toFrame(frame.border), true)
         for (cut in cutBy) {
@@ -111,7 +141,7 @@ class PlannedBlock(val frame: BlockFrame, val inBubble: Boolean, val cutBy: List
                 if (away[y * wide + x] <= cut.distance * Masks.PIXEL) free[index] = false
             }
         }
-        FitArea(width, height, free)
+        free
     }
 }
 
@@ -150,7 +180,7 @@ class OverlayPlan(val blocks: List<PlannedBlock>, val order: List<Int>) {
                     PlannedBlock.Cut(above, border, if (isShape) DRAWN_OUTLINE_PX * scale else 0f)
                         .takeIf { reach(frame.border, border, it.distance) }
                 }
-                PlannedBlock(frame, inBubble, cutBy)
+                PlannedBlock(frame, inBubble, cutBy, places[index].drawings, scale)
             }
             return OverlayPlan(blocks, order)
         }
@@ -183,6 +213,9 @@ class OverlayPlan(val blocks: List<PlannedBlock>, val order: List<Int>) {
         )
 
         private fun BlockPlace.withoutMargin() = BlockPlace(text, 0, outline, turned?.copy(ends = 0f, sides = 0f))
+
+        /** Whether the insides of [a] and [b] (x, y pairs both) share anything. */
+        fun overlap(a: FloatArray, b: FloatArray): Boolean = share(a, b) > 0
 
         /** How much of the inside of [part] lies in [whole] (x, y pairs both). */
         private fun share(part: FloatArray, whole: FloatArray): Double {

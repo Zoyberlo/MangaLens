@@ -573,7 +573,13 @@ internal object BubbleSearch {
             val enough = if (walled && soft <= TIGHT_SOFT) TIGHT_ROOM else MIN_ROOM
             if (room < enough * around) return Verdict("room %.2f".format(room.toDouble() / around))
             if (soft > MAX_SOFT) return Verdict("soft %.2f".format(soft))
-            if (core.share > LOOSE_RADIUS && solid < CLEAR_SOLID) return Verdict("loose %.2f".format(solid))
+            // The ball may be large for the text even when it is not for the line it was sought for: junk
+            // running up the page over a note's rows, taken for lettering three times theirs
+            val ofText =
+                core.radius.toDouble() / Masks.PIXEL / held.map { max(MIN_SIZE, sizes[it]) }.sorted()[held.size / 2]
+            if (max(core.share, ofText) > LOOSE_RADIUS && solid < CLEAR_SOLID) {
+                return Verdict("loose %.2f".format(solid))
+            }
             val shape = shapeOf(full, box) ?: return Verdict("nothing left")
             val notes = "ink %.2f, solid %.2f, room %.2f, ground %.0f"
                 .format(real, solid, room.toDouble() / around, ground.level)

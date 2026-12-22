@@ -33,7 +33,8 @@ In:
 - The debug view draws each bubble and its inner rectangle.
 
 Out: the hyphen rejoin, crop widening, a second (model) detector, the
-recognizer A/B; text on art still gets a box, not inpainting.
+recognizer A/B; text on art still gets a box, not inpainting (on a plain ground
+the letters are painted out and there is no box, 2026-12-22).
 
 ## Requirements
 
@@ -66,8 +67,9 @@ recognizer A/B; text on art still gets a box, not inpainting.
    colour of its ground (white text on a dark one, 2026-12-22), and
    lays the text out to the shape row by row, each line as wide as the shape
    at its height (2026-12-22; before that, in the inner rectangle), up to 1.8×
-   the original's capitals. Outside bubbles: the text's box, opaque, grown
-   by 0.2 of a line, turned along a text that leans; a vertical column's text
+   the original's capitals or 10 sp. What is drawn in the shape stays, and the
+   text keeps off it (`Drawings`). Outside bubbles: no box where the ground is
+   plain (`PlainGrounds`), else the text's box, opaque, grown by 0.2 of a line, turned along a text that leans; a vertical column's text
    runs bottom to top like the original. No block covers another's text
    (`decisions.md`).
 8. Selection (showing the original), hit testing and the ✕/+ buttons work on the

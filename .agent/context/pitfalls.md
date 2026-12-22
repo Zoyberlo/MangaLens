@@ -105,3 +105,12 @@ happened, then how to avoid it.
     ([`build-and-install.md`](../processes/build-and-install.md) → "Keep the
     phone awake and dim while testing"). If the phone is locked anyway, ask
     the owner to unlock it.
+
+## Tests on page images
+
+12. **Java brightens grey pictures** (2026-12-22). `BufferedImage.getRGB` on a
+   picture stored in grey (a grey JPEG or PNG) converts from a linear grey colour
+   space: level 128 comes out as 188. 36 of the 179 test pages were read too light,
+   and thresholds "failed" only on them. Android's decoders don't do this.
+   **Avoid:** in JVM tests read pages with `RegressionSet.read(file)`, never
+   `ImageIO.read` alone.

@@ -45,6 +45,10 @@ data class TextItem(
 
     /** Which way it runs, in degrees clockwise from level. */
     val angle: Float get() = corners?.let(LineReader::angleOf) ?: 0f
+
+    /** Its corners, or its box's when it has none. */
+    val outline: List<Float> get() =
+        corners ?: with(box) { listOf(left, top, right, top, right, bottom, left, bottom) }.map(Int::toFloat)
 }
 
 /**
@@ -62,6 +66,10 @@ data class Cluster(val members: List<Int>, val text: String, val box: TextBox)
 data class SelectionLayout(val deduped: List<Int>, val blocks: List<Cluster>, val skipped: List<String?>) {
     /** Indices into [blocks] of the ones translated, in order. */
     val kept: List<Int> get() = blocks.indices.filter { skipped[it] == null }
+
+    /** The lines that are no text: something drawn that a recognizer took for letters. */
+    val drawn: Set<Int> get() = blocks.indices.filter { skipped[it] == OcrLayout.INK_OF_THE_DRAWING }
+        .flatMap { blocks[it].members }.toSet()
 }
 
 /**
@@ -233,11 +241,7 @@ object OcrLayout {
         if (kotlin.math.abs(angle) !in MIN_LEAN..MAX_LEAN) return null
         val along = cos(Math.toRadians(angle.toDouble())).toFloat()
         val down = sin(Math.toRadians(angle.toDouble())).toFloat()
-        val points = lines.flatMap { line ->
-            val at = line.corners ?: with(line.box) { listOf(left, top, right, top, right, bottom, left, bottom) }
-                .map(Int::toFloat)
-            at.chunked(2)
-        }
+        val points = lines.flatMap { it.outline.chunked(2) }
         // Along the text and across it
         val xs = points.map { (x, y) -> x * along + y * down }
         val ys = points.map { (x, y) -> y * along - x * down }
@@ -482,7 +486,7 @@ object OcrLayout {
             val spoken = ink.bubble(block.members.first())?.let(ink.bubbles::getOrNull)?.second == false
             skipReason(TextItem(block.text, block.box), selection)
                 ?: "a site's address".takeIf { !spoken && OcrText.holdsSiteAddress(block.text) }
-                ?: "ink of the drawing".takeIf {
+                ?: INK_OF_THE_DRAWING.takeIf {
                     ink.bubble(block.members.first()) == null && block.members.all { lines[it].isDoubtful }
                 }
                 ?: "over the block limit".takeIf { ++translated > MAX_BLOCKS_PER_SELECTION }
@@ -527,6 +531,9 @@ object OcrLayout {
     const val CROP_SIDE_PADDING = 0.55f
     private const val CROP_VERTICAL_PADDING = 0.12f
     private const val MIN_CROP_PADDING_PX = 3f
+
+    /** A reason to skip a block, see [SelectionLayout.drawn]. */
+    const val INK_OF_THE_DRAWING = "ink of the drawing"
 
     /** A line on its side holds at least this many letters or digits to count as vertical lettering. */
     private const val MIN_VERTICAL_LETTERS = 3

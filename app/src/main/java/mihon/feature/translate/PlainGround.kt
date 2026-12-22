@@ -1,0 +1,305 @@
+package mihon.feature.translate
+
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.roundToInt
+
+/**
+ * A block outside bubbles whose letters stand on one plain [colour] (ARGB,
+ * opaque), so that its translation needs no box: the [letters] are painted over
+ * in it, and the text may be written on the [free] ground around them.
+ */
+class PlainGround(val colour: Int, val letters: PixelMask, val free: PixelMask) {
+
+    /** Whether white text stands out from it more than black. */
+    val isDark: Boolean get() {
+        fun light(shift: Int): Double {
+            val level = (colour shr shift and 0xFF) / 255.0
+            return if (level <= 0.04045) level / 12.92 else ((level + 0.055) / 1.055).pow(2.4)
+        }
+        // Contrast as WCAG has it: with white 1.05 / (l + 0.05), with black (l + 0.05) / 0.05
+        val lit = 0.2126 * light(16) + 0.7152 * light(8) + 0.0722 * light(0) + 0.05
+        return 1.05 / lit > lit / 0.05
+    }
+}
+
+/**
+ * Finds the blocks outside bubbles that stand on a [PlainGround], and tells
+ * their letters from what is drawn beside them. Pure; covered by
+ * `PlainGroundTest`, and by `BlockGroundsPagesTest` on the pages the thresholds
+ * were measured on.
+ */
+internal object PlainGrounds {
+
+    /**
+     * A block outside bubbles: the box drawn for it, [lines] into the page's,
+     * its capitals [lettering] pixels tall. [isVertical]: written up or down
+     * the page. [leaning]: its lines' corners (x, y pairs, clockwise from where
+     * the text starts) when they lean, for then their boxes hold far more than
+     * letters.
+     */
+    class Block(
+        val box: TextBox,
+        val lines: List<Int>,
+        val lettering: Int,
+        val isVertical: Boolean = false,
+        val leaning: List<List<Float>> = emptyList(),
+    )
+
+    /**
+     * For each of [blocks] its plain ground, or null: it keeps its box then.
+     * [lines]: the page's, null for one that is no text; [shapes]: its bubbles'
+     * outlines; [region]: what of the page [read] can give the pixels of.
+     */
+    fun of(
+        blocks: List<Block>,
+        lines: List<TextBox?>,
+        shapes: List<List<Int>>,
+        region: TextBox,
+        debug: ((String) -> Unit)? = null,
+        read: (TextBox) -> Pixels,
+    ): List<PlainGround?> {
+        val found = blocks.map { block ->
+            val near = lines.filterIndexed { index, _ -> index !in block.lines }.filterNotNull()
+            val boxes = blocks.filter { it !== block }.map { it.box }
+            Window(block, block.lines.mapNotNull(lines::get), region, read).look(near, boxes, shapes, debug)
+        }
+        // Between two such blocks each takes the half of the ground nearer to it
+        return found.mapIndexed { index, ground ->
+            val others = blocks.filterIndexed { other, _ -> other != index && found[other] != null }.map { it.box }
+            if (ground == null || others.isEmpty()) return@mapIndexed ground
+            val area = ground.free.box
+            val nearer = BooleanArray(area.width * area.height) {
+                val x = area.left + it % area.width
+                val y = area.top + it / area.width
+                ground.free.at(x, y) && blocks[index].box.squaredDistance(x, y).let { own ->
+                    others.none { box -> box.squaredDistance(x, y) <= own }
+                }
+            }
+            PlainGround(ground.colour, ground.letters, PixelMask(area, nearer))
+        }
+    }
+
+    /** How far round a block its ground is looked at, in letter heights: along the text and across it. */
+    const val ALONG = 2.0
+    const val ACROSS = 1.5
+
+    /** What is round [block], whose own lines are [own]. */
+    private class Window(
+        private val block: Block,
+        private val own: List<TextBox>,
+        region: TextBox,
+        read: (TextBox) -> Pixels,
+    ) {
+        private val size = max(1, block.lettering)
+        private val area = with(block.box) {
+            val x = ((if (block.isVertical) ACROSS else ALONG) * size).toInt()
+            val y = ((if (block.isVertical) ALONG else ACROSS) * size).toInt()
+            TextBox(
+                max(region.left, left - x),
+                max(region.top, top - y),
+                min(region.right, right + x),
+                min(region.bottom, bottom + y),
+            )
+        }
+        private val width = area.width
+        private val height = area.height
+        private val pixels = if (width > 0 && height > 0) read(area).pixels else IntArray(0)
+
+        fun look(
+            lines: List<TextBox>,
+            boxes: List<TextBox>,
+            shapes: List<List<Int>>,
+            debug: ((String) -> Unit)?,
+        ): PlainGround? {
+            if (own.isEmpty() || pixels.isEmpty()) return null
+            // The lines' own room: what is mostly in it is a letter, the rest is drawn
+            val zone = BooleanArray(pixels.size)
+            if (block.leaning.isEmpty()) {
+                for (line in own) {
+                    val along = ZONE_ALONG * min(line.width, line.height)
+                    val across = ZONE_ACROSS * min(line.width, line.height)
+                    zone.mark(line, if (block.isVertical) across else along, if (block.isVertical) along else across)
+                }
+            }
+            for (corners in block.leaning) Masks.paint(zone, width, height, roomOf(corners), true)
+            val colour = groundColour(zone) ?: return null
+            val ground = BooleanArray(pixels.size) { near(pixels[it], colour) }
+            val pieces = Masks.pieces(BooleanArray(ground.size) { !ground[it] }, width, height)
+            val whole = IntArray(pieces.boxes.size)
+            val inZone = IntArray(whole.size)
+            for (index in ground.indices) {
+                val piece = pieces.of[index]
+                if (piece < 0) continue
+                whole[piece]++
+                if (zone[index]) inZone[piece]++
+            }
+            fun isLetter(index: Int) = pieces.of[index].let { it >= 0 && inZone[it] >= MIN_IN_ZONE * whole[it] }
+            val letters = Masks.grown(BooleanArray(ground.size, ::isLetter), width, height, by = 1)
+
+            // Plain right round the letters, and nearly so a little further: a white rim on a
+            // screentone would leave a white patch
+            val closeBy = max(2, (CLOSE_BY * size).toInt())
+            val furtherOff = max(closeBy + 2, (FURTHER_OFF * size).toInt())
+            val close = Masks.grown(letters, width, height, closeBy)
+            val far = Masks.grown(letters, width, height, furtherOff)
+            fun plainShare(ring: BooleanArray, within: BooleanArray): Double {
+                var all = 0
+                var plain = 0
+                for (index in ring.indices) {
+                    if (!ring[index] || within[index]) continue
+                    all++
+                    if (ground[index]) plain++
+                }
+                return if (all == 0) 0.0 else plain.toDouble() / all
+            }
+            val closeShare = plainShare(close, letters)
+            val farShare = plainShare(far, close)
+            val art = zone.indices.count { zone[it] && !ground[it] && !letters[it] }.toDouble() / zone.count { it }
+            val isPlain = closeShare >= MIN_PLAIN_CLOSE && farShare >= MIN_PLAIN_FAR && art <= MAX_ART
+            debug?.invoke(
+                "plain ground ${block.box}: %.2f close, %.2f further, art %.2f, letters %.2f%s".format(
+                    closeShare,
+                    farShare,
+                    art,
+                    letters.count { it }.toDouble() / zone.count { it },
+                    if (isPlain) "" else ", keeps its box",
+                ),
+            )
+            if (!isPlain) return null
+
+            val free = closed(BooleanArray(ground.size) { ground[it] || letters[it] })
+            for (line in lines) {
+                val room = OTHER_LINE * min(line.width, line.height)
+                free.mark(line, room, room, false)
+            }
+            for (box in boxes) free.mark(box, 0.0, 0.0, false)
+            for (shape in shapes) {
+                val inside = Masks.ofPolygon(shape, area.left, area.top, width, height)
+                val near = Masks.grown(inside, width, height, SHAPE_PX)
+                for (index in free.indices) if (near[index]) free[index] = false
+            }
+            // Over the letters' soft edges, and over nothing drawn
+            val painted = Masks.grown(letters, width, height, PAINT_PX)
+            return PlainGround(
+                colour = (0xFF shl 24) or colour,
+                letters = PixelMask(area, BooleanArray(ground.size) { painted[it] && (ground[it] || isLetter(it)) }),
+                free = PixelMask(area, free),
+            )
+        }
+
+        /** The room of a leaning line, in the window: its [corners] moved out along the text and across it. */
+        private fun roomOf(corners: List<Float>): FloatArray {
+            val along = hypot(corners[2] - corners[0], corners[3] - corners[1]).coerceAtLeast(1f)
+            val tall = hypot(corners[6] - corners[0], corners[7] - corners[1])
+            val dx = (corners[2] - corners[0]) / along
+            val dy = (corners[3] - corners[1]) / along
+            return FloatArray(8) { index ->
+                val corner = index / 2
+                val ends = (if (corner == 1 || corner == 2) tall else -tall) * ZONE_ALONG.toFloat()
+                val sides = (if (corner >= 2) tall else -tall) * ZONE_ACROSS.toFloat()
+                if (index % 2 == 0) {
+                    corners[index] + ends * dx - sides * dy - area.left
+                } else {
+                    corners[index] + ends * dy + sides * dx - area.top
+                }
+            }
+        }
+
+        /**
+         * The most common colour of the box in coarse steps, then the middle one of
+         * those near it. Of a leaning text's room, [zone]: its box holds the picture round it.
+         */
+        private fun groundColour(zone: BooleanArray): Int? {
+            fun inBox(visit: (Int) -> Unit) {
+                if (block.leaning.isNotEmpty()) {
+                    for (index in zone.indices) if (zone[index]) visit(pixels[index])
+                    return
+                }
+                for (y in max(block.box.top, area.top) until min(block.box.bottom, area.bottom)) {
+                    for (x in max(block.box.left, area.left) until min(block.box.right, area.right)) {
+                        visit(pixels[(y - area.top) * width + x - area.left])
+                    }
+                }
+            }
+            val steps = IntArray(1 shl 12)
+            inBox { steps[(it shr 12 and 0xF00) or (it shr 8 and 0xF0) or (it shr 4 and 0xF)]++ }
+            val step = steps.indices.maxBy { steps[it] }
+            if (steps[step] == 0) return null
+            val coarse = ((step and 0xF00) shl 12) or ((step and 0xF0) shl 8) or ((step and 0xF) shl 4) or HALF_STEP
+
+            val levels = Array(SHIFTS.size) { IntArray(256) }
+            var alike = 0
+            inBox { pixel ->
+                if (!near(pixel, coarse)) return@inBox
+                SHIFTS.forEachIndexed { channel, shift -> levels[channel][pixel shr shift and 0xFF]++ }
+                alike++
+            }
+            return SHIFTS.indices.sumOf { channel ->
+                var seen = 0
+                levels[channel].indexOfFirst { count ->
+                    seen += count
+                    seen * 2 > alike
+                } shl SHIFTS[channel]
+            }
+        }
+
+        private fun near(colour: Int, other: Int): Boolean = SHIFTS.all {
+            abs((colour shr it and 0xFF) - (other shr it and 0xFF)) <= SAME_COLOUR
+        }
+
+        /** [mask] with its gaps of a pixel or two filled. */
+        private fun closed(mask: BooleanArray): BooleanArray {
+            val grown = Masks.grown(mask, width, height, 1)
+            val back = Masks.grown(BooleanArray(mask.size) { !grown[it] }, width, height, 1)
+            return BooleanArray(mask.size) { !back[it] }
+        }
+
+        private fun BooleanArray.mark(box: TextBox, sideways: Double, upAndDown: Double, value: Boolean = true) {
+            for (y in max((box.top - upAndDown).roundToInt() - area.top, 0) until
+                min((box.bottom + upAndDown).roundToInt() - area.top, height)) {
+                for (x in max((box.left - sideways).roundToInt() - area.left, 0) until
+                    min((box.right + sideways).roundToInt() - area.left, width)) {
+                    this[y * width + x] = value
+                }
+            }
+        }
+    }
+
+    // Channels, and the middle of a colour's coarse step
+    private val SHIFTS = intArrayOf(16, 8, 0)
+    private const val HALF_STEP = 0x080808
+
+    /** In every channel. */
+    private const val SAME_COLOUR = 28
+
+    // A line's room, in its sizes
+    private const val ZONE_ALONG = 0.4
+    private const val ZONE_ACROSS = 0.2
+    private const val MIN_IN_ZONE = 0.8
+
+    // The two rings round the letters, in letter heights, and how plain they are
+    private const val CLOSE_BY = 0.12
+    private const val FURTHER_OFF = 0.45
+    private const val MIN_PLAIN_CLOSE = 0.85
+    private const val MIN_PLAIN_FAR = 0.75
+
+    /** Of the lines' room: what is neither ground nor letters. */
+    private const val MAX_ART = 0.07
+
+    // What the text keeps off: another line, in its sizes, and a bubble's drawn outline
+    private const val OTHER_LINE = 0.4
+    private const val SHAPE_PX = 4
+
+    private const val PAINT_PX = 2
+}
+
+/** From the pixel ([x], [y]) to the nearest of this box's, squared. */
+internal fun TextBox.squaredDistance(x: Int, y: Int): Long {
+    val dx = max(max(left - x, x - (right - 1)), 0).toLong()
+    val dy = max(max(top - y, y - (bottom - 1)), 0).toLong()
+    return dx * dx + dy * dy
+}

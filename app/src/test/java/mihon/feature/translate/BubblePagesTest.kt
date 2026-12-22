@@ -36,7 +36,7 @@ class BubblePagesTest {
 
     private val pages by lazy {
         RegressionSet.storedFixtures.mapNotNull { (name, trace) ->
-            RegressionSet.pageImage(name)?.let { Triple(name, trace, ImageIO.read(it)) }
+            RegressionSet.pageImage(name)?.let { Triple(name, trace, RegressionSet.read(it)) }
         }
     }
 

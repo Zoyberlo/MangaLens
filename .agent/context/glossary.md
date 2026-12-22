@@ -30,6 +30,8 @@ Terms that mean something specific in this repo. Ambiguous ones are marked.
 | **Text overflow** | How many times taller a bubble's text is than the shape's inner rectangle (wider, for vertical text). Over 1.2, the text runs across the shape and it is not a bubble. |
 | **Plan** (of the overlay) | Where each block of a page is drawn, who is over whom, and what of a block's place is left for its text (`OverlayPlan`). In view pixels with the page as wide as the view; zoom only scales the drawing. |
 | **Free area** | The cells of a block's place its text may use (`FitArea`): the bubble or box minus whatever is drawn over it. |
+| **Drawing** (in a bubble) | Ink inside a shape that is no lettering: a small head, a heart, a button's frame (`Drawings`, a `PixelMask`). It is not painted over. |
+| **Plain ground** | One colour behind and round a block outside bubbles, so its letters can be painted out and it needs no box (`PlainGround`). |
 | **Turned box** | A box outside bubbles that leans with its text, or runs up a column (`TurnedBox`). |
 | **Ink between** | Between two lines outside bubbles: a chain of pixels unlike both lines' backgrounds crossing the gap from side to side (a panel border, a bubble's outline). Such lines never join. |
 | **Page translation** | `PageTranslation` — the block list plus the image dimensions its bounds are relative to. The overlay needs both to scale correctly. |

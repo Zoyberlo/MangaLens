@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty
 import java.io.File
-import javax.imageio.ImageIO
 
 /**
  * Reads page images on the JVM with the app's own reader and models. ML Kit's
@@ -38,7 +37,7 @@ class RereadPagesTest {
     }
 
     private fun imageOf(file: File): Pixels {
-        val image = ImageIO.read(file)
+        val image = RegressionSet.read(file)
         return Pixels(
             image.getRGB(0, 0, image.width, image.height, null, 0, image.width),
             image.width,

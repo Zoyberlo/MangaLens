@@ -12,7 +12,6 @@ import mihon.feature.translate.debug.toTextBox
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import java.io.File
-import javax.imageio.ImageIO
 
 /** Words are boxes full of ink, 20 px tall. */
 class LineCutsTest {
@@ -89,7 +88,7 @@ class LineCutsTest {
                 )
             }
             val luma by lazy {
-                val read = ImageIO.read(image)
+                val read = RegressionSet.read(image)
                 val pixels = read.getRGB(0, 0, read.width, read.height, null, 0, read.width)
                 Luma.of(Pixels(pixels, read.width, read.height))
             }

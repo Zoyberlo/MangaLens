@@ -124,6 +124,8 @@ data class RecognizedBlock(
     val ground: Int? = null,
     /** See [TranslatedBlock.turned]. */
     val turned: TurnedBox? = null,
+    /** See [TranslatedBlock.plain]. */
+    val plain: PlainGround? = null,
 )
 
 /**
@@ -162,12 +164,20 @@ data class TranslatedBlock(
      * (`OcrLayout.turnedBox`): the translation runs along it.
      */
     val turned: TurnedBox? = null,
+    /**
+     * Outside a bubble, when the letters stand on one plain colour: the
+     * translation is written there without a box, if it fits.
+     */
+    val plain: PlainGround? = null,
 ) {
-    /** Outside a bubble: how far the drawn box reaches past [bounds], a fifth of a line. */
-    val margin: Int get() = if (bubble != null) 0 else (lettering * OUTSIDE_MARGIN).toInt().coerceAtLeast(1)
+    /** How far the drawn box reaches past [bounds]. */
+    val margin: Int get() = if (bubble != null) 0 else boxMargin(lettering)
 
-    private companion object {
-        const val OUTSIDE_MARGIN = 0.2f
+    companion object {
+        /** Outside a bubble the box is a fifth of a line larger than the text on each side. */
+        fun boxMargin(lettering: Int): Int = (lettering * OUTSIDE_MARGIN).toInt().coerceAtLeast(1)
+
+        private const val OUTSIDE_MARGIN = 0.2f
     }
 }
 

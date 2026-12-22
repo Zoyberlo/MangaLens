@@ -74,9 +74,9 @@ class TextFitPagesTest {
         val bubbles = score("text-size-cases.json") { case, area, size -> fitter.inBubble(case.uk, area, size) }
         val boxes = score("outside-bubbles-cases.json") { case, area, size -> fitter.inBox(case.uk, area, size) }
         println("Bubbles: $bubbles\nBoxes: $boxes\n${(System.nanoTime() - started) / 1_000_000} ms")
-        withClue("bubbles, under 7 sp") { bubbles.under7 shouldBeLessThanOrEqual 3.6 }
-        withClue("bubbles, under 9 sp") { bubbles.under9 shouldBeLessThanOrEqual 19.0 }
-        withClue("bubbles, broken words") { bubbles.broken shouldBeLessThanOrEqual 10.0 }
+        withClue("bubbles, under 7 sp") { bubbles.under7 shouldBeLessThanOrEqual 3.5 }
+        withClue("bubbles, under 9 sp") { bubbles.under9 shouldBeLessThanOrEqual 16.6 }
+        withClue("bubbles, broken words") { bubbles.broken shouldBeLessThanOrEqual 9.5 }
     }
 
     private companion object {

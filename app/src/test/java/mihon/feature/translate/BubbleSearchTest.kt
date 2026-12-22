@@ -59,6 +59,28 @@ class BubbleSearchTest {
     }
 
     @Test
+    fun `junk read over the text does not make a leaky shape a bubble`() {
+        // White with three corners bitten off, and 20 pixels of its outline missing: a ball that closes the gap
+        // is large for the rows, but not for a line three times their size found across them
+        fun inside(x: Int, y: Int) = x in 120 until 280 && y in 120 until 280 &&
+            !(x >= 230 && y < 170) && !(y >= 230 && (x < 170 || x >= 230))
+        val rows = List(4) { TextBox(170, 173 + it * 14, 230, 183 + it * 14) }
+        val values = ByteArray(400 * 400) { index ->
+            val x = index % 400
+            val y = index / 400
+            val letter = rows.any { x in it.left until it.right && y in it.top until it.bottom && (x / 3) % 2 == 0 }
+            val isGap = x < 120 && y in 140 until 160
+            // Three pixels round the white
+            val isWall = !inside(x, y) &&
+                listOf(-3, 0, 3).any { dy -> listOf(-3, 0, 3).any { dx -> inside(x + dx, y + dy) } }
+            (if (letter || (isWall && !isGap)) 0 else 255).toByte()
+        }
+        val page = Luma(0, 0, 400, 400, values)
+        val junk = rows + TextBox(185, 172, 215, 226)
+        BubbleSearch.find(page, junk, listOf(4, 0, 1, 2, 3), listOf(listOf(0, 1, 2, 3))).shouldBeEmpty()
+    }
+
+    @Test
     fun `never takes a part of a block`() {
         val below = lines + listOf(TextBox(165, 300, 235, 318))
         BubbleSearch.find(page { it !in 40.0..46.0 }, below, listOf(0, 1, 2), listOf(listOf(0, 1, 2))).shouldBeEmpty()
