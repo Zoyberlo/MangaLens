@@ -78,7 +78,19 @@ If `adb devices` prints nothing:
 
 `device offline` usually means the cable was replugged — same fix.
 
+**Xiaomi (MIUI)** needs two more switches in Developer options: "Install via
+USB" for `adb install`, and "USB debugging (Security settings)" for
+`adb shell input`, which otherwise fails with `INJECT_EVENTS`. Both can ask the
+owner to sign in to a Xiaomi account; that is theirs to do.
+
 ### Keep the phone awake and dim while testing
+
+**The test phone (since 2026-12-22)** is a Xiaomi MI 9: Android 10, MIUI 12,
+1080×2340 at 440 dpi. The owner lets its screen stay on all the time, so
+stay-awake and minimum brightness don't have to be undone there. It still holds
+other data: touch only our app and the screen settings. Timings and screenshots
+from the earlier phone don't compare with it, so take both "before" and "after"
+on the same phone. The rest of this section is for the owner's own phone.
 
 The phone sleeps and locks a few minutes into a test, and an agent must not
 unlock a PIN screen. The owner wants it awake only for device work, at minimum
