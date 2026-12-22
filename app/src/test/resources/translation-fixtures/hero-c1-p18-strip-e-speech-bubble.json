@@ -4,15 +4,15 @@
   "title": "The Hero Cannot Rest - Chapter 1 - The Hero Cannot Rest, page 18",
   "engine": "ON_DEVICE_PADDLE",
   "language": "ENGLISH",
-  "repair": true,
+  "repair": false,
   "imageWidth": 900,
   "imageHeight": 16000,
   "selection": [0,10201,900,12211],
-  "readingsVersion": 1,
+  "readingsVersion": 2,
   "lines": [
-    {"box":[377,11468,522,11510],"mlKit":"YOuVE","paddle":"YOU'VE","confidence":0.9972157,"second":"YOU'VE"},
-    {"box":[329,11522,569,11565],"mlKit":"WORKED SO","paddle":"WORKED SO","confidence":0.9783629,"second":"WORKED SO"},
-    {"box":[394,11573,503,11617],"mlKit":"HARD.","paddle":"HARD.","confidence":0.9945488,"second":"HARD."}
+    {"box":[377,11468,522,11510],"mlKit":"YOuVE","paddle":"YOU'VE","confidence":0.99725765,"read":"YOU'VE"},
+    {"box":[329,11522,569,11565],"mlKit":"WORKED SO","paddle":"WORKED SO","confidence":0.9783787,"read":"WORKED SO"},
+    {"box":[394,11573,503,11617],"mlKit":"HARD.","paddle":"HARD.","confidence":0.9945547,"read":"HARD."}
   ],
   "deduped": [0,1,2],
   "clusters": [

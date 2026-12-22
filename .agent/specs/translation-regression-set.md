@@ -103,8 +103,8 @@ data class TranslationTrace(
     val page: String, val title: String, val engine: String, val language: String,
     val repair: Boolean, val imageWidth: Int, val imageHeight: Int,
     val selection: List<Int>,          // [left, top, right, bottom], full-image px
-    val readingsVersion: Int? = null,  // added 2026-12-22: CtcDecoder.READINGS_VERSION that read the lines
-    val lines: List<TraceLine>,        // box, mlKit, paddle; added 2026-12-22: confidence, second
+    val readingsVersion: Int? = null,  // added 2026-12-22: LineScores.READINGS_VERSION that read the lines
+    val lines: List<TraceLine>,        // box, mlKit, paddle; added 2026-12-22: corners, confidence, second, read, wide
     val deduped: List<Int>,
     val clusters: List<TraceCluster>,  // lines (indices into lines), box, text, repaired, confident, translation, dropped
     val bubbleVersion: Int? = null,               // added 2026-12-21: BubbleDetector.VERSION that wrote the next three
@@ -133,9 +133,9 @@ grouping without the images (`specs/speech-bubbles.md`):
 
 Android:
 - `PageTranslator.translateRegion(…, trace: TraceRecorder?)` fills a recorder
-  as it goes; `RecognizedBlock.mlKitText` and `paddleText` keep both
-  readings, and `TraceLine.text` picks between them with the app's own rule
-  (`OcrText.prefersPaddleReading`, DEF-18), so old fixtures replay it.
+  as it goes; `RecognizedBlock.trace` keeps how each line was read, `LineReader`'s
+  choice included. The replay takes that choice as stored: deciding again needs
+  the models, which `RereadPagesTest` runs on the page images.
 - `PageTranslationBinder` creates the recorder when a switch is on, writes the
   fixture (`debug/FixtureWriter`), and hands the trace to the overlay inside
   `PageTranslation.debug`, so `ReaderPageImageView` (upstream) is not edited.

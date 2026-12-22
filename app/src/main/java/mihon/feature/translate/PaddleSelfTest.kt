@@ -7,14 +7,15 @@ import android.graphics.Paint
 import android.graphics.Typeface
 
 /**
- * Renders a line of text and reads it back with [PaddleTextRecognizer].
+ * Renders a line of text and reads it back with both on-device recognizers,
+ * [PaddleTextRecognizer] and [OpenOcrTextRecognizer].
  *
  * This exists because the model was verified on a desktop and the ONNX plumbing
  * only ever compiled — the device it ships to blocks instrumentation tests, and
  * this feature has already shipped silently doing nothing twice. One tap in
  * settings is the difference between "it should work" and knowing.
  */
-class PaddleSelfTest(private val recognizer: PaddleTextRecognizer) {
+class PaddleSelfTest(private val recognizer: PaddleTextRecognizer, private val second: OpenOcrTextRecognizer) {
 
     data class Result(val expected: String, val actual: String?, val engineAvailable: Boolean) {
         val passed: Boolean get() = actual == expected
@@ -23,12 +24,15 @@ class PaddleSelfTest(private val recognizer: PaddleTextRecognizer) {
     fun run(): Result {
         if (!recognizer.isAvailable) return Result(SAMPLE, null, engineAvailable = false)
         val bitmap = render(SAMPLE)
-        val actual = try {
-            recognizer.recognize(bitmap)?.text
+        val line = try {
+            bitmap.toPixels()
         } finally {
             bitmap.recycle()
         }
-        return Result(SAMPLE, actual, engineAvailable = true)
+        // The one that fails is the one to show
+        val readings = listOf(recognizer.recognize(line), second.recognize(listOf(line)).single())
+            .map { it?.best?.text }
+        return Result(SAMPLE, readings.firstOrNull { it != SAMPLE } ?: readings.last(), engineAvailable = true)
     }
 
     /** Black on white, like a speech balloon. */

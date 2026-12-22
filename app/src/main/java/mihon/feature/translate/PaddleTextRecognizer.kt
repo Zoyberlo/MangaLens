@@ -2,7 +2,6 @@ package mihon.feature.translate
 
 import android.content.Context
 import android.graphics.Bitmap
-import androidx.core.graphics.scale
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -49,33 +48,26 @@ class PaddleTextRecognizer(private val context: Context) {
     }
 
     /**
-     * Reads a single line of text out of [line], or null when the model is
-     * unavailable or the crop is unusable. Callers keep the ML Kit reading in
-     * that case, so a failure only costs quality.
+     * What it makes of [line], one line of text cut out of a page; null when
+     * the model is unavailable or the crop is unusable. Callers keep the ML Kit
+     * reading in that case, so a failure only costs quality.
      */
-    fun recognize(line: Bitmap): LineReading? {
-        val reader = this.reader ?: return null
-        if (line.width < MIN_CROP_PX || line.height < MIN_CROP_PX) return null
-
-        return try {
-            val width = PaddleReader.widthFor(line.width, line.height)
-            val scaled = line.scale(width, PaddleReader.HEIGHT)
-            val pixels = IntArray(width * PaddleReader.HEIGHT)
-            try {
-                scaled.getPixels(pixels, 0, width, 0, 0, width, PaddleReader.HEIGHT)
-            } finally {
-                if (scaled !== line) scaled.recycle()
-            }
-            reader.read(pixels, width).takeIf { it.text.isNotBlank() }
-        } catch (e: Exception) {
-            logcat(LogPriority.WARN, e) { "PaddleOCR recognition failed" }
-            null
-        }
+    fun recognize(line: Pixels): LineScores? = try {
+        reader?.read(line)
+    } catch (e: Exception) {
+        logcat(LogPriority.WARN, e) { "PaddleOCR recognition failed" }
+        null
     }
 
     private companion object {
         const val MODEL_ASSET = "paddle_rec_en.onnx"
         const val DICT_ASSET = "paddle_rec_en_dict.txt"
-        const val MIN_CROP_PX = 4
     }
+}
+
+/** This bitmap's pixels, for the recognizers. */
+fun Bitmap.toPixels(): Pixels {
+    val pixels = IntArray(width * height)
+    getPixels(pixels, 0, width, 0, 0, width, height)
+    return Pixels(pixels, width, height)
 }

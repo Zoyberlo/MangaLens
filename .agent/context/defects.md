@@ -420,8 +420,12 @@ translation. The page came from the app's `cache/chapter_cache/images`.
     - Page 25's narration, one block without the false "Z" bubble, covered the
       bubble beside it. Bubbles are drawn over boxes now and the box's text
       keeps clear.
-  - **Not done here:** "OUS 3D" (still never recognized), "WOLVED", rejoining
-    split words (DEF-19), the second detector.
+  - **Not done here:** rejoining split words (DEF-19), the second detector.
+  - **Reading** (2026-12-22, `decisions.md`, "English lines: three readers"):
+    "INVOLVED." now reads whole, and on the MI 9 so does "A MAN OF WISDOM AVOIDS
+    DANGEROUS 3D GIRLS.": its ML Kit finds "OUS 3D", which the earlier phone's
+    never did. Still unread: "WHAT THE" (outlined letters over the hair),
+    "TION!!" on page 20, tiny text over the drawing on page 2.
 - **Status:** partly addressed (the bubble grouping), awaiting owner review.
   Open: the parts listed under "Not done here".
 
@@ -438,6 +442,8 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 - **Files a fix would touch:** `PageTranslator.recognizeWithPaddle` (keep ML
   Kit's reading for a box much taller than wide, or when PaddleOCR's answer is
   far shorter than ML Kit's).
+- **Superseded** (2026-12-22): columns are laid flat along ML Kit's corner points
+  before they are read, so PaddleOCR reads them whole.
 - **Fix:** `OcrText.prefersPaddleReading`, called by `recognizeWithPaddle` and
   by the replay (`TraceLine.text`): ML Kit's reading stays for a box at least
   3× taller than wide, or when PaddleOCR's answer has under half of ML Kit's
@@ -499,6 +505,16 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   event to its gesture detector, also one the overlay consumed.
 - **Files a fix would touch:** `Pager.kt` (upstream: skip the detector for a
   touch the overlay took) and the overlay. It touches page turning: ask first.
+- **Status:** open.
+
+### DEF-22 — A word of the drawing gets a translation box (2026-12-22)
+
+- **What:** `MissedInk` reads lettering that belongs to the drawing. On *World
+  God* page 9 the charms' "LOAD / SAVE" became "OAD DAY" and a box "Поганий
+  день"; on the cover (page 2) "WHAT", "OF TI", "THE" and "FA" of a tiny blurb.
+- **Evidence:** the MI 9 (page 9) and the regression set (page 2).
+- **Where:** `LineReader.readMissedInk` takes a new row at 85% confidence with
+  no unknown word, and short words are easily known.
 - **Status:** open.
 
 ### DEF-21 — Sentence case takes the capital off names (2026-12-22)

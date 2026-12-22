@@ -14,6 +14,8 @@ import mihon.feature.translate.debug.TraceLine
 import mihon.feature.translate.debug.TraceRecorder
 import mihon.feature.translate.debug.toTrace
 import tachiyomi.core.common.util.system.logcat
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Translates an area the user selected: rescale the selection to the original
@@ -264,18 +266,13 @@ class PageTranslator(
             recorder.engine = primaryEngineFor(from).name
             recorder.language = recognizedLanguage.name
             recorder.repair = translationPreferences.repairRecognizedWords.get() &&
-                recognizedLanguage == TranslationSourceLanguage.ENGLISH
+                recognizedLanguage == TranslationSourceLanguage.ENGLISH &&
+                recognized.none { it.trace?.read != null }
             recorder.imageWidth = imageWidth
             recorder.imageHeight = imageHeight
             recorder.selection = selection
             recorder.lines = recognized.map { line ->
-                TraceLine(
-                    box = line.bounds.asTextBox().toTrace(),
-                    mlKit = line.mlKitText ?: line.text,
-                    paddle = line.paddleText,
-                    confidence = line.paddleConfidence,
-                    second = line.secondText,
-                )
+                line.trace ?: TraceLine(box = line.bounds.asTextBox().toTrace(), mlKit = line.text)
             }
             recorder.deduped = layout.deduped
             if (bubbles) recorder.ink = ink
@@ -303,7 +300,10 @@ class PageTranslator(
                 recognizedLanguage == TranslationSourceLanguage.ENGLISH
         }
         val candidates = merged.map { block ->
+            // Not after LineReader: it has weighed every word against both models,
+            // and what it left unknown is names ("SAMA" would become "SOMA")
             val repaired = checkWord
+                ?.takeIf { recognized.none { line -> line.trace?.read != null } }
                 ?.let { OcrText.repairLetterConfusions(OcrText.repairDigitConfusions(block.text, it), it) }
                 ?: block.text
             // Words no dictionary knows are the remaining signal that a reading
@@ -553,41 +553,55 @@ class PageTranslator(
         val result = try {
             when (engine) {
                 OcrEngine.ON_DEVICE_PADDLE -> recognizeWithPaddle(bitmap, decoded, upscale, language)
-                else ->
-                    cloudRecognizer.recognize(engine, bitmap, language)
+                else -> {
+                    val read = cloudRecognizer.recognize(engine, bitmap, language)
                         ?.takeIf { it.isNotEmpty() }
                         ?.let { RecognitionResult(it, language) }
                         ?: recognizer.recognize(bitmap, language)
+                    read.shrunkBy(upscale)
+                }
             }
         } finally {
             if (bitmap !== decoded) bitmap.recycle()
             decoded.recycle()
         }
 
-        val toImage = 1f / upscale
         val moved = result.blocks.map { block ->
             block.copy(
-                bounds = android.graphics.Rect(
-                    band.left + (block.bounds.left * toImage).toInt(),
-                    band.top + (block.bounds.top * toImage).toInt(),
-                    band.left + (block.bounds.right * toImage).toInt(),
-                    band.top + (block.bounds.bottom * toImage).toInt(),
-                ),
+                bounds = android.graphics.Rect(block.bounds).apply { offset(band.left, band.top) },
+                trace = block.trace?.movedBy(band.left, band.top),
             )
         }
         return RecognitionResult(moved, result.language)
     }
 
+    /** This result, read on a picture enlarged [scale] times, in the original's pixels. */
+    private fun RecognitionResult.shrunkBy(scale: Float): RecognitionResult = RecognitionResult(
+        blocks.map { block ->
+            block.copy(
+                bounds = android.graphics.Rect(
+                    (block.bounds.left / scale).toInt(),
+                    (block.bounds.top / scale).toInt(),
+                    (block.bounds.right / scale).toInt(),
+                    (block.bounds.bottom / scale).toInt(),
+                ),
+                corners = block.corners?.map { it / scale },
+            )
+        },
+        language,
+    )
+
     /**
-     * ML Kit finds the lines, PaddleOCR reads them.
+     * ML Kit finds the lines, and [LineReader] reads them: PaddleOCR, a second
+     * recognizer where the two disagree, and the ink ML Kit's boxes miss. Boxes
+     * come back in [source]'s pixels.
      *
      * The layout ML Kit produces is accurate even on lettering it cannot read,
-     * so only the reading is replaced. A line PaddleOCR declines is kept as ML
-     * Kit had it, which means the worst case is what we had before.
+     * so only the reading is replaced. Detection runs on the enlarged
+     * [detection] bitmap, but the lines are cut out of the untouched [source],
+     * so the models read the lettering at the page's own resolution.
      *
-     * Detection runs on the enlarged [detection] bitmap, but the crop handed
-     * to PaddleOCR comes from the untouched [source], so the model reads the
-     * lettering at the page's own resolution.
+     * Only for English ([primaryEngineFor]): both models are.
      */
     private suspend fun recognizeWithPaddle(
         detection: android.graphics.Bitmap,
@@ -596,102 +610,50 @@ class PageTranslator(
         language: TranslationSourceLanguage,
     ): RecognitionResult {
         val lines = recognizer.recognizeLines(detection, language)
-        if (lines.isEmpty()) return recognizer.recognize(detection, language)
+        if (lines.isEmpty()) return recognizer.recognize(detection, language).shrunkBy(upscale)
+        val found = RecognitionResult(lines, language).shrunkBy(upscale).blocks
 
-        val english = language == TranslationSourceLanguage.ENGLISH
         return coroutineScope {
             // Loads beside the first reading, which takes longer
-            if (english) launch(Dispatchers.IO) { openOcr.preload() }
-            RecognitionResult(readLines(lines, source, upscale, readTwice = english), language)
-        }
-    }
-
-    /**
-     * PaddleOCR's readings of [lines], cut out of [source], and with [readTwice]
-     * the second reader's of those PaddleOCR was unsure of.
-     */
-    private fun readLines(
-        lines: List<RecognizedBlock>,
-        source: android.graphics.Bitmap,
-        upscale: Float,
-        readTwice: Boolean,
-    ): List<RecognizedBlock> {
-        val isWord = (lexicon::contains).takeIf { lexicon.isAvailable }
-        val doubtful = mutableMapOf<Int, LinePixels>()
-        val read = lines.mapIndexed { index, line ->
-            // Boxes come from the enlarged bitmap; the crop is taken from the
-            // untouched one, so the model sees the page as it was drawn
-            val box = TextBox(
-                (line.bounds.left / upscale).toInt(),
-                (line.bounds.top / upscale).toInt(),
-                (line.bounds.right / upscale).toInt(),
-                (line.bounds.bottom / upscale).toInt(),
+            launch(Dispatchers.IO) { openOcr.preload() }
+            val started = System.nanoTime()
+            val read = lineReader.read(
+                source.toPixels(),
+                found.map { FoundLine(it.bounds.asTextBox(), it.corners, it.text) },
             )
-            val crop = OcrLayout.lineCrop(box, source.width, source.height)?.let { cropSafely(source, it) }
-                ?: return@mapIndexed line
-            try {
-                val reading = paddle.recognize(crop) ?: return@mapIndexed line
-                val chosen = chosenReading(line, reading.text, second = null)
-                if (!OcrText.prefersPaddleReading(line.text, reading.text, box.width, box.height)) {
-                    logcat(LogPriority.DEBUG) {
-                        "Kept ML Kit's reading '${line.text}' over PaddleOCR's '${reading.text}'"
-                    }
+            logcat(LogPriority.DEBUG) {
+                val wider = read.lines.count { line ->
+                    line.found?.let { line.box != found[it].bounds.asTextBox() } ==
+                        true
                 }
-                if (readTwice &&
-                    line.bounds.height() < line.bounds.width() * OcrText.VERTICAL_LINE_ASPECT &&
-                    OcrText.isDoubtful(reading.text, reading.confidence, isWord)
-                ) {
-                    doubtful[index] = crop.toLinePixels()
-                }
-                line.copy(
-                    text = chosen,
-                    mlKitText = line.text,
-                    paddleText = reading.text,
-                    paddleConfidence = reading.confidence,
-                )
-            } finally {
-                crop.recycle()
+                "Read ${found.size} lines, ${read.readTwice} of them twice, in " +
+                    "${(System.nanoTime() - started) / 1_000_000} ms (${read.times}); $wider boxes widened, " +
+                    "${read.lines.size - found.size} lines added"
             }
-        }
-        return readAgain(read, doubtful)
-    }
-
-    /**
-     * [lines] with those in [doubtful] (by index, with their crops) read by the
-     * second recognizer; a line it does not read stays as it is.
-     */
-    private fun readAgain(lines: List<RecognizedBlock>, doubtful: Map<Int, LinePixels>): List<RecognizedBlock> {
-        if (doubtful.isEmpty()) return lines
-        val started = System.nanoTime()
-        val readings = doubtful.keys.zip(openOcr.recognize(doubtful.values.toList())).toMap()
-        logcat(LogPriority.DEBUG) {
-            val ms = (System.nanoTime() - started) / 1_000_000
-            "Second reader: ${doubtful.size} of ${lines.size} lines in $ms ms, ${ms / doubtful.size} ms a line"
-        }
-        return lines.mapIndexed { index, line ->
-            val second = readings[index]?.text?.takeIf { it.isNotBlank() } ?: return@mapIndexed line
-            val mlKit = line.copy(text = line.mlKitText ?: line.text)
-            line.copy(text = chosenReading(mlKit, line.paddleText, second), secondText = second)
+            RecognitionResult(read.lines.map { it.toBlock(found) }, language)
         }
     }
 
-    private fun chosenReading(mlKit: RecognizedBlock, paddle: String?, second: String?): String =
-        OcrText.chosenReading(mlKit.text, paddle, second, mlKit.bounds.width(), mlKit.bounds.height())
+    private val lineReader = LineReader(lexicon.costs, paddle::recognize, openOcr::recognize)
 
-    private fun android.graphics.Bitmap.toLinePixels(): LinePixels {
-        val pixels = IntArray(width * height)
-        getPixels(pixels, 0, width, 0, 0, width, height)
-        return LinePixels(pixels, width, height)
+    private fun ReadLine.toBlock(lines: List<RecognizedBlock>): RecognizedBlock {
+        val line = found?.let(lines::get)
+        return RecognizedBlock(
+            text = text,
+            bounds = box.toRect(),
+            trace = TraceLine(
+                box = (line?.bounds?.asTextBox() ?: box).toTrace(),
+                corners = line?.corners?.takeIf { abs(LineReader.angleOf(it)) >= 1 }
+                    ?.map { (it * 10).roundToInt() / 10f },
+                mlKit = line?.text,
+                paddle = first?.text,
+                confidence = first?.confidence,
+                second = second?.text,
+                read = text,
+                wide = box.toTrace().takeIf { line != null && box != line.bounds.asTextBox() },
+            ),
+        )
     }
-
-    /** Copies [box], which lies inside it, out of [bitmap]; null when that fails. */
-    private fun cropSafely(bitmap: android.graphics.Bitmap, box: TextBox): android.graphics.Bitmap? =
-        try {
-            android.graphics.Bitmap.createBitmap(bitmap, box.left, box.top, box.width, box.height)
-        } catch (e: Exception) {
-            logcat(LogPriority.WARN, e) { "Line crop failed" }
-            null
-        }
 
     /**
      * Translates one block's text with the configured language pair; used by

@@ -1,71 +1,76 @@
 package mihon.feature.translate
 
+import mihon.feature.translate.debug.TraceLine
 import mihon.feature.translate.debug.TranslationTrace
+import mihon.feature.translate.debug.toTextBox
 
 /**
  * How many expected blocks were read right: every word of the block's lines,
- * joined in order, as written. Punctuation, case and hyphenated line breaks
- * aside, so it scores the reading and nothing after it; how the lines were
- * grouped does not matter either.
+ * joined in order, as written ([ReadWords]). It scores the reading and nothing
+ * after it; how the lines were grouped does not matter either.
  */
 object ReadingScore {
 
-    private data class Block(
-        val page: String,
-        val number: Int,
-        val expected: String,
-        val first: String,
-        val both: String,
-    )
+    class Block(val page: String, val number: Int, val expected: String, val read: String, val byPaddle: String) {
+        val isRight get() = ReadWords.of(read) == ReadWords.of(expected)
+    }
 
-    fun report(fixtures: List<Pair<String, TranslationTrace>>, isWord: (String) -> Boolean): String = buildString {
-        val blocks = fixtures.flatMap { (name, trace) ->
-            trace.expected.mapIndexed { index, block ->
-                fun read(secondReader: Boolean) =
-                    block.lines.joinToString(" ") { trace.lines[it].text(isWord, secondReader) }
-                Block(name, index + 1, block.text, read(secondReader = false), read(secondReader = true))
+    fun blocks(fixtures: List<Pair<String, TranslationTrace>>): List<Block> = fixtures.flatMap { (name, trace) ->
+        val rows = missedRows(trace.lines)
+        trace.expected.mapIndexed { index, block ->
+            val lines = block.lines.flatMap { line ->
+                val (above, below) = rows[line].orEmpty().partition { it.middle < trace.lines[line].middle }
+                above + trace.lines[line] + below
+            }
+            Block(
+                page = name,
+                number = index + 1,
+                expected = block.text,
+                read = lines.joinToString(" ") { it.text },
+                byPaddle = block.lines.joinToString(" ") { trace.lines[it].paddle.orEmpty() },
+            )
+        }
+    }
+
+    /** The lines ML Kit did not find, by the found line each stands closest to. */
+    private fun missedRows(lines: List<TraceLine>): Map<Int, List<TraceLine>> =
+        lines.filter { it.mlKit == null }.sortedBy { it.middle }.groupBy { row ->
+            val box = row.area.toTextBox()
+            lines.indices.filter { lines[it].mlKit != null }.minBy { index ->
+                val line = lines[index].area.toTextBox()
+                val above = maxOf(line.top - box.bottom, box.top - line.bottom, 0)
+                val beside = maxOf(line.left - box.right, box.left - line.right, 0)
+                above + beside
             }
         }
-        val lines = fixtures.flatMap { it.second.lines }
-        fun right(text: String, block: Block) = words(text) == words(block.expected)
+
+    private val TraceLine.middle get() = area[1] + area[3]
+
+    fun report(fixtures: List<Pair<String, TranslationTrace>>, isWord: (String) -> Boolean): String = buildString {
+        val blocks = blocks(fixtures)
         fun repaired(text: String) =
             OcrText.repairLetterConfusions(OcrText.repairDigitConfusions(text, isWord), isWord)
+        fun right(text: String, block: Block) = ReadWords.of(text) == ReadWords.of(block.expected)
 
         appendLine("Reading: expected blocks with every word right, of ${blocks.size}")
         appendLine(
-            "Total: ${blocks.count { right(it.first, it) }} by PaddleOCR alone, " +
-                "${blocks.count { right(it.both, it) }} with the second reader; after the dictionary repair " +
-                "${blocks.count {
-                    right(repaired(it.first), it)
-                }} and ${blocks.count { right(repaired(it.both), it) }}",
+            "Total: ${blocks.count { it.isRight }} (PaddleOCR alone ${blocks.count { right(it.byPaddle, it) }}); " +
+                "${blocks.count { right(repaired(it.read), it) }} after the dictionary repair",
         )
-        val again = lines.count { it.isDoubtful(isWord) }
-        appendLine("Read twice: $again of ${lines.size} lines (${again * 100 / lines.size.coerceAtLeast(1)}%)")
-        val changed = blocks.filter { right(it.first, it) != right(it.both, it) }
-        listOf(true to "Right only with the second reader", false to "Wrong only with the second reader")
-            .forEach { (better, title) ->
-                val group = changed.filter { right(it.both, it) == better }
-                appendLine("$title: ${group.size}")
-                group.forEach { appendLine("    ${it.page} #${it.number}: '${it.first}' -> '${it.both}'") }
+        val lines = fixtures.flatMap { it.second.lines }
+        val twice = lines.count { it.second != null }
+        appendLine(
+            "Read twice: $twice of ${lines.size} lines (${twice * 100 / lines.size.coerceAtLeast(1)}%); " +
+                "${lines.count { it.wide != null }} boxes widened, ${lines.count { it.mlKit == null }} lines added",
+        )
+        for (block in blocks) {
+            val after = repaired(block.read)
+            if (after != block.read) {
+                appendLine("    the repair would change ${block.page} #${block.number}: '${block.read}' -> '$after'")
             }
-        val wrong = blocks.filterNot { right(it.both, it) }
-        appendLine("Still wrong: ${wrong.size}")
-        wrong.forEach { appendLine("    ${it.page} #${it.number}: '${it.both}', should be '${it.expected}'") }
+        }
+        val wrong = blocks.filterNot { it.isRight }
+        appendLine("Wrong: ${wrong.size}")
+        wrong.forEach { appendLine("    ${it.page} #${it.number}: '${it.read}', should be '${it.expected}'") }
     }
-
-    /** The words of [text], as compared: upper case, no punctuation, a word broken at a line's end joined. */
-    fun words(text: String): List<String> = text
-        .replace(NOT_LATIN, " ")
-        .replace(HYPHEN, "")
-        .replace(APOSTROPHE, "")
-        .replace(PUNCTUATION, " ")
-        .uppercase()
-        .replace('É', 'E')
-        .split(' ')
-        .filter { it.isNotEmpty() }
-
-    private val NOT_LATIN = Regex("[\\u3000-\\u30ff\\u3400-\\u9fff\\uac00-\\ud7af\\uff00-\\uffef·]")
-    private val HYPHEN = Regex("[-—–]\\s*")
-    private val APOSTROPHE = Regex("['’‘´`]")
-    private val PUNCTUATION = Regex("[^\\p{L}\\p{Nd}_]+")
 }

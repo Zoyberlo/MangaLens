@@ -185,35 +185,30 @@ object OcrText {
     const val MAX_UNKNOWN_WORDS = 0.5f
 
     /**
-     * Whether PaddleOCR's reading of a line, in a box [width] × [height],
-     * replaces ML Kit's (DEF-18). PaddleOCR reads one horizontal line: handed
-     * a column of vertical lettering it answers a character ("1" for "A NOTICE
-     * FOR THOSE WHO ARE TROUBLED BY LOVE…"). ML Kit's reading stays when the
-     * box is a column, at least [VERTICAL_LINE_ASPECT] times taller than wide,
-     * or when PaddleOCR's answer has under half of ML Kit's characters.
-     * Thresholds from the regression set: `decisions.md`.
+     * Whether [reading] can stand for ML Kit's when nothing else speaks for it:
+     * under half as many characters is a line read in part, or a column of
+     * vertical lettering answered with one letter (DEF-18).
      */
-    fun prefersPaddleReading(mlKit: String, paddle: String, width: Int, height: Int): Boolean {
-        if (height >= width * VERTICAL_LINE_ASPECT) return false
-        return paddle.count { !it.isWhitespace() } * 2 >= mlKit.count { !it.isWhitespace() }
-    }
+    fun isLongEnough(reading: String, mlKit: String): Boolean =
+        reading.count { !it.isWhitespace() } * 2 >= mlKit.count { !it.isWhitespace() }
 
+    /** A line at least this many times taller than wide is set on its side. */
     const val VERTICAL_LINE_ASPECT = 3
 
     /**
-     * [paddle]'s reading with every capital [mlKit] saw, when the two read the
-     * same letters. PaddleOCR returns some of a comic font's capitals in lower
-     * case ("you" for "YOU", "ThE" for "THE"), and ML Kit now and then too
-     * ("YOu"), so a letter either one read as a capital is one. Without it "you
-     * MIGHT" had too few capitals to be taken for shouting, stayed as it was
-     * ([normalizeForTranslation]) and came back as "ти МОЖЕШ".
+     * [text] with every capital [other], another reading of the line, has, when
+     * the two have the same letters. The recognizers return some of a comic
+     * font's capitals in lower case ("you" for "YOU", "ThE" for "THE"), and ML
+     * Kit now and then too ("YOu"), so a letter any of them read as a capital is
+     * one. Without it "you MIGHT" had too few capitals to be taken for shouting,
+     * stayed as it was ([normalizeForTranslation]) and came back as "ти МОЖЕШ".
      */
-    fun withCapitalsOf(mlKit: String, paddle: String): String {
-        val letters = mlKit.filter(Char::isLetter)
-        if (!letters.equals(paddle.filter(Char::isLetter), ignoreCase = true)) return paddle
+    fun withCapitalsOf(other: String, text: String): String {
+        val letters = other.filter(Char::isLetter)
+        if (!letters.equals(text.filter(Char::isLetter), ignoreCase = true)) return text
         var next = 0
-        return buildString(paddle.length) {
-            for (c in paddle) {
+        return buildString(text.length) {
+            for (c in text) {
                 append(if (c.isLetter() && letters[next++].isUpperCase()) c.uppercaseChar() else c)
             }
         }
@@ -250,54 +245,6 @@ object OcrText {
         // Standalone "i" is a proper word in English and must stay capitalized
         return builder.toString().replace(STANDALONE_I, " I ")
     }
-
-    /**
-     * Whether PaddleOCR's [reading] is worth a second one: it was not sure of
-     * it ([confidence]), or it holds a word [isWord] does not know. Names and
-     * sound effects are such words too; reading them twice only costs time.
-     * [isWord] null: no word list, the confidence decides.
-     */
-    fun isDoubtful(reading: String, confidence: Float, isWord: ((String) -> Boolean)?): Boolean {
-        if (confidence < MIN_CONFIDENCE) return true
-        if (isWord == null) return false
-        return WORD_WITH_APOSTROPHES.findAll(reading).any { !isKnown(it.value, isWord) }
-    }
-
-    /**
-     * Whether [isWord] knows [word], or knows it without its ending: the word
-     * list has "THEYRE" but not "WHOS". A single letter always passes.
-     */
-    private fun isKnown(word: String, isWord: (String) -> Boolean): Boolean {
-        val letters = word.filter(Char::isLetter)
-        if (letters.length < 2 || isWord(letters)) return true
-        val parts = word.split('\'', '’')
-        if (parts.size != 2 || parts[1].uppercase() !in CONTRACTED) return false
-        val stem = parts[0]
-        return stem.length < 2 || isWord(stem) ||
-            // DIDN'T: the N belongs to the ending
-            (
-                parts[1].equals("t", ignoreCase = true) && stem.endsWith('n', ignoreCase = true) &&
-                    isWord(stem.dropLast(1))
-                )
-    }
-
-    /**
-     * Under this PaddleOCR's reading of a line is read again. Picked on the
-     * regression set's 23 pages, the ones it is scored on: check it on others.
-     */
-    const val MIN_CONFIDENCE = 0.9f
-
-    /**
-     * The text the pipeline goes on with, of a line in a box [width] ×
-     * [height] and up to three readings of it: PaddleOCR's in place of ML
-     * Kit's ([prefersPaddleReading]), and the second reader's in place of
-     * that, when the line was read twice and by the same rule.
-     */
-    fun chosenReading(mlKit: String, paddle: String?, second: String?, width: Int, height: Int): String =
-        listOf(second, paddle)
-            .firstOrNull { !it.isNullOrBlank() && prefersPaddleReading(mlKit, it, width, height) }
-            ?.let { withCapitalsOf(mlKit, it) }
-            ?: mlKit
 
     /**
      * Which language's model to re-read with, or null to keep what was read.
@@ -394,8 +341,6 @@ object OcrText {
     }
 
     private val WORD_LIKE = Regex("""[\p{L}\p{Nd}'’-]+""")
-    private val WORD_WITH_APOSTROPHES = Regex("""\p{L}+(?:['’]\p{L}+)*""")
-    private val CONTRACTED = setOf("S", "LL", "RE", "VE", "D", "M", "T")
     private val WHITESPACE = Regex("""\s+""")
     private val HYPHEN_LINE_BREAK = Regex("""(?<=\p{L})-\s+(?=\p{L})""")
     private val STANDALONE_I = Regex(""" i (?=\p{L})""")

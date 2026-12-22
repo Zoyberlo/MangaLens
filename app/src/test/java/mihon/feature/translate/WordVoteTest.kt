@@ -1,0 +1,104 @@
+package mihon.feature.translate
+
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.parallel.Execution
+import org.junit.jupiter.api.parallel.ExecutionMode
+
+/** The word costs on the app's own lists, and the vote on made-up scores. */
+@Execution(ExecutionMode.CONCURRENT)
+class WordVoteTest {
+
+    private val costs = RegressionSet.costs
+    private val vote = WordVote(costs)
+
+    @Nested
+    inner class Costs {
+
+        @Test
+        fun `common words, numbers and stammers cost nothing`() {
+            listOf("INVOLVED.", "don't", "WE'RE", "I'LL", "W-WHAT?!", "11:29:35.", "6TH", "I", "...", "senpai")
+                .filter { costs.of(it) != 0.0 }.shouldBeEmpty()
+        }
+
+        @Test
+        fun `a word only the big list has costs a little, a garble a lot`() {
+            costs.of("ANDI") shouldBe WordCosts.RARE
+            costs.of("VVOLVED.") shouldBe WordCosts.UNKNOWN
+            costs.of("HAIJI'S") shouldBe WordCosts.RARE
+            costs.of("K") shouldBe WordCosts.UNKNOWN
+            costs.ofAll("ANDI VVOLVED. AND") shouldBe WordCosts.RARE + WordCosts.UNKNOWN
+        }
+    }
+
+    /**
+     * A recognizer sure of [text], one step a letter with a blank after each,
+     * but for the [doubts]: at a letter's index, other characters (null: none at
+     * all) and their chances; at index + 0.5, the step after it.
+     */
+    private fun scores(text: String, doubts: Map<Double, Map<Char?, Float>> = emptyMap()): LineScores {
+        val steps = text.flatMapIndexed { index, char ->
+            listOf(char to doubts[index.toDouble()].orEmpty(), null to doubts[index + 0.5].orEmpty())
+        }
+        return LineScores.fromProbabilities(steps.size) { step, index ->
+            val (main, others) = steps[step]
+            val char = if (index == 0) null else LineScores.ALPHABET[index - 1]
+            others[char] ?: if (char == main) 1f - others.values.sum() else 0f
+        }
+    }
+
+    @Nested
+    inner class NeedsSecond {
+
+        @Test
+        fun `not when both read the same common words, case and punctuation aside`() {
+            vote.needsSecond("Go home!", "GO HOME") shouldBe false
+        }
+
+        @Test
+        fun `when they differ, or a word is not common`() {
+            vote.needsSecond("GO HOME", "GO HONE") shouldBe true
+            vote.needsSecond("GO HOWE", "GO HOWE") shouldBe true
+        }
+    }
+
+    @Nested
+    inner class Decide {
+
+        @Test
+        fun `a lost space comes back where the model gave it a chance`() {
+            val scores = scores("BUTI DID", mapOf(2.5 to mapOf(' ' to 0.2f)))
+            vote.decide(scores, scores, mlKit = "BUTI DID") shouldBe "BUT I DID"
+        }
+
+        @Test
+        fun `a garble gives way to the word another reader has`() {
+            val doubt = mapOf(0.0 to mapOf<Char?, Float>('G' to 0.1f))
+            vote.decide(scores("GOD OF"), scores("COD OF", doubt), mlKit = "GOD OF") shouldBe "GOD OF"
+        }
+
+        @Test
+        fun `a letter the model was in doubt of makes a word`() {
+            val scores = scores("STRUCGLES", mapOf(4.0 to mapOf('G' to 0.2f)))
+            vote.decide(scores, scores, mlKit = "STRUCGLES") shouldBe "STRUGGLES"
+        }
+
+        @Test
+        fun `a name all three read alike stays`() {
+            val second = scores("HAIJI?", mapOf(1.0 to mapOf('O' to 0.02f)))
+            vote.decide(scores("HAIJI?"), second, mlKit = "HAIJI?") shouldBe "HAIJI?"
+        }
+
+        @Test
+        fun `digits ML Kit saw win over look-alike letters`() {
+            vote.decide(scores("ZZ"), scores("ZZ"), mlKit = "22") shouldBe "22"
+        }
+
+        @Test
+        fun `nothing from the second reader leaves the first`() {
+            vote.decide(scores("RUN"), scores(""), mlKit = "RUNI") shouldBe "RUN"
+        }
+    }
+}

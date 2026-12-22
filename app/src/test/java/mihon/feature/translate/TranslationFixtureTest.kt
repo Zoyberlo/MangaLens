@@ -33,7 +33,7 @@ class TranslationFixtureTest {
                     trace.bubbleVersion shouldBe BubbleDetector.VERSION
                 }
                 withClue("readings of another recognizer version: read the images again, .agent/processes/verify.md") {
-                    trace.readingsVersion shouldBe CtcDecoder.READINGS_VERSION
+                    trace.readingsVersion shouldBe LineScores.READINGS_VERSION
                 }
                 TranslationSourceLanguage.valueOf(trace.language)
                 val lines = trace.lines.indices

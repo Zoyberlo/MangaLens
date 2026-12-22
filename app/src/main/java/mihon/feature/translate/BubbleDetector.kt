@@ -27,6 +27,10 @@ class Luma(val left: Int, val top: Int, val width: Int, val height: Int, private
     }
 
     companion object {
+        /** The grey levels of a whole [page]. */
+        fun of(page: Pixels): Luma =
+            Luma(0, 0, page.width, page.height, ByteArray(page.pixels.size) { of(page.pixels[it]).toByte() })
+
         /** The grey level of one ARGB pixel (ITU-R BT.601 weights). */
         fun of(argb: Int): Int {
             val r = argb shr 16 and 0xFF

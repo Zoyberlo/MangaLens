@@ -103,7 +103,9 @@ object SettingsRecognitionScreen : SearchableSettings {
                 report = testingLabel
                 scope.launch {
                     val outcome = withContext(Dispatchers.Default) {
-                        PaddleSelfTest(Injekt.get<Context>().translationGraph.paddleTextRecognizer).run()
+                        with(Injekt.get<Context>().translationGraph) {
+                            PaddleSelfTest(paddleTextRecognizer, openOcrTextRecognizer).run()
+                        }
                     }
                     report = when {
                         !outcome.engineAvailable -> paddleUnavailable

@@ -14,14 +14,14 @@ import kotlin.math.round
  * with no Android in it: the regression set reads its page images on the JVM
  * with the code the app runs (`RereadPagesTest`).
  *
- * The model knows 19,685 characters, most of them Chinese. [LABELS] holds it to
- * English ones, before the best is picked: unmasked, a doubtful letter comes
- * out as a look-alike from another script.
+ * The model knows 19,685 characters, most of them Chinese. Only the scores of
+ * [LineScores.ALPHABET] are taken: unmasked, a doubtful letter comes out as a
+ * look-alike from another script.
  */
 class OpenOcrReader(model: ByteArray) {
 
     private val environment = OrtEnvironment.getEnvironment()
-    private val session: OrtSession = environment.createSession(model, OrtSession.SessionOptions())
+    private val session: OrtSession = environment.createSession(model, lineReaderOptions())
 
     /**
      * Reads [lines], in their order; null for one too small to hold a letter.
@@ -31,8 +31,8 @@ class OpenOcrReader(model: ByteArray) {
      * neighbours: 5 of the regression set's 638 did.
      */
     @Synchronized
-    fun read(lines: List<LinePixels>): List<LineReading?> {
-        val readings = arrayOfNulls<LineReading>(lines.size)
+    fun read(lines: List<Pixels>): List<LineScores?> {
+        val readings = arrayOfNulls<LineScores>(lines.size)
         val batches = lines.indices
             .filter { lines[it].width >= MIN_CROP_PX && lines[it].height >= MIN_CROP_PX }
             .groupBy { widthFor(lines[it].width, lines[it].height) }
@@ -52,7 +52,7 @@ class OpenOcrReader(model: ByteArray) {
         return readings.toList()
     }
 
-    private fun readBatch(lines: List<LinePixels>, width: Int, scores: ByteBuffer): List<LineReading> {
+    private fun readBatch(lines: List<Pixels>, width: Int, scores: ByteBuffer): List<LineScores> {
         val plane = width * HEIGHT
         val data = FloatArray(lines.size * 3 * plane)
         lines.forEachIndexed { index, line ->
@@ -76,13 +76,7 @@ class OpenOcrReader(model: ByteArray) {
         val values = scores.asFloatBuffer()
         return lines.indices.map { index ->
             val start = index * steps * CLASSES
-            CtcDecoder.decode(
-                steps = steps,
-                classes = CLASS_INDICES,
-                logits = true,
-                value = { step, classIndex -> values.get(start + step * CLASSES + classIndex) },
-                label = { LABELS[it] },
-            )
+            LineScores.fromLogits(steps) { step, index -> values.get(start + step * CLASSES + POSITIONS[index]) }
         }
     }
 
@@ -103,14 +97,12 @@ class OpenOcrReader(model: ByteArray) {
             384, 384, 384, 512, 512, 512, 512, 512, 640, 640,
         )
 
-        /** The characters it may answer: the blank, ASCII, and the quotes and dashes lettering uses. */
-        internal val LABELS: List<Char?> = listOf(null) + ('!'..'~') + listOf(' ', '“', '”', '‘', '’', '—', '–')
-
         /**
-         * Where [LABELS] stand among the model's classes (`preprocess.json`,
-         * `characters`): ASCII from "!" on in order, the rest by hand.
+         * Where the blank and [LineScores.ALPHABET] stand among the model's
+         * classes (`preprocess.json`, `characters`): ASCII from "!" on in
+         * order, the space last of all, the rest by hand.
          */
-        internal val CLASS_INDICES: IntArray =
+        internal val POSITIONS: IntArray =
             intArrayOf(0) + IntArray(94) { it + 1 } + intArrayOf(19_684, 1560, 1561, 1556, 1557, 1553, 1552)
 
         /** The width a [width] × [height] line is resized to, its aspect ratio ignored. */

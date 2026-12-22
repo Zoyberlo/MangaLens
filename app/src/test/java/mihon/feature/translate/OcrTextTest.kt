@@ -398,86 +398,40 @@ class OcrTextTest {
     }
 
     @Nested
-    inner class PaddleChoice {
+    inner class Readings {
 
         @Test
-        fun `a horizontal line takes PaddleOCR's reading`() {
-            OcrText.prefersPaddleReading("SDANGER", "DANGER", width = 120, height = 20) shouldBe true
-            OcrText.prefersPaddleReading("VIN YOU", "IN YOU", width = 80, height = 22) shouldBe true
-        }
-
-        @Test
-        fun `a column of vertical lettering keeps ML Kit's`() {
-            // DEF-18, The World God Only Knows Ch.1 page 6: a 22 x 766 px column
-            val mlKit = "A NOTICE FOR THOSE WHO ARE TROUBLED BY LOVE ABRAND NEW SERIES."
-            OcrText.prefersPaddleReading(mlKit, "1", width = 22, height = 766) shouldBe false
-            // Whatever PaddleOCR answers: it reads one horizontal line
-            OcrText.prefersPaddleReading(mlKit, mlKit, width = 22, height = 766) shouldBe false
-        }
-
-        @Test
-        fun `an answer under half as long keeps ML Kit's`() {
-            OcrText.prefersPaddleReading("WITH THE COVER", "5", width = 300, height = 20) shouldBe false
-            OcrText.prefersPaddleReading("ABCDEFGH", "ABC", width = 300, height = 20) shouldBe false
+        fun `an answer under half as long is no reading of the line`() {
+            OcrText.isLongEnough("5", "WITH THE COVER") shouldBe false
+            OcrText.isLongEnough("ABC", "ABCDEFGH") shouldBe false
             // Half is enough: PaddleOCR often drops ML Kit's junk characters
-            OcrText.prefersPaddleReading("ABCDEFGH", "ABCD", width = 300, height = 20) shouldBe true
-        }
-
-        @Test
-        fun `a single tall letter still counts as a line`() {
-            // An I or a J is taller than wide, but not three times
-            OcrText.prefersPaddleReading("J", "J", width = 12, height = 22) shouldBe true
-        }
-
-        @Test
-        fun `a low confidence or an unknown word is doubtful, one letter is not`() {
-            val isWord = setOf("BE", "WISDOM", "WHO", "DID")::contains
-            OcrText.isDoubtful("BE WISDOM", 0.95f, isWord) shouldBe false
-            OcrText.isDoubtful("BE WISDOM", 0.89f, isWord) shouldBe true
-            OcrText.isDoubtful("BE WIZDOM", 0.99f, isWord) shouldBe true
-            // Nobody lists "A", and few list "WHOS"
-            OcrText.isDoubtful("A WISDOM, WHO'S...", 0.95f, isWord) shouldBe false
-            OcrText.isDoubtful("DIDN'T I’LL", 0.95f, isWord) shouldBe false
-            OcrText.isDoubtful("WIZDOM'S", 0.95f, isWord) shouldBe true
-            OcrText.isDoubtful("BE WIZDOM", 0.95f, isWord = null) shouldBe false
-        }
-
-        @Test
-        fun `the second reading replaces the first by the same rule`() {
-            OcrText.chosenReading("WOLVED.", "WOLVED.", "INVOLVED.", 100, 20) shouldBe "INVOLVED."
-            OcrText.chosenReading("YOU ARE", "you are", null, 100, 20) shouldBe "YOU ARE"
-            // Far shorter than ML Kit's, or nothing: the first stays
-            OcrText.chosenReading("ALL OF YOU", "ALL OF YOO", "ALL", 100, 20) shouldBe "ALL OF YOO"
-            OcrText.chosenReading("ALL OF YOU", "ALL OF YOO", "", 100, 20) shouldBe "ALL OF YOO"
-            OcrText.chosenReading("ALL OF YOU", "A", null, 100, 20) shouldBe "ALL OF YOU"
-            // A column stays ML Kit's
-            OcrText.chosenReading("A NOTICE", "1", "ANOTICE", 22, 700) shouldBe "A NOTICE"
+            OcrText.isLongEnough("ABCD", "ABCDEFGH") shouldBe true
         }
 
         @Test
         fun `a letter either recognizer read as a capital is one`() {
             // The World God Only Knows Ch.1: pages 26, 25, 41, 54
-            OcrText.withCapitalsOf(mlKit = "YOU", paddle = "you") shouldBe "YOU"
-            OcrText.withCapitalsOf(mlKit = "GO BUYA", paddle = "Go BUY A") shouldBe "GO BUY A"
-            OcrText.withCapitalsOf(mlKit = "YOu!!", paddle = "yOU!!") shouldBe "YOU!!"
-            OcrText.withCapitalsOf(mlKit = "IVE BEEN", paddle = "I've been") shouldBe "I'VE BEEN"
+            OcrText.withCapitalsOf(other = "YOU", text = "you") shouldBe "YOU"
+            OcrText.withCapitalsOf(other = "GO BUYA", text = "Go BUY A") shouldBe "GO BUY A"
+            OcrText.withCapitalsOf(other = "YOu!!", text = "yOU!!") shouldBe "YOU!!"
+            OcrText.withCapitalsOf(other = "IVE BEEN", text = "I've been") shouldBe "I'VE BEEN"
         }
 
         @Test
         fun `different letters keep PaddleOCR's reading as it is`() {
-            OcrText.withCapitalsOf(mlKit = "GOb", paddle = "God") shouldBe "God"
-            OcrText.withCapitalsOf(mlKit = "1SN'T MUuCH", paddle = "Isn't much") shouldBe "Isn't much"
+            OcrText.withCapitalsOf(other = "GOb", text = "God") shouldBe "God"
+            OcrText.withCapitalsOf(other = "1SN'T MUuCH", text = "Isn't much") shouldBe "Isn't much"
         }
 
         @Test
         fun `lettering in lower case stays in lower case`() {
-            OcrText.withCapitalsOf(mlKit = "Comics", paddle = "comics") shouldBe "Comics"
-            OcrText.withCapitalsOf(mlKit = "see you", paddle = "see you") shouldBe "see you"
+            OcrText.withCapitalsOf(other = "Comics", text = "comics") shouldBe "Comics"
+            OcrText.withCapitalsOf(other = "see you", text = "see you") shouldBe "see you"
         }
 
         @Test
         fun `a misread case no longer keeps a bubble shouting`() {
-            val read = OcrText.withCapitalsOf(mlKit = "YOU", paddle = "you") + " MIGHT"
+            val read = OcrText.withCapitalsOf(other = "YOU", text = "you") + " MIGHT"
             OcrText.normalizeForTranslation(read) shouldBe "You might"
             OcrText.normalizeForTranslation("you MIGHT") shouldBe "you MIGHT"
         }

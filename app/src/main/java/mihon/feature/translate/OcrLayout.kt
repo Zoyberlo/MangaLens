@@ -121,9 +121,9 @@ object OcrLayout {
      * of a clipped S, which the model then read as P. Vertically the margin
      * stays small so it cannot drag in the line above.
      */
-    fun lineCrop(line: TextBox, width: Int, height: Int): TextBox? {
-        val sideways = (line.height * CROP_SIDE_PADDING).toInt().coerceAtLeast(MIN_CROP_PADDING_PX)
-        val vertical = (line.height * CROP_VERTICAL_PADDING).toInt().coerceAtLeast(MIN_CROP_PADDING_PX)
+    fun lineCrop(line: TextBox, width: Int, height: Int, side: Float = CROP_SIDE_PADDING): TextBox? {
+        val sideways = sideRoom(line.height.toFloat(), side).toInt()
+        val vertical = roomAbove(line.height.toFloat()).toInt()
         return TextBox(
             (line.left - sideways).coerceAtLeast(0),
             (line.top - vertical).coerceAtLeast(0),
@@ -131,6 +131,15 @@ object OcrLayout {
             (line.bottom + vertical).coerceAtMost(height),
         ).takeIf { it.width > 0 && it.height > 0 }
     }
+
+    /** How much page a line [size] tall is cut out with at each end. */
+    fun sideRoom(
+        size: Float,
+        share: Float = CROP_SIDE_PADDING,
+    ): Float = (size * share).coerceAtLeast(MIN_CROP_PADDING_PX)
+
+    /** And above and below it. */
+    fun roomAbove(size: Float): Float = (size * CROP_VERTICAL_PADDING).coerceAtLeast(MIN_CROP_PADDING_PX)
 
     /**
      * Whether [lines] are lettering set vertically: each stands on its side, at
@@ -354,7 +363,7 @@ object OcrLayout {
     // letter: the unit the detector clips in
     private const val CROP_SIDE_PADDING = 0.55f
     private const val CROP_VERTICAL_PADDING = 0.12f
-    private const val MIN_CROP_PADDING_PX = 3
+    private const val MIN_CROP_PADDING_PX = 3f
 
     /** A line on its side holds at least this many letters or digits to count as vertical lettering. */
     private const val MIN_VERTICAL_LETTERS = 3

@@ -1,111 +1,170 @@
 package mihon.feature.translate
 
+import io.kotest.assertions.withClue
+import io.kotest.matchers.ints.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.shouldBe
+import kotlinx.serialization.Serializable
 import mihon.feature.translate.debug.FixtureJson
+import mihon.feature.translate.debug.TraceLine
 import mihon.feature.translate.debug.TranslationTrace
 import mihon.feature.translate.debug.toFixtureJson
 import mihon.feature.translate.debug.toTextBox
+import mihon.feature.translate.debug.toTrace
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty
-import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
-import kotlin.math.floor
 
 /**
- * Reads every line of the regression set again from the local page images,
- * with the app's models, crops and decoding, and writes both recognizers'
- * readings into the fixtures. ML Kit's boxes and readings stay as captured: it
- * has no JVM version. On demand only (`-PtranslationReread` with the init
- * script `translation-live.init.gradle.kts`, which also brings the desktop ONNX
+ * Reads page images on the JVM with the app's own reader and models. ML Kit's
+ * boxes, corners and readings stay as captured: it has no JVM version. On
+ * demand only (`-PtranslationReread` with the init script
+ * `translation-live.init.gradle.kts`, which also brings the desktop ONNX
  * Runtime); how to run it: `.agent/processes/verify.md`.
  */
 @EnabledIfSystemProperty(named = "translation.reread", matches = "true")
 class RereadPagesTest {
 
-    @Test
-    fun `read the page images again and store the readings`() {
-        val assets = File("src/main/assets")
-        val paddle = PaddleReader(
+    private val assets = File("src/main/assets")
+
+    private val reader by lazy {
+        val first = PaddleReader(
             File(assets, "paddle_rec_en.onnx").readBytes(),
             File(assets, "paddle_rec_en_dict.txt").readLines(),
         )
         val second = OpenOcrReader(File(assets, "openocr_rec.onnx").readBytes())
-        var paddleMs = 0L
-        var secondMs = 0L
-        var changed = 0
-        val pages = RegressionSet.storedFixtures.mapNotNull { (name, trace) ->
-            RegressionSet.pageImage(name)?.let { Triple(name, trace, ImageIO.read(it)) }
-        }
-        assumeTrue(pages.isNotEmpty(), "no page images in ${RegressionSet.pageFolder.path}")
-        pages.forEach { (name, trace, image) ->
-            val crops = trace.lines.map { line ->
-                checkNotNull(OcrLayout.lineCrop(line.box.toTextBox(), image.width, image.height)).let {
-                    LinePixels(
-                        image.getRGB(it.left, it.top, it.width, it.height, null, 0, it.width),
-                        it.width,
-                        it.height,
-                    )
-                }
-            }
-            var started = System.nanoTime()
-            val firsts = crops.map { crop ->
-                val width = PaddleReader.widthFor(crop.width, crop.height)
-                paddle.read(crop.resizedBilinear(width, PaddleReader.HEIGHT), width).takeIf { it.text.isNotBlank() }
-            }
-            paddleMs += (System.nanoTime() - started) / 1_000_000
-            started = System.nanoTime()
-            // The doubtful lines together, as the app reads them: a line's
-            // neighbours in a batch can change it a little. Then the others
-            val (doubtful, sure) = crops.indices.partition { index ->
-                val reading = firsts[index]
-                reading != null &&
-                    trace.lines[index].copy(paddle = reading.text, confidence = reading.confidence)
-                        .isDoubtful(RegressionSet.words::contains)
-            }
-            val seconds = listOf(doubtful, sure)
-                .flatMap { group -> group.zip(second.read(group.map(crops::get))) }.toMap()
-            secondMs += (System.nanoTime() - started) / 1_000_000
-            val lines = trace.lines.mapIndexed { index, line ->
-                if (line.paddle != firsts[index]?.text) {
-                    changed++
-                    println("$name line $index: PaddleOCR '${line.paddle}' as stored, '${firsts[index]?.text}' now")
-                }
-                line.copy(
-                    paddle = firsts[index]?.text,
-                    confidence = firsts[index]?.confidence,
-                    second = seconds[index]?.text?.takeIf { it.isNotBlank() },
-                )
-            }
-            val read = trace.copy(readingsVersion = CtcDecoder.READINGS_VERSION, lines = lines)
-            FixtureJson.decodeFromString(TranslationTrace.serializer(), read.toFixtureJson()) shouldBe read
-            File(RegressionSet.fixtureFolder, "$name.json").writeText(read.toFixtureJson())
-        }
-        val count = pages.sumOf { it.second.lines.size }
-        println(
-            "Read $count lines on ${pages.size} pages: PaddleOCR ${paddleMs / count} ms a line, " +
-                "the second reader ${secondMs / count}; $changed PaddleOCR readings differ from those stored",
+        LineReader(RegressionSet.costs, first::read, second::read)
+    }
+
+    private fun imageOf(file: File): Pixels {
+        val image = ImageIO.read(file)
+        return Pixels(
+            image.getRGB(0, 0, image.width, image.height, null, 0, image.width),
+            image.width,
+            image.height,
         )
     }
 
-    /** As `Bitmap.scale` does it on the phone: each pixel from the nearest four. */
-    private fun LinePixels.resizedBilinear(toWidth: Int, toHeight: Int): IntArray {
-        fun weight(index: Int, from: Int, to: Int): Triple<Int, Int, Float> {
-            val at = (index + 0.5f) * from / to - 0.5f
-            val low = floor(at).toInt()
-            return Triple(low.coerceIn(0, from - 1), (low + 1).coerceIn(0, from - 1), at - low)
+    /** Rewrites the regression set's readings from its page images. */
+    @Test
+    fun `read the page images again and store the readings`() {
+        val pages = RegressionSet.storedFixtures.mapNotNull { (name, trace) ->
+            RegressionSet.pageImage(name)?.let { Triple(name, trace, it) }
         }
-        return IntArray(toWidth * toHeight) { index ->
-            val (left, right, across) = weight(index % toWidth, width, toWidth)
-            val (top, bottom, down) = weight(index / toWidth, height, toHeight)
-            fun level(shift: Int): Int {
-                fun at(x: Int, y: Int) = (pixels[y * width + x] shr shift and 0xFF).toFloat()
-                val upper = at(left, top) * (1 - across) + at(right, top) * across
-                val lower = at(left, bottom) * (1 - across) + at(right, bottom) * across
-                return (upper * (1 - down) + lower * down + 0.5f).toInt().coerceIn(0, 255)
+        assumeTrue(pages.isNotEmpty(), "no page images in ${RegressionSet.pageFolder.path}")
+        val reread = pages.map { (name, trace, image) ->
+            val found = trace.lines.filter { it.mlKit != null }
+            val read = reader.read(
+                imageOf(image),
+                found.map { FoundLine(it.box.toTextBox(), it.corners, it.mlKit.orEmpty()) },
+            )
+            val lines = read.lines.map { line ->
+                val source = line.found?.let(found::get)
+                TraceLine(
+                    box = source?.box ?: line.box.toTrace(),
+                    corners = source?.corners,
+                    mlKit = source?.mlKit,
+                    paddle = line.first?.text,
+                    confidence = line.first?.confidence,
+                    second = line.second?.text,
+                    read = line.text,
+                    wide = line.box.toTrace().takeIf { source != null && it != source.box },
+                )
             }
-            (0xFF shl 24) or (level(16) shl 16) or (level(8) shl 8) or level(0)
+            // Nothing repairs what LineReader read
+            name to trace.copy(repair = false, readingsVersion = LineScores.READINGS_VERSION, lines = lines)
         }
+        reread.forEach { (name, trace) ->
+            FixtureJson.decodeFromString(TranslationTrace.serializer(), trace.toFixtureJson()) shouldBe trace
+            File(RegressionSet.fixtureFolder, "$name.json").writeText(trace.toFixtureJson())
+        }
+        println(ReadingScore.report(reread, RegressionSet.words::contains))
+        withClue("expected blocks read right") {
+            ReadingScore.blocks(reread).count { it.isRight } shouldBeGreaterThanOrEqual MIN_BLOCKS_RIGHT
+        }
+    }
+
+    /**
+     * Pages of other titles with every line checked by hand, in
+     * `translation-pages/new/` (outside git, other people's work): lines and
+     * `truth`, and what the reader made of them when it was measured on a PC.
+     */
+    @Test
+    fun `read the pages nothing was tuned on`() {
+        val folder = File(RegressionSet.pageFolder, "new")
+        val files = folder.listFiles { file -> file.extension == "json" }.orEmpty().sortedBy { it.name }
+        assumeTrue(files.isNotEmpty(), "no pages in ${folder.path}")
+        var checked = 0
+        var right = 0
+        var lineCount = 0
+        var alike = 0
+        var twice = 0
+        val report = buildString {
+            for (file in files) {
+                val name = file.nameWithoutExtension
+                val page = FixtureJson.decodeFromString(CheckedPage.serializer(), file.readText())
+                val image = listOf("png", "jpg", "jpeg").map { File(folder, "$name.$it") }.firstOrNull { it.exists() }
+                    ?: RegressionSet.pageImage(name) ?: continue
+                val found = page.lines.map { FoundLine(it.box.toTextBox(), it.quad, it.mlKit) }
+                val result = reader.read(imageOf(image), found)
+                twice += result.readTwice
+                page.lines.forEachIndexed { index, line ->
+                    val read = result.lines[index].text
+                    lineCount++
+                    if (ReadWords.of(read) == ReadWords.of(line.chosen)) {
+                        alike++
+                    } else {
+                        appendLine("$name $index: '$read', on the PC '${line.chosen}'; truth '${line.truth}'")
+                    }
+                    if (!line.truth.isNullOrEmpty()) {
+                        checked++
+                        if (ReadWords.of(read) == ReadWords.of(line.truth)) {
+                            right++
+                        } else {
+                            appendLine("$name $index WRONG: '$read', should be '${line.truth}'")
+                        }
+                    }
+                }
+                page.lines.forEachIndexed { index, line ->
+                    val read = result.lines[index].text
+                    val repaired = OcrText.repairLetterConfusions(
+                        OcrText.repairDigitConfusions(read, RegressionSet.words::contains),
+                        RegressionSet.words::contains,
+                    )
+                    if (repaired != read && line.truth != null) {
+                        appendLine("$name $index the repair would make '$read' into '$repaired'; truth '${line.truth}'")
+                    }
+                }
+                val added = result.lines.filter { it.found == null }.map { it.text }
+                if (added.sorted() != page.newLines.map { it.text }.sorted()) {
+                    appendLine("$name lines added: $added, on the PC ${page.newLines.map { it.text }}")
+                }
+            }
+        }
+        println(report)
+        println("Checked lines right: $right of $checked; as on the PC: $alike of $lineCount; read twice $twice")
+        withClue("checked lines read right") { right shouldBeGreaterThanOrEqual MIN_LINES_RIGHT }
+    }
+
+    @Serializable
+    private class CheckedPage(val lines: List<CheckedLine>, val newLines: List<NewLine> = emptyList())
+
+    @Serializable
+    private class CheckedLine(
+        val box: List<Int>,
+        val quad: List<Float>? = null,
+        val mlKit: String,
+        val chosen: String,
+        val truth: String? = null,
+    )
+
+    @Serializable
+    private class NewLine(val text: String)
+
+    private companion object {
+        // Of 191 and of 1,373, 2026-12-22: a change to the reading may not fall below
+        const val MIN_BLOCKS_RIGHT = 178
+        const val MIN_LINES_RIGHT = 1360
     }
 }

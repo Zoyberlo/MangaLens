@@ -157,6 +157,9 @@ without asking the owner.
 
 ## The dictionary repair leaves split halves, hyphens and repeated sounds alone
 
+(Only for the ML Kit engine since 2026-12-22; see "English lines: three
+readers".)
+
 **What:** `OcrText.repairLetterConfusions` skips a token ending in a hyphen,
 the token after one, a token with a hyphen inside, and a token repeated in the
 block. It splits "I" off only before a closed list of words (`WORDS_AFTER_I`).
@@ -170,53 +173,67 @@ sound effect does. Splitting "I" off any lexicon word would turn "IGOR" into
 narrow the repeat rule to adjacent tokens: any repeat in the block is the rule
 agreed for DEF-19.
 
-## PaddleOCR's reading is not taken for a column, or when it is far shorter
+## English lines: three readers, and a vote word by word
 
-**What:** `OcrText.prefersPaddleReading` keeps ML Kit's reading for a box at
-least 3× taller than wide (`VERTICAL_LINE_ASPECT`), or when PaddleOCR's answer
-has under half of ML Kit's characters (DEF-18).
-**Why:** the thresholds come from the regression set's 633 lines read by both.
-The two vertical columns are 27× and 35× taller than wide and PaddleOCR
-answered "1" and "5" (2% of ML Kit's length). Every horizontal line is at most
-1.8× (one letter, "J"); the only box between, a 3.5× motion line, has no
-letters either way. On length, nothing falls between 0.02 and 0.71, and from
-0.71 to 0.9 PaddleOCR is right about as often as ML Kit (it drops ML Kit's
-junk: "SDANGER" → "DANGER"), so a higher cut would lose good readings.
-**Don't:** raise the length cut to catch "OVEREX-" read as "EREX-" (0.71): at
-that ratio PaddleOCR more often fixes ML Kit. `TraceLine.text` applies the same
-rule, so old fixtures replay it: keep them one function.
+**What:** `LineReader` reads every line PaddleOCR's and ML Kit's way, asks a
+second model (OpenOCRv2, CTC int8) about a line where the two differ or a word
+is not common, and `WordVote` then chooses each word: by the exact probability
+both models give the whole line with it, less what the words cost, plus a bonus
+per reader that has the same word.
+**Why:** no reader is right everywhere, and none is wrong everywhere in the same
+line. On the regression set's 191 blocks, every word right (2026-12-22, the
+app's own code): PaddleOCR alone 149; OpenOCRv2's whole line in place of the
+doubtful ones 166; this 179. On 53 pages of 20 titles nothing was tuned on:
+1,365 of 1,373 hand-checked lines. The weights hardly matter: on the PC every
+variant tried stayed within 3 blocks and 2 lines.
+- **Two word lists.** `english_words.txt` holds "andi", "zo" and "astone", so it
+  calls a garble a word. `common_words.txt` (SCOWL to size 60) costs nothing, a
+  word only the big list has a little, an unknown one a lot. A name all readers
+  agree on still wins.
+- **Lost spaces** come back where the model gave one 5% or more: at a real one
+  it gives 16 to 45%, inside a word at most 1.5%.
+- **Lines that lean** by 3° or more are cut out along ML Kit's corner points and
+  laid flat. That covers columns too, which PaddleOCR used to answer with "1"
+  (DEF-18); the rule that kept ML Kit's reading of them is gone.
+- **Ink a box misses** (`MissedInk`): ML Kit cuts ends off ("INVOLVED" →
+  "OLVED"), drops a lone "I" and passes over short rows. Letter-sized pieces on an
+  even ground beside a line widen it, or make a line of their own, when the
+  reading is at least 85% sure and has no unknown word. It runs before the
+  bubbles and the grouping, which then see the whole line. Its price: now and
+  then a word of the drawing ("LOAD / SAVE" on a charm on *World God* page 9).
+- **The dictionary repair is off for these lines.** After the vote it helped no
+  block and would have broken 18 right lines of the new pages, all names and
+  sounds ("SAMA" → "SOMA", "EIN" → "EEN"). It stays for the ML Kit engine.
 
-## A second model reads the lines the first is unsure of
+**The second model:**
+- Its answer is held to English characters before the best is picked: it knows
+  19,685, and a doubtful letter would come out as a look-alike.
+- The resize copies Pillow's bicubic filter to the bit (`Pixels`): the model was
+  measured on it. `Bitmap.scale` skips pixels when it shrinks.
+- Up to 8 lines go through together, up to a third faster. The int8 model scales
+  its numbers by the whole batch, so a line can read a little differently with
+  other neighbours (5 of 638).
+- It loads when a page's reading starts, not in the reader's warm-up: someone
+  who never translates does not pay for it.
 
-**What:** OpenOCRv2 (CTC, int8, `openocr_rec.onnx`) reads an English line
-again when PaddleOCR's confidence is under 0.90 or it read a word the word list
-does not know (`OcrText.isDoubtful`). Its reading replaces the first by the same
-length rule. Up to 8 lines go through together.
-**Why:** on the regression set's 191 blocks PaddleOCR reads 149 with every word
-right, OpenOCRv2 on every line 166, and the two together 166 while OpenOCRv2
-reads only a quarter of the lines (2026-12-22, the app's own code on the page
-images; the other models measured are in `deferred-work.md`). It takes several
-times as long per line, so it does not read them all.
-**Cost** on the MI 9, debug build, medians: 0.3 to 0.5 s more a page on *World
-God*, 1.2 s on *Kaze* p08, where 25 of 43 lines are doubtful; 20 MB of APK; about
-130 MB of memory once a page is translated.
-- The model loads when a page's reading starts, beside PaddleOCR, not in the
-  reader's warm-up: someone who never translates does not pay for it.
-- The answer is held to English characters before the best is picked. The model
-  knows 19,685, and a doubtful letter would come out as a look-alike.
-- The resize copies Pillow's bicubic filter to the bit (`LinePixels`): the model
-  was measured on it. `Bitmap.scale` skips pixels when it shrinks.
-- The int8 model scales its numbers by the whole batch, so a line can read a
-  little differently with other neighbours (5 of 638). One line at a time gave
-  the same 166 and took up to a third longer.
-**Don't:** let unmasked characters in, or read the scores through
-`OnnxTensor.value`: a batch has 20 MB of them, and the pinned buffer is there to
-avoid two copies. Don't trust the 0.90: it was picked on the set it is scored on.
+**Cost** on the MI 9, debug build, median page against the build before the
+second model: *World God* p6 2.7 → 4.6 s, p25 2.3 → 3.2 s, *Kaze* p8 1.6 → 2.1
+s, p10 2.0 → 2.8 s. Nearly all of it is the two models; the vote takes 6 ms and
+the ink search 50 to 200. The APK grew by 20 MB.
+**ONNX Runtime's memory arena is off** for both models (`lineReaderOptions`):
+every line has another width, and the arena kept the largest buffer of each. Off,
+the app holds about 440 MB after four pages instead of 650, for at most 5% more
+time. Four threads instead of eight gained nothing.
+**Don't:** go back to taking one reader's whole line, or trust a word because the
+big list has it. Don't let unmasked characters in, or read the second model's
+scores through `OnnxTensor.value`: a batch has 20 MB of them, and the pinned
+buffer is there to avoid two copies. Don't turn the repair back on after the
+vote without scoring it on the new pages.
 
-## A letter either recognizer read as a capital is a capital
+## A letter any recognizer read as a capital is a capital
 
-**What:** when PaddleOCR's reading replaces ML Kit's and both have the same
-letters, it keeps every capital ML Kit saw (`OcrText.withCapitalsOf`).
+**What:** a line's chosen text keeps every capital another reading of it has, when
+both have the same letters (`OcrText.withCapitalsOf`).
 **Why:** PaddleOCR reads some of a comic font's capitals as lower case. *World
 God* page 26's "YOU / MIGHT" came out as "you MIGHT": 5 capitals of 8, under
 the 80% that makes text shouting, so it skipped the sentence-case step and was

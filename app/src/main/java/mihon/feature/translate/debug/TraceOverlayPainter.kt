@@ -75,7 +75,7 @@ internal class TraceOverlayPainter(private val density: Float) {
         }
         val kept = trace.deduped.toSet()
         trace.lines.forEachIndexed { index, line ->
-            if (index !in kept) rect(line.box)?.let { canvas.drawRect(it, removedLinePaint) }
+            if (index !in kept) rect(line.area)?.let { canvas.drawRect(it, removedLinePaint) }
         }
 
         var order = 0
@@ -84,7 +84,7 @@ internal class TraceOverlayPainter(private val density: Float) {
             val dropped = cluster.dropped
             if (dropped != null) {
                 cluster.lines.forEach { line ->
-                    rect(trace.lines[line].box)?.let { canvas.drawRect(it, droppedLinePaint) }
+                    rect(trace.lines[line].area)?.let { canvas.drawRect(it, droppedLinePaint) }
                 }
                 canvas.drawRect(box, droppedPaint)
                 label(canvas, "✕ $dropped", box.left, box.bottom + labelHeight(), DROPPED)
@@ -98,7 +98,7 @@ internal class TraceOverlayPainter(private val density: Float) {
             canvas.drawRect(box, fillPaint)
             canvas.drawRect(box, blockPaint)
             cluster.lines.forEachIndexed { position, line ->
-                val lineBox = rect(trace.lines[line].box) ?: return@forEachIndexed
+                val lineBox = rect(trace.lines[line].area) ?: return@forEachIndexed
                 canvas.drawRect(lineBox, linePaint)
                 label(canvas, "$order.${position + 1}", lineBox.left, lineBox.top, color)
             }

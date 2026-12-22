@@ -22,6 +22,7 @@ interface TranslationGraph {
     val quotaNotifier: QuotaNotifier
     val cloudTextRecognizer: CloudTextRecognizer
     val paddleTextRecognizer: PaddleTextRecognizer
+    val openOcrTextRecognizer: OpenOcrTextRecognizer
 }
 
 val Context.translationGraph: TranslationGraph

@@ -22,23 +22,25 @@ import tachiyomi.core.common.util.system.logcat
 @SingleIn(AppScope::class)
 class EnglishLexicon(private val context: Context) {
 
-    private val filter by lazy { load() }
+    private val filter by lazy { load(ASSET) }
+    private val common by lazy { load(COMMON_ASSET) }
+
+    /** What a word costs a line's reading, by both lists. */
+    val costs = WordCosts(common = { common?.contains(it) == true }, listed = ::contains)
 
     /** True when [word] is (probably) an English word; false is certain. */
     fun contains(word: String): Boolean = filter?.contains(word) == true
 
-    /** False when the word list did not load, and [contains] knows nothing. */
-    val isAvailable: Boolean get() = filter != null
-
     /** Builds the filter off the critical path; safe to call repeatedly. */
     fun preload() {
         filter
+        common
     }
 
-    private fun load(): WordFilter? = try {
-        context.assets.open(ASSET).bufferedReader().useLines { WordFilter.build(it) }
+    private fun load(asset: String): WordFilter? = try {
+        context.assets.open(asset).bufferedReader().useLines { WordFilter.build(it) }
     } catch (e: Exception) {
-        logcat(LogPriority.WARN, e) { "English lexicon unavailable; word checks disabled" }
+        logcat(LogPriority.WARN, e) { "Word list $asset unavailable; word checks disabled" }
         null
     }
 
@@ -51,5 +53,12 @@ class EnglishLexicon(private val context: Context) {
          * The APK compresses it anyway: 4.2 MB down to 1.4 MB.
          */
         const val ASSET = "english_words.txt"
+
+        /**
+         * The everyday words of English (SCOWL up to size 60, with contractions
+         * and a few spoken words): [ASSET] holds "andi" and "zo", so it cannot
+         * tell a likely word from a garble.
+         */
+        const val COMMON_ASSET = "common_words.txt"
     }
 }

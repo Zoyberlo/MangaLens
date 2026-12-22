@@ -57,7 +57,7 @@ class BubblePagesTest {
             var totalMs = 0L
             pages.forEach { (name, trace, image) ->
                 val luma = RegressionSet.lumaOf(trace, image)
-                val boxes = trace.lines.map { it.box.toTextBox() }
+                val boxes = trace.lines.map { it.area.toTextBox() }
                 val notes = mutableListOf<String>()
                 BubbleDetector.debug = { notes += it }
                 val started = System.nanoTime()

@@ -182,9 +182,8 @@ effect `THE'`, and the page got a box with a dot.
 - rejoins hyphenated line breaks (`IMPRES- SION` → `IMPRESSION`),
 - collapses whitespace,
 - converts SHOUTY ALL-CAPS lettering to sentence case (>80% uppercase letters).
-  PaddleOCR's lower-case misreadings ("you MIGHT") are put right before this,
-  when its reading is chosen: a letter ML Kit read as a capital stays one
-  (`OcrText.withCapitalsOf`).
+  Lower-case misreadings ("you MIGHT") are put right before this: a letter any
+  of the recognizers read as a capital stays one (`OcrText.withCapitalsOf`).
 
 Comic lettering is all-caps, and machine translation of all-caps text drops or
 invents words. Do not remove this step.
@@ -217,7 +216,11 @@ stronger engine.
 
 Confidence now comes from `unknownWordRatio` alone: words no dictionary knows.
 
-## Dictionary repair (`EnglishLexicon`, on-device only)
+## Dictionary repair (`EnglishLexicon`, the ML Kit engine only)
+
+Lines read by `LineReader`, the default for English, are not repaired: the vote
+has weighed every word already (`decisions.md`). What follows applies when
+*On-device (ML Kit)* is chosen.
 
 The recognizer's mistakes on hand-lettered comic fonts are **systematic**: this
 face turns every L into a V and every R into a Z, the same way on every read,
@@ -432,11 +435,10 @@ Two switches under Settings → Translation → **Developer**, shown only when
   replaces the boxes until the page is translated again or re-entered; touches
   fall through to the page.
 
-Each line has ML Kit's reading, PaddleOCR's with its confidence, and the second
-reader's (`readingsVersion`). The phone asks the second reader only about
-doubtful lines; `RereadPagesTest` reads every line of the local page images with
-both models and stores it all, so the choice between them replays in CI and
-other rules can be tried without the images.
+Each line has the three readings, the text chosen (`read`), its corners if it
+leans, and the box it grew to (`wide`); a line ML Kit did not find has no `mlKit`.
+Like the bubble data this is a cache (`readingsVersion`): `RereadPagesTest` reads
+the local page images again on the JVM and rewrites it, and CI replays from it.
 
 The trace also holds what `BubbleDetector` found (`bubbleVersion`, `bubbles`,
 `bubbleOf`, `inkBetween`), so the grouping replays without the image. It is a
@@ -584,20 +586,33 @@ people trip over: Vision needs a billing account even for its free tier, DeepL
 free keys must keep their `:fx` suffix, Azure needs the endpoint as well as the
 key, and Gemini's free tier is not private.
 
+### How an English line is read (`LineReader`)
+
+The default engine, *On-device (PaddleOCR)*, reads each line up to three times:
+
+1. ML Kit finds the lines (`PageTextRecognizer.recognizeLines`): box, corner
+   points, its own reading.
+2. Each line is cut out (`OcrLayout.lineCrop`), laid flat along the corners if it
+   leans by 3° or more (`Pixels.straightened`), and read by PaddleOCR.
+3. Where that differs from ML Kit's reading, or a word is not common, OpenOCRv2
+   reads the line too and `WordVote` decides word by word.
+4. `MissedInk` looks for letters beside each line that its box misses. A box that
+   grew is read again; a row of letters above or below becomes a new line.
+
+The log gives the count and the time of each part: `Read 45 lines, 13 of them
+twice, in 2742 ms (crops 1, first reader 1514, second 992, vote 6, ink 47, its
+reading 171); 1 boxes widened, 0 lines added`. Why it is done this way and what
+it costs: `decisions.md` ("English lines: three readers"). If the second model
+does not load, PaddleOCR's reading stands, or ML Kit's when it is over twice as
+long. The dictionary repair does not run on these lines.
+
+All of it is free of Android (`Pixels`, `LineScores`, `WordVote`, `MissedInk`,
+`PaddleReader`, `OpenOcrReader`), so `RereadPagesTest` runs it on page images.
+
 ### PaddleOCR (`PaddleTextRecognizer`)
 
 Recognition **only**: ML Kit's line boxes are accurate even on lettering it
-cannot read, so PP-OCR's detection stage is not carried. `recognizeWithPaddle`
-takes `PageTextRecognizer.recognizeLines()`, crops each line, and replaces the
-text; a line PaddleOCR declines keeps its ML Kit reading, so the worst case is
-what came before.
-
-PaddleOCR reads one horizontal line. Its answer is not taken
-(`OcrText.prefersPaddleReading`, DEF-18) for a box at least 3× taller than
-wide, a column of vertical lettering it answers with one character ("1" for a
-whole sentence), nor when the answer has under half of ML Kit's characters. The
-log says `Kept ML Kit's reading '…' over PaddleOCR's '…'`, and the fixture keeps
-both readings. Thresholds: `decisions.md`.
+cannot read, so PP-OCR's detection stage is not carried.
 
 The contract was verified against the real model on a desktop before any Kotlin
 was written, which is worth repeating for any future model:
@@ -657,25 +672,16 @@ constructor and a kept one look identical there. Run the in-app self-test
 on the **published release**, after updating through the in-app updater, every
 time (never an adb-installed release APK: `build-and-install.md`).
 
-### The second reader (`OpenOcrTextRecognizer`)
-
-OpenOCRv2 reads again the English lines PaddleOCR is unsure of
-(`OcrText.isDoubtful`): confidence under 0.90, or a word the word list does not
-know. Contractions count as known. `OcrText.chosenReading` makes the choice
-between the readings. Why and what it costs: `decisions.md`. The log says
-`Second reader: 7 of 45 lines in 541 ms, 77 ms a line`. When the model does not
-load or fails, the first reading stays.
+### OpenOCRv2 (`OpenOcrTextRecognizer`)
 
 - Input: `(lines, 3, 32, width)`, RGB, `(x/255 - 0.5) / 0.5`, resized with
   Pillow's bicubic filter to one of the model's own widths (64 to 640) whatever
   the line's shape.
 - Output: `(lines, width / 4, 19685)` raw scores, the blank first; ASCII stands
-  at its code minus 32, the space last.
+  at its code minus 32, the space last. Only `LineScores.ALPHABET` is taken.
 
-Both models run in classes without Android (`PaddleReader`, `OpenOcrReader`), so
-the regression set reads its page images on the JVM with the app's code. On 56
-lines from four pages the phone and the PC read the same, letter for letter.
-`PaddleSelfTest` does not cover the second model yet.
+On 56 lines from four pages the phone and the PC read the same, letter for
+letter. `PaddleSelfTest` reads its line with this model too.
 
 ### Not implemented: other on-device neural engines
 

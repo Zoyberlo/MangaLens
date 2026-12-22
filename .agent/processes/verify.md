@@ -47,11 +47,13 @@ system `java` is 17, see [`context/pitfalls.md`](../context/pitfalls.md)):
   variation stays out of the comparison.
   `-PtranslationLive=<provider>` picks another provider once one exists (Google
   only so far).
-- **Recognition.** Changed a line recognizer, its crop or its decoding? Bump
-  `CtcDecoder.READINGS_VERSION` and read the page images again with the app's
-  models, in the same commit; the report then gives the blocks read right by
-  one and by both readers, and names each that changed. It needs the local page
-  images; the desktop ONNX Runtime is downloaded for this run only.
+- **Recognition.** Changed how a line is cut out, read or decided? Bump
+  `LineScores.READINGS_VERSION` and read the page images again with the app's
+  code, in the same commit. The run fails under 178 of 191 blocks read right, and
+  with the pages in `translation-pages/new/` (outside git) under 1,360 of 1,373
+  lines; its output names every line that differs. The boxes may have changed, so
+  refresh the bubble data next (below). The desktop ONNX Runtime is downloaded
+  for this run only.
 
   ```powershell
   .\gradlew.bat --init-script app/src/test/translation-live.init.gradle.kts -PtranslationReread :app:testDebugUnitTest --tests "mihon.feature.translate.RereadPagesTest"

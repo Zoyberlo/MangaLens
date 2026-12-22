@@ -8,8 +8,10 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import mihon.feature.translate.BubbleDetector
 import mihon.feature.translate.BubbleShape
-import mihon.feature.translate.CtcDecoder
-import mihon.feature.translate.OcrText
+import mihon.feature.translate.FoundLine
+import mihon.feature.translate.LineReader
+import mihon.feature.translate.LineScores
+import mihon.feature.translate.MissedInk
 import mihon.feature.translate.PageInk
 import mihon.feature.translate.TextBox
 
@@ -38,7 +40,7 @@ data class TranslationTrace(
     val imageHeight: Int,
     val selection: List<Int>,
     /**
-     * The `CtcDecoder.READINGS_VERSION` that read [lines]; null from before
+     * The `LineScores.READINGS_VERSION` that read [lines]; null from before
      * readings had one. Like the bubble data they are a cache, here of the line
      * recognizers: the replay refuses another version, and they are read again
      * from the page images (`-PtranslationReread`) when a recognizer changes.
@@ -93,35 +95,41 @@ data class TranslationTrace(
 }
 
 /**
- * One line as recognition returned it: ML Kit's box and reading, PaddleOCR's
- * where it read the line, with its [confidence], and the [second] reader's.
- * The phone asks that one only about a doubtful line; a fixture read again from
- * its page image (`RereadPagesTest`) has it for every line, so another rule
- * for what is doubtful can be tried on the set.
+ * One line as recognition returned it.
+ *
+ * [box] and [mlKit] are ML Kit's; [mlKit] is null for a line it did not find,
+ * read from ink beside another ([MissedInk]). [corners] are its text's, for a
+ * line that leans ([FoundLine.corners]). [paddle] with its [confidence] and
+ * [second] are the recognizers' own readings, [second] null when it was not
+ * asked. [read] is what [LineReader] made of them, and [wide] the box it took
+ * when that missed letters.
  */
 @Serializable
 data class TraceLine(
     val box: List<Int>,
-    val mlKit: String,
+    val corners: List<Float>? = null,
+    val mlKit: String? = null,
     val paddle: String? = null,
     val confidence: Float? = null,
     val second: String? = null,
+    val read: String? = null,
+    val wide: List<Int>? = null,
 ) {
-    /**
-     * What the pipeline goes on with: the same choice the app makes, so a
-     * change to a rule replays on every fixture. [isWord] as in
-     * `OcrText.isDoubtful`; with [secondReader] false, as before there was one.
-     */
-    fun text(isWord: ((String) -> Boolean)?, secondReader: Boolean = true): String {
-        val width = box[2] - box[0]
-        val height = box[3] - box[1]
-        return OcrText.chosenReading(mlKit, paddle, second.takeIf { secondReader && isDoubtful(isWord) }, width, height)
-    }
+    /** What the pipeline goes on with. */
+    val text: String get() = read ?: mlKit.orEmpty()
 
-    /** Whether the second reader is asked about this line. */
-    fun isDoubtful(isWord: ((String) -> Boolean)?): Boolean =
-        box[3] - box[1] < (box[2] - box[0]) * OcrText.VERTICAL_LINE_ASPECT &&
-            paddle != null && confidence != null && OcrText.isDoubtful(paddle, confidence, isWord)
+    /** Where it stands on the page, missed letters included. */
+    val area: List<Int> get() = wide ?: box
+
+    /** The same line in a picture whose origin is [x], [y] further up and left. */
+    fun movedBy(x: Int, y: Int): TraceLine {
+        fun List<Int>.moved() = mapIndexed { index, value -> value + if (index % 2 == 0) x else y }
+        return copy(
+            box = box.moved(),
+            corners = corners?.mapIndexed { index, value -> value + if (index % 2 == 0) x else y },
+            wide = wide?.moved(),
+        )
+    }
 }
 
 /**
@@ -178,10 +186,9 @@ fun TranslationTrace.toFixtureJson(): String {
     return fields.entries.joinToString(",\n", prefix = "{\n", postfix = "\n}\n") { (key, value) ->
         val printed = if (value is JsonArray && value.isNotEmpty() && key in ROW_LISTS) {
             value.joinToString(",\n", prefix = "[\n", postfix = "\n  ]") { row ->
-                // Expected blocks are written by hand: only the keys that say something
-                val shown = if (key == "expected" &&
-                    row is JsonObject
-                ) {
+                // Only the keys that say something: expected blocks are written
+                // by hand, and most lines neither lean nor grew
+                val shown = if (key in SPARSE_ROWS && row is JsonObject) {
                     JsonObject(row.filterValues { it != JsonNull })
                 } else {
                     row
@@ -196,6 +203,7 @@ fun TranslationTrace.toFixtureJson(): String {
 }
 
 private val ROW_LISTS = setOf("lines", "clusters", "bubbles", "expected")
+private val SPARSE_ROWS = setOf("lines", "expected")
 
 /**
  * Collects a [TranslationTrace] while `PageTranslator.translateRegion` runs.
@@ -236,7 +244,7 @@ class TraceRecorder(private val page: String, private val title: String) {
             imageWidth = imageWidth,
             imageHeight = imageHeight,
             selection = selection.toTrace(),
-            readingsVersion = CtcDecoder.READINGS_VERSION,
+            readingsVersion = LineScores.READINGS_VERSION,
             lines = lines,
             deduped = deduped,
             clusters = clusters.toList(),

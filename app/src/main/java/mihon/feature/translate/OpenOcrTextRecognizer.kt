@@ -9,9 +9,9 @@ import tachiyomi.core.common.util.system.logcat
 
 /**
  * The second reader: OpenOCRv2, on device and offline, for the English lines
- * [PaddleTextRecognizer] is unsure of ([OcrText.isDoubtful]). It reads comic
- * lettering better and takes several times as long, so it gets only those
- * (`decisions.md`).
+ * whose first reading is in doubt ([WordVote.needsSecond]). It reads comic
+ * lettering better than [PaddleTextRecognizer] and takes several times as long,
+ * so it gets only those (`decisions.md`).
  */
 @Inject
 @SingleIn(AppScope::class)
@@ -39,7 +39,7 @@ class OpenOcrTextRecognizer(private val context: Context) {
      * Reads [lines]; null for each it could not read, and for all when the
      * model is unavailable or fails. The caller keeps the first reading then.
      */
-    fun recognize(lines: List<LinePixels>): List<LineReading?> = try {
+    fun recognize(lines: List<Pixels>): List<LineScores?> = try {
         reader?.read(lines)
     } catch (e: Throwable) {
         // Out of memory too: the first reading is still there

@@ -58,7 +58,9 @@ class PageTextRecognizer {
                 val bounds = line.boundingBox ?: return@mapNotNull null
                 val text = line.text.trim()
                 if (text.isEmpty()) return@mapNotNull null
-                RecognizedBlock(text, Rect(bounds))
+                val corners = line.cornerPoints?.takeIf { it.size == 4 }
+                    ?.flatMap { listOf(it.x.toFloat(), it.y.toFloat()) }
+                RecognizedBlock(text, Rect(bounds), corners = corners)
             }
     }
 

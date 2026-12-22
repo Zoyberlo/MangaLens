@@ -106,19 +106,14 @@ data class RecognizedBlock(
      */
     val confident: Boolean = true,
     /**
-     * ML Kit's own reading of a line PaddleOCR then read again, or null when
-     * PaddleOCR did not. Only the translation fixtures use it.
+     * Where a line's text stands, as ML Kit gives it: x, y of its top left, top
+     * right, bottom right and bottom left corner, the first where the text
+     * starts. [bounds] only holds it; a line that leans, or runs up the page,
+     * is cut out along these.
      */
-    val mlKitText: String? = null,
-    /**
-     * PaddleOCR's reading of the line, whether or not it replaced ML Kit's in
-     * [text] (`OcrText.chosenReading`). Only the fixtures use it.
-     */
-    val paddleText: String? = null,
-    /** How sure PaddleOCR was of [paddleText]. Only the fixtures use it. */
-    val paddleConfidence: Float? = null,
-    /** OpenOCRv2's reading, when PaddleOCR's was doubtful (`OcrText.isDoubtful`). Only the fixtures use it. */
-    val secondText: String? = null,
+    val corners: List<Float>? = null,
+    /** How the line was read, for the regression fixtures. */
+    val trace: mihon.feature.translate.debug.TraceLine? = null,
     /** See [TranslatedBlock.bubble]. */
     val bubble: BubbleShape? = null,
     /** See [TranslatedBlock.margin]. */

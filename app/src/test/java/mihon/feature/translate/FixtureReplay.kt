@@ -25,9 +25,9 @@ object FixtureReplay {
         isWord: ((String) -> Boolean)?,
         translationOf: ((String) -> String?)? = null,
     ): List<Block> {
-        check(trace.readingsVersion == CtcDecoder.READINGS_VERSION) {
+        check(trace.readingsVersion == LineScores.READINGS_VERSION) {
             "${trace.title}: readings of version ${trace.readingsVersion}, the recognizers are version " +
-                "${CtcDecoder.READINGS_VERSION}. Read the page images again: .agent/processes/verify.md"
+                "${LineScores.READINGS_VERSION}. Read the page images again: .agent/processes/verify.md"
         }
         // The bubble data is a cache of the detector: grouping by another
         // version's output would score a detector that no longer exists
@@ -37,7 +37,7 @@ object FixtureReplay {
         }
         val language = TranslationSourceLanguage.valueOf(trace.language)
         val layout = OcrLayout.layOut(
-            trace.lines.map { TextItem(it.text(isWord), it.box.toTextBox()) },
+            trace.lines.map { TextItem(it.text, it.area.toTextBox()) },
             language,
             trace.selection.toTextBox(),
             trace.ink(),
@@ -50,7 +50,7 @@ object FixtureReplay {
             val text = check
                 ?.let { OcrText.repairLetterConfusions(OcrText.repairDigitConfusions(block.text, it), it) }
                 ?: block.text
-            val confident = check == null || OcrText.unknownWordRatio(text, check) <= OcrText.MAX_UNKNOWN_WORDS
+            val confident = isWord == null || OcrText.unknownWordRatio(text, isWord) <= OcrText.MAX_UNKNOWN_WORDS
             val dropped = translation(text)?.let { OcrText.echoDropReason(text, it, confident) }
             Block(block.members, text, dropped)
         }
@@ -84,7 +84,10 @@ object FixtureReplay {
         // echo depends on what the provider said, so it still counts as grouped
         val laidOut = replayed.filter { it.dropped == null || it.dropped !in LAYOUT_SKIPS }
         val blocks = trace.expected.mapIndexed { index, expected ->
-            val grouped = laidOut.any { it.lines == expected.lines }
+            // Lines ML Kit missed are not among the expected ones, written by its lines
+            val grouped = laidOut.any { block ->
+                block.lines.filter { trace.lines[it].mlKit != null } == expected.lines
+            }
             val closest = laidOut.filter { block -> block.lines.any { it in expected.lines } }
                 .maxOfOrNull { similarity(expected.text, it.text) } ?: 0.0
             BlockScore(index, expected, grouped, closest)

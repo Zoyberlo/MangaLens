@@ -67,7 +67,7 @@ object RegressionSet {
 
     /** The bubbles on [image] around [trace]'s lines, read from the region the app reads. */
     fun inkFromImage(trace: TranslationTrace, image: BufferedImage): PageInk =
-        BubbleDetector.detect(lumaOf(trace, image), trace.lines.map { it.box.toTextBox() })
+        BubbleDetector.detect(lumaOf(trace, image), trace.lines.map { it.area.toTextBox() })
 
     /** The grey levels of the region `PageTranslator` decodes around [trace]'s selection. */
     fun lumaOf(trace: TranslationTrace, image: BufferedImage): Luma {
@@ -77,7 +77,11 @@ object RegressionSet {
         }
     }
 
-    val words: WordFilter by lazy {
-        File("src/main/assets/${EnglishLexicon.ASSET}").bufferedReader().useLines { WordFilter.build(it) }
-    }
+    val words: WordFilter by lazy { wordList(EnglishLexicon.ASSET) }
+
+    /** What a word costs a reading, by the app's own lists. */
+    val costs: WordCosts by lazy { WordCosts(wordList(EnglishLexicon.COMMON_ASSET)::contains, words::contains) }
+
+    private fun wordList(asset: String): WordFilter =
+        File("src/main/assets/$asset").bufferedReader().useLines { WordFilter.build(it) }
 }
