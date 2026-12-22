@@ -80,14 +80,14 @@ data class TranslationTrace(
      */
     fun withInk(ink: PageInk): TranslationTrace = copy(
         bubbleVersion = BubbleDetector.VERSION,
-        bubbles = ink.bubbles.map { TraceBubble(it.outline, it.inner.toTrace()) },
+        bubbles = ink.bubbles.map { TraceBubble(it.outline, it.inner.toTrace(), true.takeIf { _ -> it.second }) },
         bubbleOf = ink.bubbleOf,
         inkBetween = ink.inkBetween.map { (a, b) -> listOf(a, b) }.sortedWith(compareBy({ it[0] }, { it[1] })),
     )
 
     /** The [bubbles], [bubbleOf] and [inkBetween] recorded, as the layout takes them. */
     fun ink(): PageInk = PageInk(
-        bubbles = bubbles.map { BubbleShape(it.outline, it.inner.toTextBox()) },
+        bubbles = bubbles.map { BubbleShape(it.outline, it.inner.toTextBox(), it.second == true) },
         bubbleOf = bubbleOf,
         inkBetween = inkBetween.map { (a, b) -> a to b }.toSet(),
     )
@@ -167,7 +167,7 @@ data class TraceCluster(
 
 /** A bubble `BubbleDetector` found: its outline as x, y pairs, and the rectangle the text goes in. */
 @Serializable
-data class TraceBubble(val outline: List<Int>, val inner: List<Int>)
+data class TraceBubble(val outline: List<Int>, val inner: List<Int>, val second: Boolean? = null)
 
 /**
  * A block the page should give: its [lines] in reading order and its true
@@ -220,7 +220,7 @@ fun TranslationTrace.toFixtureJson(): String {
 }
 
 private val ROW_LISTS = setOf("lines", "clusters", "bubbles", "expected")
-private val SPARSE_ROWS = setOf("lines", "expected")
+private val SPARSE_ROWS = setOf("lines", "bubbles", "expected")
 
 /**
  * Collects a [TranslationTrace] while `PageTranslator.translateRegion` runs.

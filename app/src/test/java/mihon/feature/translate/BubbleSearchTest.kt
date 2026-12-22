@@ -1,0 +1,66 @@
+package mihon.feature.translate
+
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Test
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.hypot
+
+/** On drawn pages: a round bubble of radius 80 round two lines, its outline broken in ways a flood fill leaks through. */
+class BubbleSearchTest {
+
+    private val lines = listOf(TextBox(170, 178, 230, 196), TextBox(165, 202, 235, 220))
+
+    /** The bubble's middle is at (200, 200); [outline] says where its three pixels of ink are drawn, by angle. */
+    private fun page(ground: Int = 255, outline: (degrees: Double) -> Boolean): Luma {
+        val values = ByteArray(400 * 400) { index ->
+            val x = index % 400
+            val y = index / 400
+            val away = hypot(x - 200.0, y - 200.0)
+            val angle = (atan2(y - 200.0, x - 200.0) * 180 / PI + 360) % 360
+            val letter = lines.any { x in it.left until it.right && y in it.top until it.bottom && (x / 3) % 2 == 0 }
+            val level = when {
+                letter || (away in 80.0..83.0 && outline(angle)) -> 0
+                away < 80 -> ground
+                else -> 255
+            }
+            level.toByte()
+        }
+        return Luma(0, 0, 400, 400, values)
+    }
+
+    private fun search(luma: Luma) = BubbleSearch.find(luma, lines, listOf(0, 1), listOf(listOf(0, 1)))
+
+    @Test
+    fun `closes a gap in the outline`() {
+        val open = page { it !in 40.0..46.0 }
+        // The flood fill runs out of it
+        val found = search(open)
+        found shouldHaveSize 1
+        found[0].lines shouldBe listOf(0, 1)
+        found[0].shape.second shouldBe true
+        val box = found[0].shape.box
+        (box.left in 118..128 && box.right in 272..282) shouldBe true
+        BubbleDetector.detect(open, lines).bubbleOf shouldBe listOf(0, 0)
+    }
+
+    @Test
+    fun `finds a dashed outline`() {
+        search(page { it % 12 < 8 }) shouldHaveSize 1
+    }
+
+    @Test
+    fun `text on an open page has none`() {
+        search(page { false }).shouldBeEmpty()
+        // Nor beside a mere arc
+        search(page { it < 120 }).shouldBeEmpty()
+    }
+
+    @Test
+    fun `never takes a part of a block`() {
+        val below = lines + listOf(TextBox(165, 300, 235, 318))
+        BubbleSearch.find(page { it !in 40.0..46.0 }, below, listOf(0, 1, 2), listOf(listOf(0, 1, 2))).shouldBeEmpty()
+    }
+}

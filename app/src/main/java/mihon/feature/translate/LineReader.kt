@@ -6,9 +6,15 @@ import kotlin.math.max
 
 /**
  * A line as ML Kit found it: its [box], its reading, and its text's [corners]:
- * x, y pairs, clockwise from where the text starts.
+ * x, y pairs, clockwise from where the text starts. [words] with their boxes,
+ * when known.
  */
-class FoundLine(val box: TextBox, val corners: List<Float>?, val mlKit: String)
+class FoundLine(
+    val box: TextBox,
+    val corners: List<Float>?,
+    val mlKit: String,
+    val words: List<FoundWord> = emptyList(),
+)
 
 /**
  * A line as it was read. [box] takes in what ML Kit's missed; [found] is the
@@ -49,7 +55,8 @@ class LineReader(
 
     /** Reads the lines [found] on [page], in whose pixels their boxes are. */
     fun read(page: Pixels, found: List<FoundLine>): Result {
-        val lines = joinHalves(found)
+        val grey by lazy { Luma.of(page) }
+        val lines = joinHalves(LineCuts.cut(found) { grey })
         val times = StringBuilder()
         fun <T> timed(what: String, block: () -> T): T {
             val started = System.nanoTime()
@@ -80,7 +87,7 @@ class LineReader(
                 )
             }
         }
-        val ink = timed("ink") { MissedInk.find(Luma.of(page), lines.map { it.box }) }
+        val ink = timed("ink") { MissedInk.find(grey, lines.map { it.box }) }
         val (all, again) = timed("its reading") { readMissedInk(page, lines, read, leans.map { it != null }, ink) }
         return Result(all, doubtful.size + again, times.removeSuffix(", ").toString())
     }

@@ -77,7 +77,7 @@ more than a line.
 
 - Region padded, decoded at full resolution, tall regions split into overlapping bands — `PageTranslator.kt` (`translateRegion`), `OcrLayout.kt` (`splitIntoBands`, `dedupeOverlapping`)
 - Which decoder supplies the pixels: `BitmapRegionDecoder` (classic) or the WebGPU reader's own — `PageImage.kt`
-- Speech bubbles found by flood fill on the region read; lines grouped by bubble, else line to line, in reading order, then filtered and capped — `BubbleDetector.kt` (`detect`), `OcrLayout.kt` (`layOut`, `cluster`, `canJoin`); spec `specs/speech-bubbles.md`
+- Speech bubbles found by flood fill on the region read; lines grouped by bubble, else line to line, in reading order, then filtered and capped — `BubbleDetector.kt`, `BubbleSearch.kt`, `BubbleParts.kt` (`detect`), `OcrLayout.kt` (`layOut`, `cluster`, `canJoin`); spec `specs/speech-bubbles.md`
 - On-device OCR with ML Kit; a wrong-script reading retried with another model — `PageTextRecognizer.kt`, `OcrText.kt` (`fallbackLanguageFor`)
 - PaddleOCR English recognition, the default engine, and its self-test — `PaddleTextRecognizer.kt`, `PaddleReader.kt`, `PaddleSelfTest.kt`
 - How an English line is read: straightened, two models and ML Kit, a vote word by word, ink the boxes miss — `LineReader.kt`, `WordVote.kt`, `MissedInk.kt`, `LineScores.kt`, `Pixels.kt`, `OpenOcrReader.kt`

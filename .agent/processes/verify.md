@@ -60,6 +60,9 @@ system `java` is 17, see [`context/pitfalls.md`](../context/pitfalls.md)):
   ```powershell
   .\gradlew.bat --init-script app/src/test/translation-live.init.gradle.kts -PtranslationReread :app:testDebugUnitTest --tests "mihon.feature.translate.RereadPagesTest"
   ```
+- **Pages of other titles** sit in `translation-pages/new/`, `bubbles/` and `words/`,
+  outside git. With them `BubbleSearchPagesTest` compares shapes and blocks on 179
+  pages and `LineCutsTest` the cuts on 202; without them both skip.
 - **Bubble detection.** Changed `BubbleDetector`? `BubblePagesTest` (in the
   second gate command) reports it against the fixtures' `bubble` marks in
   `app/build/reports/translation-bubbles.txt`, when the page images are in

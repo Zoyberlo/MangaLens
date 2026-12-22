@@ -361,7 +361,7 @@ blocks, 2026-12-21):
   path between them is at least 0.88 of the narrower part's own width.
   Separate bubbles drawn touching measured 0.03 to 0.87; parts of one bubble
   0.99 to 1.0. Three pairs marked as two bubbles share one shape with no
-  neck at all (1.0): those stay joined, and are among the misses (DEF-15).
+  neck at all (1.0): the grouping tells those apart, next section but one.
 
 **Where it departs from the brief**, each time because the set said so:
 - heights within 1.6×, not 1.3×: same-paragraph lines measured up to 1.55×;
@@ -421,6 +421,62 @@ conditions, 2026-12-21). Shapes are stored as polygons: spans would take
 page, and the caps are what stop it. Don't paint a leaked fill. Don't drop the
 fixtures' bubble data, or change the detector without bumping
 `BubbleDetector.VERSION` and rewriting it in the same commit.
+
+## A second search closes the gaps the flood fill leaks through
+
+**What:** for each line the flood fill leaves without a bubble, `BubbleSearch`
+erases the letters, closes the gaps in the outline with a ball of growing radius
+(0 to 1 line height), and takes the first region that passes every test: compact,
+centred on its text, ink along its border, room round the text, no block torn.
+**Why:** the regression set hid the need for it, with 4 leaks among 112 bubbles.
+On 179 pages of 62 other titles the fill alone found about 80% of the blocks in
+bubbles, and with the search about 98% (a tested Python version, thresholds held
+on 66 pages they were not tuned on; the Kotlin gives the same shapes but for a
+handful). Outlines are dashed, fluffy, burst, open at a panel's edge, or stand on
+pink, grey or black.
+- It also finds caption boxes, plates and message windows: 8 blocks the set marks
+  as outside bubbles. That is wanted: painted in their own colour (`BubbleGround`)
+  they look better than a white box on top.
+- A shape may leave out one line of five or more in a block, never one of four
+  (the Python allowed a quarter): "AND / THE MOTHER WHO…" on *Kaze* p10 lost its
+  first line.
+- **Speed:** the picture is prepared once per ground level, not per line; one
+  flood from the largest ball down gives every radius; a region is grown back only
+  if its hull allows it, and not again when nearly the same one was ragged. All of
+  it checked to change nothing on the 179 pages. A smaller picture (lines 10 to 20
+  px tall) was faster and gave other shapes: not done.
+- **Cost** on the MI 9, debug build, the whole bubble step, before → after: ordinary
+  pages 60–80 → 230–460 ms, large scans and strips 220–330 → 550–900 ms, *World
+  God*'s cover 0.12 → 1.3 s, the *Kaze* p10 spread 0.07 → 1.8 s (two dozen captions
+  on one black ground). It runs after the reading; beside it is an idea not tried.
+**Don't:** loosen a test for one missed bubble without the 179 pages
+(`BubbleSearchPagesTest`): text over a drawing passes most of them.
+
+## One shape may hold several utterances
+
+**What:** lines in one shape join down a column (`OcrLayout.sameColumn`), then the
+pieces of a row, instead of all becoming one block. `BubbleParts` then gives each
+block the part of the shape nearest to its text.
+**Why:** bubbles drawn joined read "THE ONLY YOU'RE PERSON SO THAT'S ABLE STUPID!!"
+row by row, and no neck tells them apart. On one axis a gap of 2.2 lines still
+joins: an utterance often misses a line in its middle, while joined bubbles stand
+askew.
+
+## Before the grouping: cut lines, lost spaces, addresses, twins
+
+- **A line ML Kit ran across two columns is cut before it is read** (`LineCuts`):
+  the gap is measured on the pixels, because its word boxes are often shifted, and
+  the lines above and below have to agree. On 202 pages it cuts three lines, all
+  rightly; `LineCutsTest` holds it to that.
+- **A word nobody knows is taken apart into frequent words** when both models mind
+  the spaces little (`WordVote.withSpaces`): "OFAJOB". "Frequent" is the "+" in
+  `common_words.txt` (SCOWL to size 35): with all common words "ANDI" and the like
+  fall apart.
+- **A site's address outside a bubble is skipped** (`holdsSiteAddress`): 15
+  watermarks on the 179 pages, nothing else. Endings that are also words (`.me`,
+  `.to`, `.tv`) are left out: "HELP.ME" is a sentence without its space.
+- **A line read twice in two bands** counts as one when one reading holds the
+  other (`isSameLine`); the longer stays.
 
 ## An echo walks the Auto chain, unless Google echoes one word
 

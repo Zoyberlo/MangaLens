@@ -192,6 +192,9 @@ object OcrText {
     fun isLongEnough(reading: String, mlKit: String): Boolean =
         reading.count { !it.isWhitespace() } * 2 >= mlKit.count { !it.isWhitespace() }
 
+    /** Whether [text] names a web site: a scanlator's mark on the page, not something to read. */
+    fun holdsSiteAddress(text: String): Boolean = SITE_ADDRESS.containsMatchIn(text)
+
     /** A line at least this many times taller than wide is set on its side. */
     const val VERTICAL_LINE_ASPECT = 3
 
@@ -341,6 +344,8 @@ object OcrText {
     }
 
     private val WORD_LIKE = Regex("""[\p{L}\p{Nd}'’-]+""")
+    private val SITE_ADDRESS =
+        Regex("""(?i)\b[\w-]{2,}\.(?:com|net|org|xyz|gg|io|co|info|moe|site|club|online)\b""")
     private val WHITESPACE = Regex("""\s+""")
     private val HYPHEN_LINE_BREAK = Regex("""(?<=\p{L})-\s+(?=\p{L})""")
     private val STANDALONE_I = Regex(""" i (?=\p{L})""")

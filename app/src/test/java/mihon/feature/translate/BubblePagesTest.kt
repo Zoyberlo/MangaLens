@@ -93,14 +93,17 @@ class BubblePagesTest {
                         ),
                     )
                 }
+                // Lines ML Kit missed are not among the expected ones
+                val laidOut = OcrLayout.cluster(
+                    trace.lines.map { TextItem(it.text, it.area.toTextBox()) },
+                    TranslationSourceLanguage.valueOf(trace.language),
+                    ink,
+                ).map { block -> block.members.filter { trace.lines[it].mlKit != null }.toSet() }
                 trace.expected.forEachIndexed { index, expected ->
                     expectedTotal++
                     val bubbles = expected.lines.map { ink.bubble(it) }.toSet()
-                    val bubble = bubbles.singleOrNull()
-                    val whole = bubble != null &&
-                        ink.bubbleOf.withIndex()
-                            .filter { it.value == bubble && it.index in trace.deduped }
-                            .all { it.index in expected.lines }
+                    // In one shape, and told apart from the others in it
+                    val whole = bubbles.singleOrNull() != null && expected.lines.toSet() in laidOut
                     if (whole) inBubble++
                     val why = expected.lines.joinToString(" ") { line ->
                         val fill = analysis.fills[line]
@@ -134,7 +137,7 @@ class BubblePagesTest {
                 render(image, trace, boxes, ink, File(out, "$name.png"))
             }
             appendLine()
-            appendLine("Expected blocks wholly in one detected bubble: $inBubble of $expectedTotal")
+            appendLine("Expected blocks in one shape and grouped right: $inBubble of $expectedTotal")
             appendLine(
                 "Labelled $labelled of $expectedTotal. In a bubble by hand: $trueBubble; " +
                     "found whole: $found; missed: ${misses.size}",
@@ -174,10 +177,13 @@ class BubblePagesTest {
 
     private companion object {
         /** Hand-marked bubble blocks the detector must find whole (of 112), 2026-12-22. */
-        const val MIN_FOUND_WHOLE = 102
+        const val MIN_FOUND_WHOLE = 111
 
-        /** Blocks outside bubbles it may put in one. */
-        const val MAX_FALSE_BUBBLES = 0
+        /**
+         * Blocks marked as outside bubbles that it puts in a shape: caption
+         * boxes, plates and a message window the second search finds, as it should.
+         */
+        const val MAX_FALSE_BUBBLES = 8
     }
 
     private fun render(image: BufferedImage, trace: TranslationTrace, boxes: List<TextBox>, ink: PageInk, file: File) {

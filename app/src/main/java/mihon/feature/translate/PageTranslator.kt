@@ -234,7 +234,7 @@ class PageTranslator(
         }
 
         val lineBoxes = recognized.map { it.bounds.asTextBox() }
-        val ink = if (bubbles) findBubbles(image, padded, lineBoxes) else PageInk.NONE
+        val (ink, grounds) = if (bubbles) findBubbles(image, padded, lineBoxes) else NO_BUBBLES
 
         // Dedupe, group by bubble, then filter by the selection: the order
         // matters, see OcrLayout.layOut
@@ -246,14 +246,21 @@ class PageTranslator(
             ink,
         )
         val keptClusters = layout.kept
+        // Several utterances in one shape: a part of it for each
+        val shapes = layout.blocks.indices.groupBy { ink.bubble(layout.blocks[it].members.first()) }
+            .flatMap { (bubble, held) ->
+                val shape = bubble?.let(ink.bubbles::getOrNull) ?: return@flatMap emptyList()
+                held.zip(BubbleParts.split(shape, held.map { layout.blocks[it].box }))
+            }.toMap()
         val merged = keptClusters.map { index ->
             val cluster = layout.blocks[index]
-            val bubble = ink.bubble(cluster.members.first())?.let(ink.bubbles::getOrNull)
+            val bubble = shapes[index]
             RecognizedBlock(
                 text = cluster.text,
                 bounds = cluster.box.toRect(),
                 bubble = bubble,
-                margin = if (bubble != null) 0 else marginFor(cluster.members.map(lineBoxes::get)),
+                lettering = letteringOf(cluster.members.map(lineBoxes::get)),
+                ground = ink.bubble(cluster.members.first())?.let(grounds::get),
                 vertical = OcrLayout.isVerticalLettering(
                     cluster.members.map { TextItem(recognized[it].text, lineBoxes[it]) },
                 ),
@@ -335,7 +342,7 @@ class PageTranslator(
         val used = primaryEngineFor(from)
         if (originalFirst) {
             val blocks = candidates.map {
-                TranslatedBlock(it.text, "", it.bounds, it.confident, it.bubble, it.margin, it.vertical)
+                TranslatedBlock(it.text, "", it.bounds, it.confident, it.bubble, it.lettering, it.ground, it.vertical)
             }
             return RegionTranslateResult.Success(
                 PageTranslation(imageWidth, imageHeight, blocks),
@@ -380,15 +387,19 @@ class PageTranslator(
      * were upscaled. Nothing on any failure: the lines are then grouped by
      * their boxes alone.
      */
-    private fun findBubbles(image: PageImage, region: android.graphics.Rect, lines: List<TextBox>): PageInk {
-        if (lines.isEmpty()) return PageInk.NONE
+    private fun findBubbles(
+        image: PageImage,
+        region: android.graphics.Rect,
+        lines: List<TextBox>,
+    ): Pair<PageInk, List<Int?>> {
+        if (lines.isEmpty()) return NO_BUBBLES
         val started = System.nanoTime()
         val bitmap = try {
             image.decodeRegion(region)
         } catch (e: Exception) {
             logcat(LogPriority.WARN, e) { "Bubbles: the region could not be decoded" }
             null
-        } ?: return PageInk.NONE
+        } ?: return NO_BUBBLES
         return try {
             val decoded = System.nanoTime()
             // A decoder may hand back a smaller bitmap than asked; read what came
@@ -398,27 +409,35 @@ class PageTranslator(
                 bitmap.getPixels(row, 0, width, 0, y, width, 1)
             }
             val read = System.nanoTime()
-            BubbleDetector.detect(luma, lines).also { ink ->
-                logcat(LogPriority.DEBUG) {
-                    "Bubbles: ${ink.bubbles.size} for ${ink.bubbleOf.count { it != null }} of ${lines.size} lines " +
-                        "in ${width}x$height, ${(System.nanoTime() - started) / 1_000_000} ms " +
-                        "(decode ${(decoded - started) / 1_000_000}, grey ${(read - decoded) / 1_000_000}, " +
-                        "fill ${(System.nanoTime() - read) / 1_000_000})"
+            val ink = BubbleDetector.detect(luma, lines)
+            val filled = System.nanoTime()
+            val grounds = ink.bubbles.mapIndexed { index, bubble ->
+                BubbleGround.of(bubble, lines.filterIndexed { line, _ -> ink.bubble(line) == index }) { x, y ->
+                    bitmap.getPixel(
+                        (x - region.left).coerceIn(0, width - 1),
+                        (y - region.top).coerceIn(0, height - 1),
+                    )
                 }
             }
+            logcat(LogPriority.DEBUG) {
+                "Bubbles: ${ink.bubbles.size} for ${ink.bubbleOf.count { it != null }} of ${lines.size} lines " +
+                    "in ${width}x$height, ${ink.bubbles.count { it.second }} by the second search, " +
+                    "${grounds.count { it != null }} not white, ${(System.nanoTime() - started) / 1_000_000} ms " +
+                    "(decode ${(decoded - started) / 1_000_000}, grey ${(read - decoded) / 1_000_000}, " +
+                    "find ${(filled - read) / 1_000_000})"
+            }
+            ink to grounds
         } catch (e: Exception) {
             logcat(LogPriority.WARN, e) { "Bubbles: detection failed" }
-            PageInk.NONE
+            NO_BUBBLES
         } finally {
             bitmap.recycle()
         }
     }
 
-    /** How far a block outside bubbles is drawn past its text: a fifth of its middle line's size. */
-    private fun marginFor(lines: List<TextBox>): Int {
-        val sizes = lines.map { minOf(it.width, it.height) }.sorted()
-        return (sizes[sizes.size / 2] * OUTSIDE_MARGIN).toInt().coerceAtLeast(1)
-    }
+    /** How tall a block's lettering is: its middle line's size. */
+    private fun letteringOf(lines: List<TextBox>): Int =
+        lines.map { minOf(it.width, it.height) }.sorted()[lines.size / 2]
 
     /**
      * Every "No text recognized" toast leaves a line saying which check
@@ -584,6 +603,7 @@ class PageTranslator(
                     (block.bounds.bottom / scale).toInt(),
                 ),
                 corners = block.corners?.map { it / scale },
+                words = block.words.map { word -> FoundWord(word.text, word.box.map { (it / scale).toInt() }) },
             )
         },
         language,
@@ -617,7 +637,7 @@ class PageTranslator(
             val started = System.nanoTime()
             val read = lineReader.read(
                 source.toPixels(),
-                found.map { FoundLine(it.bounds.asTextBox(), it.corners, it.text) },
+                found.map { FoundLine(it.bounds.asTextBox(), it.corners, it.text, it.words) },
             )
             logcat(LogPriority.DEBUG) {
                 val added = read.lines.count { it.found == null }
@@ -710,7 +730,8 @@ class PageTranslator(
                     source.bounds,
                     source.confident,
                     source.bubble,
-                    source.margin,
+                    source.lettering,
+                    source.ground,
                     source.vertical,
                 )
             lock.withLock {
@@ -798,6 +819,7 @@ class PageTranslator(
     // endregion
 
     companion object {
+        private val NO_BUBBLES = PageInk.NONE to emptyList<Int?>()
 
         // Bands overlap so a line of text never falls on a seam
         private const val BAND_OVERLAP_PX = 160
@@ -809,8 +831,6 @@ class PageTranslator(
         // blocks are still recognized in full
         private const val REGION_PADDING = 0.35f
 
-        /** A block outside bubbles is drawn this share of a line past its text. */
-        private const val OUTSIDE_MARGIN = 0.2f
         private const val MIN_REGION_PADDING_PX = 48
 
         // ML Kit accuracy degrades on very large inputs and huge bitmaps waste memory

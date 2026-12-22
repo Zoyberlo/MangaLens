@@ -60,7 +60,10 @@ class PageTextRecognizer {
                 if (text.isEmpty()) return@mapNotNull null
                 val corners = line.cornerPoints?.takeIf { it.size == 4 }
                     ?.flatMap { listOf(it.x.toFloat(), it.y.toFloat()) }
-                RecognizedBlock(text, Rect(bounds), corners = corners)
+                val words = line.elements.mapNotNull { word ->
+                    word.boundingBox?.let { FoundWord(word.text, TextBox(it.left, it.top, it.right, it.bottom)) }
+                }
+                RecognizedBlock(text, Rect(bounds), corners = corners, words = words)
             }
     }
 

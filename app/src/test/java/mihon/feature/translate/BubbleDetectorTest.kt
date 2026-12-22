@@ -75,7 +75,7 @@ class BubbleDetectorTest {
     }
 
     @Test
-    fun `light text on a dark box is in no bubble`() {
+    fun `light text on an even dark box is in a shape of its own, found by the second search`() {
         val lines = listOf(TextBox(110, 112, 190, 124))
         val box = TextBox(90, 100, 210, 140)
         val luma = page(background = white) { x, y ->
@@ -85,7 +85,14 @@ class BubbleDetectorTest {
                 else -> black
             }
         }
-        BubbleDetector.detect(luma, lines).bubbleOf shouldBe listOf(null)
+        val ink = BubbleDetector.detect(luma, lines)
+        ink.bubbleOf shouldBe listOf(0)
+        ink.bubbles[0].second shouldBe true
+        ink.bubbles[0].box.let {
+            it.left >= box.left && it.right <= box.right && it.top >= box.top &&
+                it.bottom <= box.bottom
+        } shouldBe
+            true
     }
 
     @Test

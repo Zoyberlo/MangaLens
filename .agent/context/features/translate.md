@@ -72,13 +72,13 @@ Upstream call-outs are listed in `context/fork-vs-upstream.md`.
 6. **Bubbles** (classic readers only) — `PageTranslator.findBubbles` decodes
    the padded region once more and `BubbleDetector.detect` finds the speech
    bubble around each line by flood fill (see "Speech bubbles" below). The log
-   gives `Bubbles: 10 for 37 of 60 lines in 899x1300, 133 ms (decode …, grey
-   …, fill …)`. Any failure means no bubbles, and the lines group by their
+   gives `Bubbles: 12 for 56 of 62 lines in 899x1300, 2 by the second search, 1 not
+   white, 404 ms (decode …, grey …, find …)`. Any failure means no bubbles, and the lines group by their
    boxes alone. The WebGPU reader skips this step.
 7. **Group** — `OcrLayout.layOut()` is the whole pure step: it drops the band
    repeats and groups the lines (`cluster`), so a multi-line bubble is
-   translated as one sentence. Lines in one bubble are one block, and lines in
-   different bubbles never join. Lines outside bubbles join pairwise
+   translated as one sentence. Lines in one bubble's shape join down each column,
+   and lines in different bubbles never join. Lines outside bubbles join pairwise
    (union-find over the original line boxes, never a grown block box):
    - heights within 1.6×;
    - on one row a word apart, or under 0.9 of a line apart sharing a left,
@@ -329,18 +329,26 @@ found by flood fill, before any model").
 - Between two lines outside bubbles, **ink** is a chain of pixels unlike both
   lines' backgrounds crossing the gap from side to side: a panel border or a
   bubble's outline.
-- Cost on the phone (debug build), per full page: 133–161 ms warm and about
-  700 ms on the first call on the earlier phone (2026-12-21); 80–110 ms and
-  200–300 ms on the MI 9 (2026-12-22).
+- Cost on the phone: `decisions.md` ("A second search closes the gaps…").
 
-On the regression set it finds 102 of the 112 hand-marked bubble blocks whole,
-with no false positive since detector version 2; the misses are in
-`defects.md` (DEF-15). `BubblePagesTest` fails if that falls.
+- **The second search** (`BubbleSearch`): lines the fill leaves out are looked at
+  again, with the letters erased and the gaps in the outline closed by a growing
+  ball. It finds dashed, burst and open bubbles, pink and black ones, and caption
+  boxes. Its shapes are marked `second`.
+- **Several utterances in one shape** become several blocks, each with the part of
+  the shape nearest to its text (`BubbleParts`).
+- **The ground's colour** (`BubbleGround`) goes along when it is not white, for the
+  overlay to paint with.
+
+On the regression set 111 of the 112 hand-marked bubble blocks are in a shape and
+grouped right; `BubblePagesTest` fails under that, and `BubbleSearchPagesTest` holds
+the search to 179 pages of other titles (outside git).
 
 ## Overlay behavior
 
 - Box positions come from `PageCoordinates.sourceToView`, so they track pan/zoom.
-- **In a bubble, the bubble is painted:** its shape, opaque white. The text is
+- **In a bubble, the bubble is painted:** its shape, opaque, white or the colour of
+  its ground (`TranslatedBlock.ground`; white text on a dark one). The text is
   laid out to the shape **row by row** (since 2026-12-22): each line is as wide
   as the bubble at that line's height, minus a padding (`OverlayTextFit.bandSpan`,
   `StaticLayout` indents per line). The middle rows of an oval are used whole,
@@ -592,7 +600,8 @@ The default engine, *On-device (PaddleOCR)*, reads each line up to three times:
 
 1. ML Kit finds the lines (`PageTextRecognizer.recognizeLines`): box, corner
    points, its own reading.
-2. A line ML Kit cut in two is joined. Each line is cut out (`OcrLayout.lineCrop`), laid flat along the corners if it
+2. A line ML Kit cut in two is joined, and one it ran across two columns is cut
+   (`LineCuts`). Each line is cut out (`OcrLayout.lineCrop`), laid flat along the corners if it
    leans by 3° or more (`Pixels.straightened`), and read by PaddleOCR.
 3. Where that differs from ML Kit's reading, or a word is not common, OpenOCRv2
    reads the line too and `WordVote` decides word by word.

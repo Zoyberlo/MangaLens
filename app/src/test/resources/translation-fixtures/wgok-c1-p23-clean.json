@@ -8,7 +8,7 @@
   "imageWidth": 830,
   "imageHeight": 1300,
   "selection": [0,0,830,1300],
-  "readingsVersion": 3,
+  "readingsVersion": 4,
   "lines": [
     {"box":[68,82,416,104],"mlKit":"THE WORLD GOD ONLY KNOWS I","paddle":"THE WORLD GOD ONLY KNOWS 1","confidence":0.9938933,"second":"THE WORLD GOD ONLY KNOWS 1","read":"THE WORLD GOD ONLY KNOWS 1"},
     {"box":[140,276,194,289],"mlKit":"LET US","paddle":"Let uS","confidence":0.82769424,"read":"LET US"},
@@ -34,7 +34,7 @@
     {"lines":[8,9,10,11],"box":[598,176,722,234],"text":"THANK YOU FOR ACCEPTING THE CONTRACT, KAMI-SAMA!!","repaired":null,"confident":true,"translation":"Дякуємо, що прийняли контракт, камі-сама!!","dropped":null},
     {"lines":[12],"box":[703,592,778,612],"text":"SFX: GRAB","repaired":null,"confident":true,"translation":"SFX: захоплення","dropped":null}
   ],
-  "bubbleVersion": 2,
+  "bubbleVersion": 3,
   "bubbles": [
     {"outline":[168,202,189,205,204,212,220,231,225,241,232,266,234,284,234,303,236,306,233,312,232,326,227,348,220,368,212,381,136,384,120,372,106,347,97,314,95,299,95,271,98,256,104,241,113,226,122,217,130,212,151,204],"inner":[117,228,219,369]},
     {"outline":[147,429,178,430,195,434,204,438,227,453,241,467,252,483,263,506,268,536,267,573,261,605,251,632,238,652,78,671,71,665,72,470,88,452,106,440,124,433],"inner":[76,464,239,653]},

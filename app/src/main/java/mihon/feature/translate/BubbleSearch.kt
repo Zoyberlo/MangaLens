@@ -1,0 +1,678 @@
+package mihon.feature.translate
+
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * A second look at the lines [BubbleDetector]'s flood fill put in no bubble.
+ * There the fill almost always leaked: the outline is dashed, fluffy, burst or
+ * open at a panel's edge, or the ground is not white.
+ *
+ * Around each such line it takes the pixels like the line's ground, erases the
+ * letters, and closes the gaps in the outline with a ball of growing radius: the
+ * pixels further than the radius from any dark one, the part holding the line,
+ * grown back by the radius. The first region compact enough to be a bubble, with
+ * ink along its border and room round the text, is the shape.
+ *
+ * Every threshold was measured on 113 pages of 42 titles and held on 66 pages of
+ * 20 more (`decisions.md`). Pure; covered by `BubbleSearchTest` on drawn pages
+ * and `BubblePagesTest` on real ones.
+ */
+internal object BubbleSearch {
+
+    /** A shape found, and the lines (indices) inside it. */
+    class Found(val lines: List<Int>, val shape: BubbleShape)
+
+    /**
+     * Shapes for the lines [todo] of [lines], in [luma]'s region. [blocks] are
+     * the lines outside bubbles as joined so far: a shape never takes a part of
+     * one. [debug] gets a line for each search.
+     */
+    fun find(
+        luma: Luma,
+        lines: List<TextBox>,
+        todo: List<Int>,
+        blocks: List<List<Int>>,
+        debug: ((String) -> Unit)? = null,
+    ): List<Found> {
+        val found = mutableListOf<Found>()
+        val inside = mutableSetOf<Int>()
+        // A line much larger than it needs to be is searched on a smaller picture
+        for ((factor, some) in todo.groupBy { max(1, max(MIN_SIZE, sizeOf(lines[it])) / LINE_PX) }.toSortedMap()) {
+            val picture = Picture(luma, lines, factor)
+            for (line in some) {
+                if (line in inside) continue
+                val shape = picture.search(line, blocks, debug) ?: continue
+                found += shape
+                inside += shape.lines
+            }
+        }
+        return found
+    }
+
+    private fun sizeOf(line: TextBox) = if (line.height >
+        1.5 * line.width
+    ) {
+        min(line.width, line.height)
+    } else {
+        line.height
+    }
+
+    /** The region shrunk [factor] times, each pixel the darkest of its square, so thin outlines stay closed. */
+    private class Picture(private val luma: Luma, lines: List<TextBox>, private val factor: Int) {
+        val width = luma.width / factor
+        val height = luma.height / factor
+        val grey = if (factor == 1) {
+            IntArray(width * height) { luma.atIndex(it) }
+        } else {
+            IntArray(width * height).also { small ->
+                for (y in 0 until height) {
+                    for (x in 0 until width) {
+                        var darkest = 255
+                        for (dy in 0 until factor) {
+                            val row = (y * factor + dy) * luma.width + x * factor
+                            for (dx in 0 until factor) darkest = min(darkest, luma.atIndex(row + dx))
+                        }
+                        small[y * width + x] = darkest
+                    }
+                }
+            }
+        }
+        private val boxes = lines.map { line ->
+            TextBox(
+                Math.floorDiv(line.left - luma.left, factor),
+                Math.floorDiv(line.top - luma.top, factor),
+                -Math.floorDiv(luma.left - line.right, factor),
+                -Math.floorDiv(luma.top - line.bottom, factor),
+            )
+        }
+        private val sizes = boxes.map(::sizeOf)
+        private val covered = BooleanArray(width * height).also { covered ->
+            boxes.forEach { box -> inPicture(box) { covered[it] = true } }
+        }
+
+        private inline fun inPicture(box: TextBox, visit: (Int) -> Unit) {
+            for (y in max(box.top, 0) until min(box.bottom, height)) {
+                for (x in max(box.left, 0) until min(box.right, width)) visit(y * width + x)
+            }
+        }
+
+        /** One for all the lines on about the same ground (null: white): preparing it is most of the work. */
+        private val fields = HashMap<Int?, Field>()
+
+        /** Lines standing where a search has failed already: one caption's black page is another's. */
+        private val hopeless = BooleanArray(lines.size)
+
+        fun search(line: Int, blocks: List<List<Int>>, debug: ((String) -> Unit)?): Found? {
+            if (hopeless[line]) return null
+            val box = boxes[line]
+            val size = max(MIN_SIZE, sizes[line])
+            val ground = groundOf(box, size) ?: return null
+            // A dark or coloured one has to be more even still
+            val dark = ground.level < BubbleDetector.LIGHT
+            if (ground.even < if (dark) COLOUR_EVEN else MIN_EVEN) {
+                debug?.invoke("    search $line: uneven %.2f".format(ground.even))
+                return null
+            }
+            val reach = REACH * size + max(box.width, box.height)
+            val window = TextBox(
+                max(0, box.left - reach),
+                max(0, box.top - reach),
+                min(width, box.right + reach),
+                min(height, box.bottom + reach),
+            )
+            val level = ground.level.takeIf { it < WHITE_GROUND }
+            val field = fields.getOrPut(level?.let { (it / SAME_GROUND).roundToInt() }) { Field(level) }
+            val cores = field.cores(middleOf(box), size, window)
+            var why = "leaks"
+            val near = cores.firstOrNull()?.let { linesNear(it, field) }.orEmpty()
+            for (core in cores) {
+                val verdict = judge(line, field, core, ground, near, blocks)
+                if (verdict.shape != null) {
+                    debug?.invoke("    search $line: found ${verdict.held} at radius ${core.share}, ${verdict.why}")
+                    return Found(verdict.held, verdict.shape)
+                }
+                why = verdict.why
+                if (verdict.stop) break
+            }
+            debug?.invoke("    search $line: $why")
+            // The regions of a line as large in the same place are the same
+            val last = cores.lastOrNull() ?: return null
+            val others = boxes.indices.filter { it != line && max(MIN_SIZE, sizes[it]) == size }
+                .groupBy { middleOf(boxes[it]) }
+            for (i in 0 until last.count) others[last.at[i]]?.forEach { hopeless[it] = true }
+            return null
+        }
+
+        private fun middleOf(box: TextBox): Int {
+            val x = ((box.left + box.right) / 2).coerceIn(0, width - 1)
+            val y = ((box.top + box.bottom) / 2).coerceIn(0, height - 1)
+            return y * width + x
+        }
+
+        /** The level a line stands on, and how much of what is right round it is at that level. */
+        private class Ground(val level: Double, val even: Double)
+
+        private fun groundOf(box: TextBox, size: Int): Ground? {
+            val margin = max(2, (0.25 * size).toInt())
+            val around = TextBox(box.left - margin, box.top - margin, box.right + margin, box.bottom + margin)
+            fun levels(skipLines: Boolean): IntArray {
+                val counts = IntArray(256)
+                inPicture(around) { index ->
+                    val x = index % width
+                    val y = index / width
+                    val own = x >= box.left && x < box.right && y >= box.top && y < box.bottom
+                    if (!own && !(skipLines && covered[index])) counts[grey[index]]++
+                }
+                return counts
+            }
+            val counts = levels(skipLines = true).takeIf { it.sum() >= MIN_RING_PX }
+                ?: levels(skipLines = false).takeIf { it.sum() >= MIN_RING_PX }
+                ?: return null
+            val total = counts.sum()
+            fun level(rank: Int): Int {
+                var seen = 0
+                return counts.indexOfFirst { count ->
+                    seen += count
+                    seen > rank
+                }
+            }
+            val median = (level((total - 1) / 2) + level(total / 2)) / 2.0
+            val near = counts.withIndex().sumOf { (level, count) -> if (abs(level - median) <= TOLERANCE) count else 0 }
+            return Ground(median, near.toDouble() / total)
+        }
+
+        /** The pixels ([at], the first [count]) further than [share] of a line from any ink, joined to the line's middle. */
+        private class Core(val share: Double, val radius: Int, val at: IntArray, val count: Int, val box: TextBox)
+
+        /**
+         * The picture's ink, letters erased, and how far each pixel is from it.
+         * Ink is what is unlike a ground of [level], or darker than a white one
+         * (null).
+         */
+        private inner class Field(level: Double?) {
+            private val ink = BooleanArray(grey.size) { index ->
+                if (level == null) grey[index] < BubbleDetector.LIGHT else abs(grey[index] - level) > TOLERANCE
+            }
+
+            init {
+                eraseLetters()
+            }
+
+            /** In [Masks.PIXEL]s. The picture's edge is a wall. */
+            private val clear = Masks.distances(ink, width, height, edgeCounts = true)
+
+            fun isInk(x: Int, y: Int) = ink[y * width + x]
+
+            /**
+             * Pieces of ink wholly inside a line's box, grown a little, are its
+             * letters; so are specks a little further round it. Further off a
+             * speck may be part of a dashed outline.
+             */
+            private fun eraseLetters() {
+                val seen = BooleanArray(width * height)
+                var queue = IntArray(1024)
+                val largest = boxes.indices.maxOf { maxOf(boxes[it].width, boxes[it].height) + 2 * sizes[it] }
+                for (start in ink.indices) {
+                    if (!ink[start] || seen[start]) continue
+                    var head = 0
+                    var tail = 0
+                    seen[start] = true
+                    queue[tail++] = start
+                    var minX = width
+                    var minY = height
+                    var maxX = -1
+                    var maxY = -1
+                    while (head < tail) {
+                        val index = queue[head++]
+                        val x = index % width
+                        val y = index / width
+                        if (x < minX) minX = x
+                        if (x > maxX) maxX = x
+                        if (y < minY) minY = y
+                        if (y > maxY) maxY = y
+                        for (ny in max(y - 1, 0)..min(y + 1, height - 1)) {
+                            for (nx in max(x - 1, 0)..min(x + 1, width - 1)) {
+                                val next = ny * width + nx
+                                if (!ink[next] || seen[next]) continue
+                                seen[next] = true
+                                if (tail == queue.size) queue = queue.copyOf(queue.size * 2)
+                                queue[tail++] = next
+                            }
+                        }
+                    }
+                    val wide = maxX - minX + 1
+                    val tall = maxY - minY + 1
+                    if (wide > largest || tall > largest) continue
+                    val letter = boxes.indices.any { line ->
+                        val box = boxes[line]
+                        val size = sizes[line]
+                        val speck = wide < SPECK * size && tall < SPECK * size
+                        val margin = (if (speck) SPECK_REACH else LETTER_REACH) * size
+                        minX >= box.left - margin && maxX + 1 <= box.right + margin &&
+                            minY >= box.top - margin && maxY + 1 <= box.bottom + margin
+                    }
+                    if (letter) for (i in 0 until tail) ink[queue[i]] = false
+                }
+            }
+
+            // The last search: which pixels it came to, and as the how-many-th it took each in
+            private val seenBy = IntArray(width * height)
+            private val rank = IntArray(width * height)
+            private var searches = 0
+
+            /** Whether the pixel [index] is in [core], one of the last search's. */
+            fun holds(core: Core, index: Int) = seenBy[index] == searches && rank[index] < core.count
+
+            /**
+             * What is joined to the pixel [start] for each ball of
+             * [RADII] that fits there and does not get out of [window], the
+             * smallest first. The larger the ball the less it reaches, so one
+             * flood from the largest down finds them all.
+             */
+            fun cores(start: Int, size: Int, window: TextBox): List<Core> {
+                val radii = IntArray(RADII.size) { (RADII[it] * size * Masks.PIXEL).toInt() }
+                if (clear[start] <= 0) return emptyList()
+                val search = ++searches
+                var at = IntArray(4096)
+                var head = 0
+                var tail = 0
+                // Pixels reached, waiting for a ball small enough
+                val waiting = Array(radii.size) { IntArray(64) }
+                val waitingCount = IntArray(radii.size)
+                fun reach(index: Int, now: Int) {
+                    if (seenBy[index] == search) return
+                    seenBy[index] = search
+                    var level = now
+                    while (level >= 0 && clear[index] <= radii[level]) level--
+                    rank[index] = Int.MAX_VALUE
+                    if (level < 0) return
+                    if (level == now) {
+                        if (tail == at.size) at = at.copyOf(at.size * 2)
+                        rank[index] = tail
+                        at[tail++] = index
+                    } else {
+                        val count = waitingCount[level]
+                        if (count == waiting[level].size) waiting[level] = waiting[level].copyOf(count * 2)
+                        waiting[level][count] = index
+                        waitingCount[level]++
+                    }
+                }
+                var minX = width
+                var minY = height
+                var maxX = -1
+                var maxY = -1
+                val found = mutableListOf<Core>()
+                reach(start, radii.size - 1)
+                for (level in radii.indices.reversed()) {
+                    for (i in 0 until waitingCount[level]) {
+                        if (tail == at.size) at = at.copyOf(at.size * 2)
+                        rank[waiting[level][i]] = tail
+                        at[tail++] = waiting[level][i]
+                    }
+                    var leaked = false
+                    while (head < tail && !leaked) {
+                        val index = at[head++]
+                        val x = index % width
+                        val y = index / width
+                        if (x < minX) minX = x
+                        if (x > maxX) maxX = x
+                        if (y < minY) minY = y
+                        if (y > maxY) maxY = y
+                        leaked = (x == window.left && x > 0) || (y == window.top && y > 0) ||
+                            (x == window.right - 1 && x < width - 1) || (y == window.bottom - 1 && y < height - 1)
+                        if (x > 0) reach(index - 1, level)
+                        if (x < width - 1) reach(index + 1, level)
+                        if (y > 0) reach(index - width, level)
+                        if (y < height - 1) reach(index + width, level)
+                    }
+                    if (leaked) break
+                    if (tail > 0) {
+                        found +=
+                            Core(
+                                RADII[level],
+                                radii[level],
+                                at,
+                                tail,
+                                TextBox(minX, minY, maxX + 1, maxY + 1),
+                            )
+                    }
+                }
+                // The array may have been replaced by a larger one since: that one has them all
+                return found.map { Core(it.share, it.radius, at, it.count, it.box) }.reversed()
+            }
+
+            private val ragged = mutableListOf<Core>()
+
+            /** Notes that [core], grown back, filled only [solid] of its hull. */
+            fun noteRagged(core: Core, solid: Double) {
+                if (solid < CLEARLY_RAGGED) ragged += Core(core.share, core.radius, IntArray(0), core.count, core.box)
+            }
+
+            /** Whether nearly the same region was clearly ragged for another line: a little larger ball, or smaller. */
+            fun wasRagged(core: Core): Boolean = ragged.any { other ->
+                abs(
+                    other.count - core.count,
+                ) * 20 <= core.count && abs(other.radius - core.radius) <= 2 * Masks.PIXEL &&
+                    abs(other.box.left - core.box.left) <= SAME_BOX_PX &&
+                    abs(other.box.top - core.box.top) <= SAME_BOX_PX &&
+                    abs(other.box.right - core.box.right) <= SAME_BOX_PX &&
+                    abs(other.box.bottom - core.box.bottom) <= SAME_BOX_PX
+            }
+
+            /**
+             * How much of its hull [core], grown back, could fill at most. Growing
+             * it to see costs far more.
+             */
+            fun solidAtMost(core: Core): Double {
+                val rows = core.box.height
+                val first = IntArray(rows) { Int.MAX_VALUE }
+                val last = IntArray(rows) { -1 }
+                var border = 0L
+                for (i in 0 until core.count) {
+                    val index = core.at[i]
+                    val x = index % width
+                    val y = index / width
+                    val row = y - core.box.top
+                    if (x < first[row]) first[row] = x
+                    if (x > last[row]) last[row] = x
+                    if (x == 0 || x == width - 1 || y == 0 || y == height - 1 ||
+                        !holds(core, index - 1) || !holds(core, index + 1) ||
+                        !holds(core, index - width) || !holds(core, index + width)
+                    ) {
+                        border++
+                    }
+                }
+                val radius = core.radius.toDouble() / Masks.PIXEL
+                // A border of n pixels is at most 1.5 n long, and round its ends a ball fits
+                val grown = core.count + 1.5 * border * radius + 4 * radius * radius
+                return grown / (1 - MAX_HOLES) / Masks.hullArea(first, last).coerceAtLeast(1.0)
+            }
+
+            /** [core] over [box] (the picture's pixels). */
+            fun maskOf(core: Core, box: TextBox): BooleanArray {
+                val mask = BooleanArray(box.width * box.height)
+                for (i in 0 until core.count) {
+                    val index = core.at[i]
+                    mask[(index / width - box.top) * box.width + index % width - box.left] = true
+                }
+                return mask
+            }
+
+            /** [core], given as [mask] over [box], grown back by its radius. */
+            fun grown(core: Core, mask: BooleanArray, box: TextBox): BooleanArray {
+                if (core.radius == 0) return mask
+                val away = Masks.distances(mask, box.width, box.height, edgeCounts = false)
+                return BooleanArray(mask.size) { index ->
+                    away[index] <= core.radius && !isInk(box.left + index % box.width, box.top + index / box.width)
+                }
+            }
+        }
+
+        /** [stop]: no larger ball will do better. */
+        private class Verdict(
+            val why: String,
+            val held: List<Int> = emptyList(),
+            val shape: BubbleShape? = null,
+            val stop: Boolean = false,
+        )
+
+        /** The lines [core], the largest of a search, comes near: no other can be in one of its regions. */
+        private fun linesNear(core: Core, field: Field): List<Int> = boxes.indices.filter { line ->
+            val box = boxes[line]
+            val spread = core.radius / Masks.PIXEL + max(MIN_SIZE, sizes[line])
+            for (y in max(box.top - spread, 0) until min(box.bottom + spread, height)) {
+                val row = y * width
+                for (x in max(box.left - spread, 0) until min(box.right + spread, width)) {
+                    if (field.holds(core, row + x)) return@filter true
+                }
+            }
+            false
+        }
+
+        private fun judge(
+            line: Int,
+            field: Field,
+            core: Core,
+            ground: Ground,
+            reached: List<Int>,
+            blocks: List<List<Int>>,
+        ): Verdict {
+            val spread = core.radius / Masks.PIXEL + 1
+            val box = TextBox(
+                max(0, core.box.left - spread),
+                max(0, core.box.top - spread),
+                min(this.width, core.box.right + spread),
+                min(this.height, core.box.bottom + spread),
+            )
+            val width = box.width
+            val height = box.height
+            // No region this size is a bubble of the lines it could hold
+            if (core.count > MAX_CLEAR_AREA * reached.sumOf { boxes[it].width.toLong() * boxes[it].height }) {
+                return Verdict("too large")
+            }
+            if (field.wasRagged(core)) return Verdict("ragged as before")
+            val most = field.solidAtMost(core)
+            if (most < MIN_SOLID) {
+                field.noteRagged(core, most)
+                return Verdict("ragged, %.2f at most".format(most))
+            }
+            val region = field.grown(core, field.maskOf(core, box), box)
+            val area = region.count { it }
+            fun pixelsIn(of: TextBox, visit: (Int) -> Unit) {
+                for (y in max(of.top, box.top) until min(of.bottom, box.bottom)) {
+                    for (x in max(of.left, box.left) until min(of.right, box.right)) {
+                        visit((y - box.top) * width + x - box.left)
+                    }
+                }
+            }
+            val held = reached.filter { near ->
+                var inside = 0
+                pixelsIn(boxes[near]) { if (region[it]) inside++ }
+                inside >= HELD * boxes[near].width * boxes[near].height
+            }
+            if (line !in held) return Verdict("the text is outside", stop = true)
+            val text = held.map(boxes::get).reduce(TextBox::union)
+            val textArea = held.sumOf { boxes[it].width.toLong() * boxes[it].height }.coerceAtLeast(1)
+            if (area > MAX_CLEAR_AREA * textArea) return Verdict("too large")
+
+            // The cheap tests first: most regions fail them
+            val piece = Masks.largestPiece(region, width, height) ?: return Verdict("nothing left")
+            val full = Masks.filled(piece, width, height)
+            val fullArea = full.count { it }
+            val solid = fullArea / Masks.hullArea(full, width, height).coerceAtLeast(1.0)
+            val holes = 1 - area.toDouble() / fullArea
+            if (holes > MAX_HOLES) return Verdict("holes %.2f".format(holes))
+            if (solid < MIN_SOLID) {
+                field.noteRagged(core, solid)
+                return Verdict("ragged %.2f".format(solid))
+            }
+
+            // How much of its border lies on ink, and how much on the picture's edge
+            val border = Masks.trace(piece, width, height)
+            var onEdge = 0
+            var onInk = 0
+            for (index in border) {
+                val x = box.left + index % width
+                val y = box.top + index / width
+                if (x <= 1 || y <= 1 || x >= this.width - 2 || y >= this.height - 2) {
+                    onEdge++
+                } else if (field.touchesInk(x, y)) {
+                    onInk++
+                }
+            }
+            val real = onInk.toDouble() / border.size
+            val edge = onEdge.toDouble() / border.size
+            val walled = real + edge >= CLEAR_BORDER
+
+            // An outline without a doubt: a large one, or one the picture's edge cuts, may pass
+            val clear = core.share <= CLEAR_RADIUS && walled && solid >= CLEAR_SOLID && holes <= CLEAR_HOLES
+            if (area > MAX_AREA * textArea && !clear) return Verdict("too large")
+
+            // The region's own middle, not that of the room looked at round it
+            val across = border.minOf { it % width }..border.maxOf { it % width }
+            val down = border.minOf { it / width }..border.maxOf { it / width }
+            val shapeBox = TextBox(
+                box.left + across.first,
+                box.top + down.first,
+                box.left + across.last + 1,
+                box.top + down.last + 1,
+            )
+            var offX = abs(text.left + text.right - shapeBox.left - shapeBox.right) / 2.0 / shapeBox.width
+            var offY = abs(text.top + text.bottom - shapeBox.top - shapeBox.bottom) / 2.0 / shapeBox.height
+            if (clear && onEdge > 0) {
+                // Cut by the edge, its middle says nothing along that side
+                if (shapeBox.left <= 1 || shapeBox.right >= this.width - 1) offX = 0.0
+                if (shapeBox.top <= 1 || shapeBox.bottom >= this.height - 1) offY = 0.0
+            }
+            if (max(offX, offY) > MAX_OFF_CENTRE) return Verdict("off centre %.2f".format(max(offX, offY)))
+            if (ground.level < BubbleDetector.LIGHT && (ground.even < COLOUR_EVEN || solid < CLEAR_SOLID)) {
+                return Verdict("art")
+            }
+            if ((real < MIN_REAL_BORDER || edge > MAX_EDGE_BORDER) && !(clear && edge <= MAX_CLEAR_EDGE_BORDER)) {
+                return Verdict("border %.2f ink, %.2f edge".format(real, edge))
+            }
+
+            // The text's surround: how much of it is inside, and how even it is there
+            val margin = SURROUND * max(MIN_SIZE, sizes[line])
+            val areas = held.map { near ->
+                TextBox(
+                    max(0, (boxes[near].left - margin).toInt()),
+                    max(0, (boxes[near].top - margin).toInt()),
+                    min(this.width, (boxes[near].right + margin).toInt()),
+                    min(this.height, (boxes[near].bottom + margin).toInt()),
+                )
+            }
+            val whole = areas.reduce(TextBox::union)
+            var around = 0
+            var room = 0
+            var seen = 0
+            var other = 0
+            for (y in whole.top until whole.bottom) {
+                for (x in whole.left until whole.right) {
+                    if (areas.none { x >= it.left && x < it.right && y >= it.top && y < it.bottom }) continue
+                    around++
+                    if (x < box.left || y < box.top || x >= box.right || y >= box.bottom) continue
+                    if (!full[(y - box.top) * width + x - box.left]) continue
+                    room++
+                    val index = y * this.width + x
+                    if (covered[index]) continue
+                    seen++
+                    if (abs(grey[index] - ground.level) > SOFT_LEVELS) other++
+                }
+            }
+            val soft = if (seen == 0) 1.0 else other.toDouble() / seen
+            // One line of many may be left out; one of four is a part of what is said
+            val torn = blocks.any { block ->
+                val inside = block.count { it in held }
+                inside > 0 && inside * 5 < 4 * block.size
+            }
+            if (torn) return Verdict("tears a block")
+            val enough = if (walled && soft <= TIGHT_SOFT) TIGHT_ROOM else MIN_ROOM
+            if (room < enough * around) return Verdict("room %.2f".format(room.toDouble() / around))
+            if (soft > MAX_SOFT) return Verdict("soft %.2f".format(soft))
+            if (core.share > LOOSE_RADIUS && solid < CLEAR_SOLID) return Verdict("loose %.2f".format(solid))
+            val shape = shapeOf(full, box) ?: return Verdict("nothing left")
+            val notes = "ink %.2f, solid %.2f, room %.2f, ground %.0f"
+                .format(real, solid, room.toDouble() / around, ground.level)
+            return Verdict(notes, held, shape)
+        }
+
+        private fun Field.touchesInk(x: Int, y: Int): Boolean {
+            for (ny in max(y - 1, 0)..min(y + 1, height - 1)) {
+                for (nx in max(x - 1, 0)..min(x + 1, width - 1)) if (isInk(nx, ny)) return true
+            }
+            return false
+        }
+
+        /** [mask], over [box] of this picture, in the page's pixels, pulled in as the first search's shapes are. */
+        private fun shapeOf(mask: BooleanArray, box: TextBox): BubbleShape? {
+            val pull = (BubbleDetector.ERODE_PX.toDouble() / factor).roundToInt() * Masks.PIXEL
+            val outside = BooleanArray(mask.size) { !mask[it] }
+            val depth = Masks.distances(outside, box.width, box.height, edgeCounts = true)
+            val inside = BooleanArray(mask.size) { depth[it] > pull }
+            val piece = Masks.largestPiece(inside, box.width, box.height) ?: return null
+            val inner = Masks.largestRectangle(piece, box.width, box.height) ?: return null
+
+            // Of its square of page pixels, the middle one
+            fun pageX(x: Int) = (x + box.left) * factor + luma.left
+            fun pageY(y: Int) = (y + box.top) * factor + luma.top
+            val outline = Masks.simplify(Masks.trace(piece, box.width, box.height), box.width, OUTLINE_TOLERANCE)
+                .flatMap { listOf(pageX(it % box.width) + factor / 2, pageY(it / box.width) + factor / 2) }
+            if (outline.size < 6) return null
+            return BubbleShape(
+                outline,
+                TextBox(pageX(inner.left), pageY(inner.top), pageX(inner.right), pageY(inner.bottom)),
+                second = true,
+            )
+        }
+    }
+
+    /** Lines are searched at 16 to 32 pixels tall. */
+    private const val LINE_PX = 16
+    private const val MIN_SIZE = 6
+
+    /** How far round a line to look, in its sizes. */
+    private const val REACH = 22
+
+    private const val MIN_RING_PX = 10
+    private const val TOLERANCE = 28
+    private const val MIN_EVEN = 0.75
+    private const val WHITE_GROUND = 230
+
+    /** Grounds this close in level are one. */
+    private const val SAME_GROUND = 6
+
+    // Letters and specks round a line, in its sizes
+    private const val LETTER_REACH = 0.3
+    private const val SPECK = 0.45
+    private const val SPECK_REACH = 0.6
+
+    /** The ball's radius, in the line's sizes. */
+    private val RADII = doubleArrayOf(0.0, 0.04, 0.08, 0.12, 0.17, 0.23, 0.3, 0.4, 0.5, 0.65, 0.8, 1.0)
+
+    /** Past this radius only a region as solid as [CLEAR_SOLID]. */
+    private const val LOOSE_RADIUS = 0.5
+
+    /** A line is in a region that covers this share of its box. */
+    private const val HELD = 0.8
+
+    // Areas in the text's boxes
+    private const val MAX_AREA = 9
+    private const val MAX_HOLES = 0.12
+    private const val MIN_SOLID = 0.8
+
+    // Not worth growing nearly the same region again
+    private const val CLEARLY_RAGGED = 0.76
+    private const val SAME_BOX_PX = 4
+    private const val MAX_OFF_CENTRE = 0.22
+
+    // Shares of the border: on ink, on the picture's edge
+    private const val MIN_REAL_BORDER = 0.6
+    private const val MAX_EDGE_BORDER = 0.3
+
+    // The text's surround, this many line sizes wide: text over a drawing has none
+    private const val SURROUND = 0.35
+    private const val MIN_ROOM = 0.93
+    private const val SOFT_LEVELS = 12
+    private const val MAX_SOFT = 0.25
+
+    /** A burst drawn tight round its word, on an even ground. */
+    private const val TIGHT_ROOM = 0.75
+    private const val TIGHT_SOFT = 0.1
+
+    /** A ground that is not white has to be this even. */
+    private const val COLOUR_EVEN = 0.95
+
+    // An outline without a doubt
+    private const val CLEAR_RADIUS = 0.4
+    private const val CLEAR_BORDER = 0.95
+    private const val CLEAR_SOLID = 0.9
+    private const val CLEAR_HOLES = 0.02
+    private const val MAX_CLEAR_AREA = 25
+    private const val MAX_CLEAR_EDGE_BORDER = 0.5
+
+    private const val OUTLINE_TOLERANCE = 1.0
+}

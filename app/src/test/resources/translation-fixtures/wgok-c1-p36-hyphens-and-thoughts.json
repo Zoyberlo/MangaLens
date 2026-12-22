@@ -8,7 +8,7 @@
   "imageWidth": 830,
   "imageHeight": 1300,
   "selection": [0,0,830,1300],
-  "readingsVersion": 3,
+  "readingsVersion": 4,
   "lines": [
     {"box":[65,453,106,466],"mlKit":"INACCU-","paddle":"INACCU-","confidence":0.9978575,"second":"INACCU-","read":"INACCU-"},
     {"box":[66,468,104,478],"mlKit":"RATE?","paddle":"RATE?","confidence":0.8498981,"read":"RATE?"},
@@ -52,13 +52,14 @@
     {"box":[695,752,710,761],"mlKit":"IS","paddle":"IS","confidence":0.99929345,"read":"IS"},
     {"box":[682,764,722,774],"mlKit":"THERE","paddle":"THERE","confidence":0.9994885,"read":"THERE"},
     {"box":[688,776,722,788],"mlKit":"SOME-","paddle":"SOME-","confidence":0.99940944,"read":"SOME-"},
-    {"box":[682,790,787,801],"mlKit":"THING HAIR?","paddle":"THING HAIR?","confidence":0.9801469,"read":"THING HAIR?"},
+    {"box":[682,790,722,801],"mlKit":"THING","paddle":"THING","confidence":0.9997686,"read":"THING"},
+    {"box":[746,790,787,800],"mlKit":"HAIR?","paddle":"HAIR?","confidence":0.9987644,"read":"HAIR?"},
     {"box":[680,804,724,814],"mlKit":"WRONG","paddle":"WRONG","confidence":0.9995945,"read":"WRONG"},
     {"box":[688,818,717,827],"mlKit":"WITH","paddle":"WITH","confidence":0.99951,"read":"WITH"},
     {"box":[754,777,780,788],"mlKit":"HA?","paddle":"HA?","confidence":0.9998232,"read":"HA?"},
     {"box":[683,830,722,840],"mlKit":"THAT?","paddle":"THAT?","confidence":0.99970365,"read":"THAT?"}
   ],
-  "deduped": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46],
+  "deduped": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47],
   "clusters": [
     {"lines":[0,1],"box":[65,453,106,478],"text":"INACCU- RATE?","repaired":null,"confident":true,"translation":"Неточно?","dropped":null},
     {"lines":[2,3,4,5],"box":[82,562,182,664],"text":"HAS TheIr HAIR TIED UP!!","repaired":null,"confident":true,"translation":"Волосся зав'язане!!","dropped":null},
@@ -68,10 +69,10 @@
     {"lines":[19],"box":[293,574,297,588],"text":"11","repaired":null,"confident":true,"translation":null,"dropped":"no letters"},
     {"lines":[20],"box":[370,703,445,714],"text":"SFX: OOON","repaired":null,"confident":false,"translation":"SFX: ооо","dropped":null},
     {"lines":[21,22,23,24,25,26,27,28,33,34,35,36],"box":[510,126,762,248],"text":"THEY CALL THAT A TRACK TEAM? THAT'S AN INSULT TO GAMES. DON'T EQUATE GAMES WITH REALITY.","repaired":null,"confident":true,"translation":"Вони називають це трековою командою? Це образа ігор. Не ототожнюйте ігри з реальністю.","dropped":null},
-    {"lines":[29,30,31,32,39,40,41,42,43,44,45,46],"box":[559,752,787,866],"text":"DON'T SCREW WItH ME!! IS THERE SOME- THING HAIR? WRONG WITH HA? THAT?","repaired":null,"confident":true,"translation":"Не знущайся зі мною!! Є щось волосся? Неправда з ха? що?","dropped":null},
+    {"lines":[29,30,31,32,39,40,41,42,44,45,46,47],"box":[559,752,787,866],"text":"DON'T SCREW WItH ME!! IS THERE SOME- THING HAIR? WRONG WITH HA? THAT?","repaired":null,"confident":true,"translation":"Не знущайся зі мною!! Є щось волосся? Неправда з ха? що?","dropped":null},
     {"lines":[37,38],"box":[650,590,743,640],"text":"NOT ONE OF THEM","repaired":null,"confident":true,"translation":"Не один із них","dropped":null}
   ],
-  "bubbleVersion": 2,
+  "bubbleVersion": 3,
   "bubbles": [
     {"outline":[74,421,82,421,88,423,98,430,106,444,108,451,110,459,110,473,106,489,99,502,94,508,83,515,62,516,59,514,59,427],"inner":[59,429,98,506]},
     {"outline":[98,541,211,541,232,554,232,556,188,598,193,604,212,615,217,620,192,632,187,637,205,661,227,686,231,693,59,693,59,542],"inner":[60,542,188,694]},
@@ -85,7 +86,7 @@
     {"outline":[612,539,764,539,764,691,611,692,633,665,622,656,579,635,600,622,630,608,635,603,623,589,639,583,643,578],"inner":[643,539,765,692]},
     {"outline":[667,740,730,740,735,745,739,740,788,740,792,745,797,758,798,784,793,812,786,828,774,836,762,839,748,837,737,832,734,835,732,843,723,853,710,858,698,858,694,862,695,866,688,857,684,857,673,851,668,846],"inner":[668,745,784,832]}
   ],
-  "bubbleOf": [0,0,1,1,1,1,2,2,2,2,2,2,2,2,3,3,3,3,4,null,null,5,5,5,5,5,6,6,6,7,7,7,7,8,8,8,8,9,9,10,10,10,10,10,10,10,10],
+  "bubbleOf": [0,0,1,1,1,1,2,2,2,2,2,2,2,2,3,3,3,3,4,null,null,5,5,5,5,5,6,6,6,7,7,7,7,8,8,8,8,9,9,10,10,10,10,10,10,10,10,10],
   "inkBetween": [],
   "expected": [
     {"lines":[6,7,8,9,10,11,12,13],"text":"AS FAR AS I'M CONCERNED, THAT IS WAY TOO INACCURATE TO BE A TRACK TEAM!!","bubble":true},
@@ -97,8 +98,8 @@
     {"lines":[37,38],"text":"NOT ONE OF THEM","bubble":true},
     {"lines":[20],"text":"SFX: OOON","bubble":false},
     {"lines":[29,30,31,32],"text":"DON'T SCREW WITH ME!!","bubble":true},
-    {"lines":[39,40,41,42,43,44,46],"text":"IS THERE SOMETHING WRONG WITH THAT?","knownFailure":"DEF-15","bubble":true},
-    {"lines":[45],"text":"HA? HAIR?","knownFailure":"DEF-15","bubble":true},
+    {"lines":[39,40,41,42,44,45,47],"text":"IS THERE SOMETHING WRONG WITH THAT?","bubble":true},
+    {"lines":[46,43],"text":"HA? HAIR?","bubble":true},
     {"lines":[14,15,16,17],"text":"GIRLS ON THE TRACK TEAM MUST HAVE THEIR HAIR TIED UP!!","bubble":true},
     {"lines":[18],"text":"KYAAAH!","bubble":true}
   ]

@@ -80,8 +80,14 @@ object RegressionSet {
     val words: WordFilter by lazy { wordList(EnglishLexicon.ASSET) }
 
     /** What a word costs a reading, by the app's own lists. */
-    val costs: WordCosts by lazy { WordCosts(wordList(EnglishLexicon.COMMON_ASSET)::contains, words::contains) }
+    val costs: WordCosts by lazy {
+        WordCosts(
+            common = wordList(EnglishLexicon.COMMON_ASSET, EnglishLexicon::commonWords)::contains,
+            listed = words::contains,
+            frequent = wordList(EnglishLexicon.COMMON_ASSET, EnglishLexicon::frequentWords)::contains,
+        )
+    }
 
-    private fun wordList(asset: String): WordFilter =
-        File("src/main/assets/$asset").bufferedReader().useLines { WordFilter.build(it) }
+    private fun wordList(asset: String, words: (Sequence<String>) -> Sequence<String> = { it }): WordFilter =
+        File("src/main/assets/$asset").bufferedReader().useLines { WordFilter.build(words(it)) }
 }

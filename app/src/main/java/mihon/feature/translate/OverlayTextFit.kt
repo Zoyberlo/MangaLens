@@ -142,7 +142,7 @@ object OverlayTextFit {
     }
 
     /** The stretches of row [y] inside [polygon], by the even-odd rule. */
-    private fun insideAt(polygon: FloatArray, y: Float): List<ClosedFloatingPointRange<Float>> {
+    internal fun insideAt(polygon: FloatArray, y: Float): List<ClosedFloatingPointRange<Float>> {
         val crossings = mutableListOf<Float>()
         val corners = polygon.size / 2
         for (i in 0 until corners) {

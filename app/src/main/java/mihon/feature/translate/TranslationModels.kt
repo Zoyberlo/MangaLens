@@ -112,12 +112,16 @@ data class RecognizedBlock(
      * is cut out along these.
      */
     val corners: List<Float>? = null,
+    /** A line's words, as ML Kit boxed them. */
+    val words: List<FoundWord> = emptyList(),
     /** How the line was read, for the regression fixtures. */
     val trace: mihon.feature.translate.debug.TraceLine? = null,
     /** See [TranslatedBlock.bubble]. */
     val bubble: BubbleShape? = null,
-    /** See [TranslatedBlock.margin]. */
-    val margin: Int = 0,
+    /** See [TranslatedBlock.lettering]. */
+    val lettering: Int = 0,
+    /** See [TranslatedBlock.ground]. */
+    val ground: Int? = null,
     /** See [TranslatedBlock.vertical]. */
     val vertical: Boolean = false,
 )
@@ -146,14 +150,26 @@ data class TranslatedBlock(
      * in its inner rectangle. Null outside bubbles, and in the WebGPU reader.
      */
     val bubble: BubbleShape? = null,
-    /** Outside a bubble: how far the drawn box reaches past [bounds], about a fifth of a line. */
-    val margin: Int = 0,
+    /** How tall the original's capitals are, in the pixels of [bounds]: its middle line's size. */
+    val lettering: Int = 0,
+    /**
+     * The colour the bubble's inside is, to paint it in: a pink bubble stays
+     * pink, a black caption black. Null: white.
+     */
+    val ground: Int? = null,
     /**
      * The original is lettered on its side (`OcrLayout.isVerticalLettering`):
      * outside a bubble the overlay turns the translation to run along it.
      */
     val vertical: Boolean = false,
-)
+) {
+    /** Outside a bubble: how far the drawn box reaches past [bounds], a fifth of a line. */
+    val margin: Int get() = if (bubble != null) 0 else (lettering * OUTSIDE_MARGIN).toInt().coerceAtLeast(1)
+
+    private companion object {
+        const val OUTSIDE_MARGIN = 0.2f
+    }
+}
 
 /**
  * Full translation result for a single page. [imageWidth]/[imageHeight]

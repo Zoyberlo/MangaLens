@@ -5,10 +5,14 @@ package mihon.feature.translate
  * little for one only the big word list has, a lot for one nobody knows.
  *
  * Two lists, because the big one ([listed], 370,000 entries) holds "andi", "zo"
- * and "astone": it calls a garble a word. [common] is 79,000 everyday ones.
- * Both take a word in lower case.
+ * and "astone": it calls a garble a word. [common] is 79,000 everyday ones,
+ * [frequent] the 39,000 of them met most. All take a word in lower case.
  */
-class WordCosts(private val common: (String) -> Boolean, private val listed: (String) -> Boolean) {
+class WordCosts(
+    private val common: (String) -> Boolean,
+    private val listed: (String) -> Boolean,
+    private val frequent: (String) -> Boolean = common,
+) {
 
     /** The cost of [token], a word with any punctuation around or in it: its dearest part's. */
     fun of(token: String): Double {
@@ -19,6 +23,38 @@ class WordCosts(private val common: (String) -> Boolean, private val listed: (St
 
     /** The cost of every word of [text], added up. */
     fun ofAll(text: String): Double = text.split(' ').sumOf { if (it.isEmpty()) 0.0 else of(it) }
+
+    /**
+     * [token] as two to four frequent words that lost their spaces, every way
+     * there is: "OFAJOB" as "OF A JOB". Punctuation round it stays.
+     */
+    fun splits(token: String): List<String> {
+        val start = token.indexOfFirst(Char::isLetterOrDigit)
+        val end = token.indexOfLast(Char::isLetterOrDigit) + 1
+        if (end - start < 4) return emptyList()
+        val word = token.substring(start, end).replace('’', '\'')
+        if (word.any { it != '\'' && it !in 'a'..'z' && it !in 'A'..'Z' }) return emptyList()
+        val found = mutableListOf<String>()
+        fun split(from: Int, words: List<String>) {
+            if (from == word.length) {
+                if (words.size > 1) found += token.take(start) + words.joinToString(" ") + token.drop(end)
+                return
+            }
+            if (words.size == MAX_SPLIT) return
+            for (to in from + 1..word.length) {
+                val part = word.substring(from, to)
+                if (standsAlone(part.lowercase())) split(to, words + part)
+            }
+        }
+        split(0, emptyList())
+        return found
+    }
+
+    private fun standsAlone(word: String) = when {
+        word.length == 1 -> word == "i" || word == "a"
+        '\'' in word -> word in SPLIT_CONTRACTIONS
+        else -> frequent(word)
+    }
 
     private fun costOf(part: String, alone: Boolean): Double = when {
         isCommon(part) || NUMBER.matches(part) -> 0.0
@@ -45,6 +81,11 @@ class WordCosts(private val common: (String) -> Boolean, private val listed: (St
         private val NOT_WORD = Regex("[^a-z0-9']+")
         private val NUMBER = Regex("\\d+(st|nd|rd|th|s|cm|kg|km|m|d|x)?")
         private val SINGLE_LETTER_WORDS = setOf("a", "i", "o")
+        private const val MAX_SPLIT = 4
+        private val SPLIT_CONTRACTIONS = setOf(
+            "i'm", "i'll", "i've", "i'd", "it's", "don't", "can't", "that's", "you're", "he's", "she's", "what's",
+            "let's", "won't", "didn't", "isn't",
+        )
         private val ENDINGS = listOf("'s", "'d", "'ll", "'ve", "'re", "'m")
     }
 }
@@ -111,8 +152,38 @@ class WordVote(private val costs: WordCosts) {
                         costs.ofAll(line) +
                         VOTE * votes.count { sameWord(it, candidate) }
                 }
+            // The step that joins a word broken at a line's end needs its hyphen
+            if (word.text == chosen[index] + "-") chosen[index] = word.text
+            if (' ' !in chosen[index] && costs.of(chosen[index]) == WordCosts.UNKNOWN) {
+                chosen[index] = withSpaces(chosen, index, first, second)
+            }
         }
         return chosen.joinToString(" ")
+    }
+
+    /**
+     * The word at [index] of [line], which nobody knows, as the common words it
+     * is made of when neither recognizer minds the spaces much: at a real one
+     * the line loses under 6 of its log-probability, inside a word 7 and more.
+     */
+    private fun withSpaces(line: List<String>, index: Int, first: LineScores, second: LineScores): String {
+        fun score(word: String): Double {
+            val text = line.toMutableList().also { it[index] = word }.joinToString(" ")
+            return second.logProbability(text) +
+                FIRST_WEIGHT * first.logProbability(text).coerceAtLeast(FIRST_FLOOR)
+        }
+        val whole = score(line[index])
+        return costs.splits(line[index])
+            .map { split ->
+                val spaces = split.count { it == ' ' }
+                Triple(spaces, (whole - score(split)) / spaces, split)
+            }
+            .filter { (_, price, split) ->
+                val long = split.split(' ').all { word -> word.count(Char::isLetterOrDigit) >= 4 }
+                price <= if (long) LONG_SPACE_PRICE else SPACE_PRICE
+            }
+            .minWithOrNull(compareBy({ it.first }, { it.second }))
+            ?.third ?: line[index]
     }
 
     private class Word(val characters: List<LineScores.Kept>) {
@@ -231,6 +302,10 @@ class WordVote(private val costs: WordCosts) {
         const val FIRST_WEIGHT = 0.4
         const val FIRST_FLOOR = -40.0
         const val VOTE = 1.5
+
+        // What a space put back may cost the line, the second between words of four letters and more
+        const val SPACE_PRICE = 6.0
+        const val LONG_SPACE_PRICE = 11.0
 
         // Log-probabilities: a space at 5%, a letter at 0.7%
         const val SPACE_CHANCE = -3f

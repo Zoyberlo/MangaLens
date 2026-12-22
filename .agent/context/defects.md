@@ -47,6 +47,7 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 
 | Since | Who | Task | Files |
 |---|---|---|---|
+| 2026-12-22 | side session of `local_6030509f` ("WebGPU translation") | Layout and bubbles: tiny text, long words, boxes over other text, bubbles missed or shared | `mihon/feature/translate/` (`BubbleDetector.kt`, `OcrLayout.kt`, `OverlayTextFit.kt`, `TranslationOverlayView.kt`, `TranslationModels.kt`, `PageTranslator.kt`, `LineReader.kt`, `LineScores.kt`, new hyphenation and `debug/TextFitReport.kt`, `CLAUDE.md`), a pattern file in `app/src/main/assets/`, their tests and the fixtures, `NOTICE`, the docs that name them |
 
 ## Known defects
 
@@ -386,29 +387,21 @@ translation. The page came from the app's `cache/chapter_cache/images`.
     page's text as a whole. Page 9 dropped 60.1 → 51.7 because the junk line
     "LOADDAVY" now gets its own block and a translation. Per exactly grouped
     block: 42.2 over 113 blocks → 46.1 over 173.
-  - **Detector against the hand marks:** 112 blocks are in a bubble. It finds
-    102 of them whole and misses 10.
-    - 6 are three pairs of utterances in one shape with no neck: Kaze p08
-      #8/#9, Kaze p11 #7/#8, *World God* p36 #10/#11.
-    - 4 are fills that leak:
-      - Kaze p01 #1: the bubble crosses a panel border;
-      - Kaze p01 #3: a see-through bubble over art, whose ring is dark;
-      - Kaze p08 #7 "HE'S FAST!!": a jagged bubble open to speed lines;
-      - Kaze p10 #12: soft white glow, no outline.
-    - One false positive: on *World God* p25 the white gaps in a "Z" sound
-      effect read as a bubble around lines 39–40 (painted on the phone, amber
-      for an uncertain reading). Rejected since 2026-12-22 (detector version
-      2): its text is 1.33× as tall as the shape's inner rectangle, and real
-      bubbles reach 1.05. Hits stay 102 of 112; false positives 0.
-      `BubblePagesTest` now fails if hits drop below 102 or a false one
-      returns.
-    - A model detector would be judged on these 10 misses (9%).
-  - **Still not grouped, 18 blocks, all marked `knownFailure: "DEF-15"`:**
-    - the 6 bubble pairs above;
-    - text on art or over colour, outside bubbles: Kaze p01 #2 and #4 (title,
-      credits), *World God* p02 #5, #9, #10 (cover blurbs), p09 #2, #3, #4
-      (slanted spread), p29 #1, #2 and p34 #15 (title and sound effects);
-    - p25 #13, split by the false positive above.
+  - **Detector against the hand marks** (since 2026-12-22, detector version 3,
+    with the second search and split shapes): 111 of the 112 blocks in a bubble
+    are in a shape and grouped right; 102 before. Left: *Kaze* p01 #3, a
+    see-through bubble over art, whose ring is dark. Painting it would hide the
+    drawing, so it stays a box. On 85 bubble blocks of other titles that the fill
+    alone misses it finds 73.
+    - Eight blocks marked as outside bubbles are in a shape too: caption boxes,
+      plates, a message window. As it should be.
+    - The white of the "Z" sound effect on *World God* p25, once taken for a
+      bubble, stays rejected.
+  - **Grouped right:** 179 of 191 blocks (173 before). The other 12, marked
+    `knownFailure: "DEF-15"`, are text on art or over colour, outside bubbles:
+    Kaze p01 #2 and #4 (title, credits), *World God* p02 #5, #9, #10 (cover
+    blurbs), p09 #2, #3, #4 (slanted spread), p25 #13, p29 #1, #2 and p34 #15
+    (title and sound effects).
   - **On the phone** (debug build, before/after screenshots of p25 paged,
     zoomed and long strip, p6, Kaze p8, a Hero strip): bubbles keep their
     outline and no English shows through.

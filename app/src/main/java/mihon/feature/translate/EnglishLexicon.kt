@@ -23,10 +23,15 @@ import tachiyomi.core.common.util.system.logcat
 class EnglishLexicon(private val context: Context) {
 
     private val filter by lazy { load(ASSET) }
-    private val common by lazy { load(COMMON_ASSET) }
+    private val common by lazy { load(COMMON_ASSET, ::commonWords) }
+    private val frequent by lazy { load(COMMON_ASSET, ::frequentWords) }
 
     /** What a word costs a line's reading, by both lists. */
-    val costs = WordCosts(common = { common?.contains(it) == true }, listed = ::contains)
+    val costs = WordCosts(
+        common = { common?.contains(it) == true },
+        listed = ::contains,
+        frequent = { frequent?.contains(it) == true },
+    )
 
     /** True when [word] is (probably) an English word; false is certain. */
     fun contains(word: String): Boolean = filter?.contains(word) == true
@@ -35,10 +40,11 @@ class EnglishLexicon(private val context: Context) {
     fun preload() {
         filter
         common
+        frequent
     }
 
-    private fun load(asset: String): WordFilter? = try {
-        context.assets.open(asset).bufferedReader().useLines { WordFilter.build(it) }
+    private fun load(asset: String, words: (Sequence<String>) -> Sequence<String> = { it }): WordFilter? = try {
+        context.assets.open(asset).bufferedReader().useLines { WordFilter.build(words(it)) }
     } catch (e: Exception) {
         logcat(LogPriority.WARN, e) { "Word list $asset unavailable; word checks disabled" }
         null
@@ -57,8 +63,14 @@ class EnglishLexicon(private val context: Context) {
         /**
          * The everyday words of English (SCOWL up to size 60, with contractions
          * and a few spoken words): [ASSET] holds "andi" and "zo", so it cannot
-         * tell a likely word from a garble.
+         * tell a likely word from a garble. A "+" after a word marks the more
+         * frequent ones (up to size 35).
          */
         const val COMMON_ASSET = "common_words.txt"
+
+        internal fun commonWords(lines: Sequence<String>) = lines.map { it.removeSuffix("+") }
+
+        internal fun frequentWords(lines: Sequence<String>) =
+            lines.filter { it.endsWith('+') }.map { it.removeSuffix("+") }
     }
 }

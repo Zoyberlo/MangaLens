@@ -1,7 +1,7 @@
 # Spec: speech bubbles: detect, group and draw by bubble
 
-- **Status:** built 2026-12-21, text layout by shape 2026-12-22, awaiting
-  owner review on the device
+- **Status:** built 2026-12-21, text layout by shape, second search and split
+  shapes 2026-12-22, awaiting owner review on the device
 - **Date:** 2026-12-21
 - **Touches:** [`features/translate.md`](../context/features/translate.md),
   [`defects.md`](../context/defects.md) (DEF-15),
@@ -43,7 +43,10 @@ recognizer A/B; text on art still gets a box, not inpainting.
 2. A line's bubble is the light area its box's background floods to. A fill that
    reaches the region's edge, passes 30 line sizes squared, covers more than 40
    times its text's box, or encloses art (over 5% of its inside neither fill nor
-   near a line) has leaked: that text is in no bubble.
+   near a line) has leaked. `BubbleSearch` then looks again (added 2026-12-22):
+   letters erased, gaps in the outline closed by a growing ball, the first region
+   that passes its tests is the shape. Its rules are in the code, each named; why
+   in `decisions.md`.
 3. Lines whose fills meet share a bubble, unless the fill is two bubbles drawn
    joined: two groups of lines are cut apart when the widest path between them
    is under 0.88 of the narrower part's own width.
@@ -51,13 +54,16 @@ recognizer A/B; text on art still gets a box, not inpainting.
    panel's background, not a bubble. Its rows fit inside it: text over 1.2×
    as tall as the shape's inner rectangle runs across the shape (the white of
    a sound effect's letter), not a bubble (added 2026-12-22).
-5. Lines in one bubble are one block; lines in different bubbles, or one in a
-   bubble and one not, never are.
+5. Lines in different bubbles, or one in a bubble and one not, are never one
+   block. Lines in one shape join down a column, then along a row: bubbles drawn
+   joined are several blocks (2026-12-22), and each gets the part of the shape
+   nearest to its text (`BubbleParts`).
 6. Lines outside bubbles join pairwise (union-find over the original boxes, never
    a grown box) when heights are within 1.6×, they share an axis (left, centre
    or right within a line), the gap is under 0.9 of a line (or a word on one
    row), and no line of ink crosses the gap.
-7. In a bubble the overlay paints the shape (pulled in 2 px) opaque white and
+7. In a bubble the overlay paints the shape (pulled in 2 px) opaque, white or the
+   colour of its ground (white text on a dark one, 2026-12-22), and
    lays the text out to the shape row by row, each line as wide as the shape
    at its height (2026-12-22; before that, in the inner rectangle, which stays
    the fallback), 1 to 40 sp. Outside bubbles: the text's box, opaque, grown
@@ -81,7 +87,7 @@ recognizer A/B; text on art still gets a box, not inpainting.
 ```kotlin
 // BubbleDetector.kt (pure)
 class Luma(left, top, width, height, values: ByteArray)  // grey levels, full-image coordinates
-data class BubbleShape(val outline: List<Int>, val inner: TextBox)  // x,y pairs; text rectangle
+data class BubbleShape(val outline: List<Int>, val inner: TextBox, val second: Boolean)  // x,y pairs; text rectangle
 data class PageInk(val bubbles: List<BubbleShape>, val bubbleOf: List<Int?>, val inkBetween: Set<Pair<Int, Int>>)
 object BubbleDetector { fun detect(luma: Luma, lines: List<TextBox>): PageInk }
 
@@ -90,7 +96,7 @@ fun layOut(lines, language, selection, ink: PageInk = PageInk.NONE): SelectionLa
 fun canJoin(a: TextBox, b: TextBox): Boolean   // requirement 6 without the ink
 
 // TranslationModels.kt: carried from recognition to the overlay
-data class TranslatedBlock(..., val bubble: BubbleShape? = null, val margin: Int = 0)
+data class TranslatedBlock(..., val bubble: BubbleShape? = null, val lettering: Int = 0, val ground: Int? = null)
 ```
 
 The steps of `detect`:
@@ -146,5 +152,5 @@ Upstream files: none. Preferences, strings, dependencies: none.
 
 - The owner judges the look on the device (white bubble, text in the inner
   rectangle).
-- Misses: see the detector report in `defects.md` DEF-15. Whether a model
-  detector (ascon-bubble, ogkalu) is worth an A/B is decided on that data.
+- Misses: see the detector report in `defects.md` DEF-15. With 111 of 112 found, a
+  model detector (ascon-bubble, ogkalu) has little left to win.

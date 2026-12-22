@@ -18,6 +18,9 @@ data class TextBox(val left: Int, val top: Int, val right: Int, val bottom: Int)
         bottom = maxOf(bottom, other.bottom),
     )
 
+    /** The box with [change] done to each of its edges. */
+    fun map(change: (Int) -> Int) = TextBox(change(left), change(top), change(right), change(bottom))
+
     /** Whether the two share any area, as `android.graphics.Rect.intersects` decides it. */
     fun intersects(other: TextBox): Boolean =
         left < other.right && other.left < right && top < other.bottom && other.top < bottom
@@ -64,8 +67,10 @@ object OcrLayout {
      * went into each, in reading order: the regression fixtures and the debug
      * view need to say which lines a block was built from.
      *
-     * Lines in one bubble ([ink], by item index) are one block, and lines in
-     * different bubbles never are. Lines outside bubbles join pairwise when
+     * Lines in different bubbles ([ink], by item index) are never one block.
+     * One bubble's shape may hold several utterances, bubbles drawn joined:
+     * its lines join one under the other ([sameColumn]), then the pieces of a
+     * row. Lines outside bubbles join pairwise when
      * [canJoin] says so and nothing lies between them, compared box to box,
      * never through a block's grown box: a grown box reached across the gap
      * between two bubbles and joined them (DEF-15).
@@ -80,6 +85,8 @@ object OcrLayout {
             TranslationSourceLanguage.JAPANESE, TranslationSourceLanguage.CHINESE -> ""
             else -> " "
         }
+        val gaps = items.indices.filter { ink.bubble(it) != null }.groupBy { ink.bubble(it) }
+            .mapValues { (_, lines) -> usualGap(lines.map { items[it].box }) }
         val parent = IntArray(items.size) { it }
         fun root(i: Int): Int = if (parent[i] == i) i else root(parent[i]).also { parent[i] = it }
         for (i in items.indices) {
@@ -87,11 +94,20 @@ object OcrLayout {
                 val bubbleI = ink.bubble(i)
                 val bubbleJ = ink.bubble(j)
                 val joins = if (bubbleI != null || bubbleJ != null) {
-                    bubbleI == bubbleJ
+                    bubbleI == bubbleJ && sameColumn(items[i].box, items[j].box, gaps.getValue(bubbleI))
                 } else {
                     canJoin(items[i].box, items[j].box) && !ink.hasInkBetween(i, j)
                 }
                 if (joins) parent[root(i)] = root(j)
+            }
+        }
+        // A row's pieces in one bubble, unless both sides are columns of their own
+        val held = items.indices.groupingBy(::root).eachCount()
+        val alone = items.indices.map { held.getValue(root(it)) == 1 }
+        for (i in items.indices) {
+            for (j in i + 1 until items.size) {
+                if (ink.bubble(i) == null || ink.bubble(i) != ink.bubble(j) || root(i) == root(j)) continue
+                if ((alone[i] || alone[j]) && onOneRow(items[i].box, items[j].box)) parent[root(i)] = root(j)
             }
         }
         return items.indices.groupBy(::root).values
@@ -175,6 +191,45 @@ object OcrLayout {
         return kotlin.math.abs(x.left - y.left) <= tolerance ||
             kotlin.math.abs(x.right - y.right) <= tolerance ||
             kotlin.math.abs((x.left + x.right) - (y.left + y.right)) <= tolerance * 2
+    }
+
+    /**
+     * Whether two lines of one bubble's shape are one utterance, one above the
+     * other: no further apart than the shape's lines usually are ([usualGap]).
+     * On one axis they may be further, a line missing between them; bubbles drawn
+     * joined stand askew.
+     */
+    private fun sameColumn(a: TextBox, b: TextBox, usualGap: Int): Boolean {
+        val size = minOf(a.height, b.height).coerceAtLeast(1)
+        if (minOf(a.bottom, b.bottom) - maxOf(a.top, b.top) >= size * SAME_ROW_OVERLAP) return false
+        // A sound effect beside the speech
+        if (maxOf(a.height, b.height) > size * 2) return false
+        if (!overlapAcross(a, b)) return false
+        val gap = maxOf(a.top, b.top) - minOf(a.bottom, b.bottom)
+        val sameAxis = kotlin.math.abs((a.left + a.right) - (b.left + b.right)) <= size * SAME_AXIS * 2
+        return gap < maxOf(size * if (sameAxis) AXIS_GAP_RATIO else VERTICAL_GAP_RATIO, usualGap * 2f + size * 0.3f)
+    }
+
+    private fun overlapAcross(a: TextBox, b: TextBox) =
+        minOf(a.right, b.right) - maxOf(a.left, b.left) >= COLUMN_OVERLAP * minOf(a.width, b.width)
+
+    /** Side by side on one row, less than one and a half lines apart. */
+    private fun onOneRow(a: TextBox, b: TextBox): Boolean {
+        val size = minOf(a.height, b.height).coerceAtLeast(1)
+        return minOf(a.bottom, b.bottom) - maxOf(a.top, b.top) >= size * SAME_ROW_OVERLAP &&
+            maxOf(a.left, b.left) - minOf(a.right, b.right) < size * PIECE_GAP_RATIO
+    }
+
+    /** The middle one of the gaps between each of [lines] and the next under it. */
+    private fun usualGap(lines: List<TextBox>): Int {
+        val gaps = lines.mapNotNull { line ->
+            lines.filter { next ->
+                next.top > line.top && overlapAcross(line, next) &&
+                    minOf(line.bottom, next.bottom) - maxOf(line.top, next.top) <
+                    minOf(line.height, next.height) * SAME_ROW_OVERLAP
+            }.minOfOrNull { it.top - line.bottom }
+        }.sorted()
+        return if (gaps.isEmpty()) 0 else gaps[(gaps.size - 1) / 2].coerceAtLeast(0)
     }
 
     private fun TextBox.transposed() = TextBox(top, left, bottom, right)
@@ -264,14 +319,25 @@ object OcrLayout {
     fun dedupeIndices(items: List<TextItem>): List<Int> {
         val kept = mutableListOf<Int>()
         items.forEachIndexed { index, item ->
-            val duplicate = kept.any { other ->
-                items[other].text.equals(item.text, ignoreCase = true) &&
-                    overlapRatio(items[other].box, item.box) > DUPLICATE_OVERLAP
+            val twin = kept.indexOfFirst { isSameLine(items[it], item) }
+            if (twin < 0) {
+                kept += index
+            } else if (lettersOf(item.text).length > lettersOf(items[kept[twin]].text).length) {
+                kept[twin] = index
             }
-            if (!duplicate) kept += index
         }
-        return kept
+        return kept.sorted()
     }
+
+    /** One line read twice, the second time perhaps only in part: "ESE ARROWS WAS" and "THESE ARROWS WAS". */
+    private fun isSameLine(a: TextItem, b: TextItem): Boolean {
+        if (overlapRatio(a.box, b.box) <= DUPLICATE_OVERLAP) return false
+        val (short, long) = listOf(lettersOf(a.text), lettersOf(b.text)).sortedBy { it.length }
+        if (short == long) return short.isNotEmpty() || a.text.equals(b.text, ignoreCase = true)
+        return short.length >= 3 && short.length >= DUPLICATE_SHARE * long.length && short in long
+    }
+
+    private fun lettersOf(text: String) = text.filter(Char::isLetterOrDigit).lowercase()
 
     /**
      * Why a merged block is not worth translating, or null when it is: it lies
@@ -322,7 +388,10 @@ object OcrLayout {
             .map { it.copy(members = it.members.map(deduped::get)) }
         var translated = 0
         val skipped = blocks.map { block ->
+            // The first search's bubbles hold speech; a shape round an address is a badge
+            val spoken = ink.bubble(block.members.first())?.let(ink.bubbles::getOrNull)?.second == false
             skipReason(TextItem(block.text, block.box), selection)
+                ?: "a site's address".takeIf { !spoken && OcrText.holdsSiteAddress(block.text) }
                 ?: "over the block limit".takeIf { ++translated > MAX_BLOCKS_PER_SELECTION }
         }
         return SelectionLayout(deduped, blocks, skipped)
@@ -350,6 +419,7 @@ object OcrLayout {
     }
 
     private const val DUPLICATE_OVERLAP = 0.5f
+    private const val DUPLICATE_SHARE = 0.6
 
     // Half of the smaller box: a repeat selection never lands pixel-perfect,
     // but the same bubble's text region overlaps far more than half
@@ -373,6 +443,12 @@ object OcrLayout {
 
     /** Two boxes overlapping this many lines vertically are on one row. */
     private const val SAME_ROW_OVERLAP = 0.5f
+
+    // One utterance's lines inside a bubble's shape, in line sizes
+    private const val COLUMN_OVERLAP = 0.35f
+    private const val SAME_AXIS = 0.6f
+    private const val AXIS_GAP_RATIO = 2.2f
+    private const val PIECE_GAP_RATIO = 1.5f
 
     /** Pieces of one row further apart than this many lines are two blocks. */
     const val ROW_GAP_RATIO = 1f

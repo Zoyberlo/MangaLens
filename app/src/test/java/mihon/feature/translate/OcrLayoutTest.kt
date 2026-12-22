@@ -27,6 +27,55 @@ class OcrLayoutTest {
         TextItem(text, line(left, top, width, height))
 
     @Nested
+    inner class Twins {
+
+        private fun at(text: String, left: Int, right: Int) = TextItem(text, TextBox(left, 100, right, 120))
+
+        @Test
+        fun `a line read in part in one band and whole in the next is kept whole`() {
+            OcrLayout.dedupeIndices(listOf(at("ESE ARROWS WAS", 40, 200), at("THESE ARROWS WAS", 0, 200))) shouldBe
+                listOf(1)
+            OcrLayout.dedupeIndices(listOf(at("THESE ARROWS WAS", 0, 200), at("ESE ARROWS WAS.", 40, 200))) shouldBe
+                listOf(0)
+        }
+
+        @Test
+        fun `lines that only lean over each other are two`() {
+            OcrLayout.dedupeIndices(listOf(at("STAGGER", 0, 200), at("SHOWS", 20, 200))) shouldBe listOf(0, 1)
+            // Too little of the other to be the same
+            OcrLayout.dedupeIndices(listOf(at("HE", 0, 60), at("THERE", 0, 100))) shouldBe listOf(0, 1)
+        }
+    }
+
+    @Nested
+    inner class SiteAddress {
+
+        private val shape = listOf(0, 0, 200, 0, 200, 60, 0, 60)
+
+        private fun skipped(text: String, second: Boolean?): String? {
+            val bubbles = second?.let { listOf(BubbleShape(shape, TextBox(0, 0, 200, 60), it)) }.orEmpty()
+            return OcrLayout.layOut(
+                listOf(TextItem(text, TextBox(20, 20, 180, 40))),
+                TranslationSourceLanguage.ENGLISH,
+                TextBox(0, 0, 1000, 1000),
+                PageInk(bubbles, listOf(second?.let { 0 }), emptySet()),
+            ).skipped.single()
+        }
+
+        @Test
+        fun `a site's address outside speech is left alone`() {
+            skipped("SOMESCANS.COM", second = null) shouldBe "a site's address"
+            skipped("support me: some-fan.net/page", second = true) shouldBe "a site's address"
+        }
+
+        @Test
+        fun `said in a bubble it is translated, and so is a sentence with no space after its stop`() {
+            skipped("GO TO SOMESCANS.COM!", second = false) shouldBe null
+            skipped("HELP.ME", second = null) shouldBe null
+        }
+    }
+
+    @Nested
     inner class LineCrop {
 
         @Test
@@ -152,10 +201,47 @@ class OcrLayoutTest {
             PageInk(emptyList(), bubbleOf.toList(), ink)
 
         @Test
-        fun `joins every line of one bubble, however they sit`() {
-            val items = listOf(item("FAR", 0, 0), item("APART", 300, 200))
-            OcrLayout.cluster(items, TranslationSourceLanguage.ENGLISH, ink(0, 0)).map { it.members } shouldBe
-                listOf(listOf(0, 1))
+        fun `lines of one shape join down a column, a line missing between them or not`() {
+            fun blocks(vararg items: TextItem) =
+                OcrLayout.cluster(items.toList(), TranslationSourceLanguage.ENGLISH, ink(*Array(items.size) { 0 }))
+                    .map { it.members }
+            blocks(item("ONE", 0, 0), item("OTHER", 0, 25)) shouldBe listOf(listOf(0, 1))
+            // On one axis, two lines apart: "It was / a / dream" without its "a"
+            blocks(item("IT WAS", 0, 0), item("DREAM", 0, 60)) shouldBe listOf(listOf(0, 1))
+            blocks(item("FAR", 0, 0), item("APART", 300, 200)) shouldBe listOf(listOf(0), listOf(1))
+        }
+
+        @Test
+        fun `two bubbles drawn joined are two utterances`() {
+            // Kaze Ch.6 page 8: "HEY, HAIJI-SAN," up right, "IF YOU CONTINUE…" down left
+            val lines = listOf(
+                TextBox(230, 0, 290, 18),
+                TextBox(225, 20, 295, 38),
+                TextBox(100, 90, 180, 108),
+                TextBox(90, 110, 200, 128),
+            ).map { TextItem("WORDS", it) }
+            OcrLayout.cluster(lines, TranslationSourceLanguage.ENGLISH, ink(0, 0, 0, 0)).map { it.members } shouldBe
+                listOf(listOf(0, 1), listOf(2, 3))
+        }
+
+        @Test
+        fun `two columns side by side stay apart, a line cut in two on a row does not`() {
+            val columns = listOf(0 to 0, 0 to 25, 130 to 0, 130 to 25).map { (x, y) ->
+                TextItem(
+                    "WORD",
+                    TextBox(
+                        x,
+                        y,
+                        x + 100,
+                        y + 20,
+                    ),
+                )
+            }
+            OcrLayout.cluster(columns, TranslationSourceLanguage.ENGLISH, ink(0, 0, 0, 0)).map { it.members } shouldBe
+                listOf(listOf(0, 1), listOf(2, 3))
+            val row = columns.take(2) + TextItem("MORE", TextBox(110, 0, 150, 20))
+            OcrLayout.cluster(row, TranslationSourceLanguage.ENGLISH, ink(0, 0, 0)).map { it.members } shouldBe
+                listOf(listOf(0, 2, 1))
         }
 
         @Test

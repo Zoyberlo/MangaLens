@@ -3,6 +3,8 @@ package mihon.feature.translate
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PointF
@@ -13,6 +15,8 @@ import android.text.TextPaint
 import android.view.MotionEvent
 import android.view.View
 import androidx.core.graphics.withSave
+import eu.kanade.tachiyomi.util.system.isDebugBuildType
+import mihon.feature.translate.debug.TextFitReport
 import mihon.feature.translate.debug.TraceOverlayPainter
 import mihon.feature.translate.debug.TranslationTrace
 import kotlin.math.abs
@@ -183,6 +187,10 @@ class TranslationOverlayView(context: Context) : View(context) {
     private val touchSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop
 
     // Opaque: the original's letters must not show through (DEF-15's first step)
+
+    /** For a bubble that is not white. */
+    private val groundPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
     private val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFFFFFFFF.toInt()
         style = Paint.Style.FILL
@@ -274,6 +282,7 @@ class TranslationOverlayView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         hitRects.clear()
+        fitReport?.clear()
         closeButtonVisible = false
         translateButtonVisible = false
         selectedLayout = null
@@ -335,7 +344,8 @@ class TranslationOverlayView(context: Context) : View(context) {
                 textRect,
                 shape?.takeIf { outline != null },
                 obstacles = if (shape != null) emptyList() else obstaclesIn(rect, shapes),
-                sourcePixel = rect.height() / (block.bounds.height() + 2 * block.margin).coerceAtLeast(1),
+                sourcePixel =
+                rect.width() / (bubble?.box?.width ?: (block.bounds.width() + 2 * block.margin)).coerceAtLeast(1),
                 vertical = block.vertical && outline == null,
                 cornerRadius = cornerRadius,
                 isSelected = isSelected,
@@ -501,6 +511,8 @@ class TranslationOverlayView(context: Context) : View(context) {
         return wider
     }
 
+    private fun isDark(colour: Int): Boolean = Luma.of(colour) < DARK_GROUND
+
     /** [points] as a closed path, in [bubblePath]. */
     private fun bubbleOutline(points: FloatArray): Path {
         bubblePath.rewind()
@@ -576,7 +588,12 @@ class TranslationOverlayView(context: Context) : View(context) {
         isSelected: Boolean,
     ): RectF {
         val padding = 3 * density
-        val fill = if (isSelected) selectedBoxPaint else boxPaint
+        val ground = block.ground?.takeIf { !isSelected && shape != null }
+        val fill = when {
+            isSelected -> selectedBoxPaint
+            ground != null -> groundPaint.apply { color = ground }
+            else -> boxPaint
+        }
         val outline = shape?.let(::bubbleOutline)
         if (outline != null) {
             // The bubble's own outline frames it; only a guess gets a border
@@ -643,6 +660,18 @@ class TranslationOverlayView(context: Context) : View(context) {
             selectedPivotX = rect.centerX()
             selectedPivotY = rect.centerY()
         }
+        fitReport?.let { report ->
+            val toView = Matrix().apply {
+                setTranslate(frameLeft + placed.left, frameTop + placed.top)
+                postRotate(turn, rect.centerX(), rect.centerY())
+            }
+            val filled = Path()
+            if (outline != null) filled.set(outline) else filled.addRect(rect, Path.Direction.CW)
+            obstacles.forEach { filled.op(withDrawnOutline(it.points, sourcePixel), Path.Op.DIFFERENCE) }
+            report.add(text, placed.layout, toView, filled, block.lettering * sourcePixel)
+            removeCallbacks(logFit)
+            postDelayed(logFit, FIT_REPORT_DELAY_MS)
+        }
         canvas.withSave {
             if (outline != null) clipPath(outline) else clipRect(rect)
             if (turn != 0f) rotate(turn, rect.centerX(), rect.centerY())
@@ -650,6 +679,7 @@ class TranslationOverlayView(context: Context) : View(context) {
             if (isSelected) {
                 drawPhraseHighlight(this, placed.layout)
             }
+            placed.layout.paint.color = if (ground != null && isDark(ground)) Color.WHITE else textPaint.color
             placed.layout.draw(this)
         }
         return rect
@@ -870,6 +900,9 @@ class TranslationOverlayView(context: Context) : View(context) {
      * Each drawn text's unbreakable pieces. The boxes are redrawn on every
      * pan and zoom frame, and the pieces only change with the text.
      */
+    private val fitReport = if (isDebugBuildType) TextFitReport() else null
+    private val logFit = Runnable { fitReport?.log() }
+
     private val piecesCache = HashMap<String, List<String>>()
 
     /** Each drawn text's allowed line ends ([OverlayTextFit.lineBreaks]). */
@@ -1043,6 +1076,11 @@ class TranslationOverlayView(context: Context) : View(context) {
         private const val MIN_TEXT_SP = 1f
         private const val MAX_TEXT_SP = 40f
         private const val CLOSE_RADIUS_DP = 12f
+
+        private const val FIT_REPORT_DELAY_MS = 700L
+
+        /** Grey level under which a bubble's text is white. */
+        private const val DARK_GROUND = 128
 
         // From 1 to 40 sp in under half a pixel at any density
         private const val FIT_SEARCH_STEPS = 9

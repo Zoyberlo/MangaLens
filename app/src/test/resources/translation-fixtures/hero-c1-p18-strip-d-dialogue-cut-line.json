@@ -8,7 +8,7 @@
   "imageWidth": 900,
   "imageHeight": 16000,
   "selection": [0,7280,900,9290],
-  "readingsVersion": 3,
+  "readingsVersion": 4,
   "lines": [
     {"box":[134,6577,380,6605],"mlKit":"ULLAU Urrt","paddle":"Ohau Ofp?","confidence":0.6923664,"second":"THAT OFF?","read":"THAT OFF?"},
     {"box":[381,8079,767,8143],"mlKit":"FUCK FI KNOW.","paddle":"FUCK IF I KNOW.","confidence":0.9496084,"second":"FUCK IF I KNOW.","read":"FUCK IF I KNOW."},
@@ -23,12 +23,13 @@
     {"lines":[1,2,3],"box":[381,8079,767,8266],"text":"FUCK IF I KNOW. HOW WOULD I KNOW?","repaired":null,"confident":true,"translation":"До біса, якщо я знаю. Звідки я можу знати?","dropped":null},
     {"lines":[4,5],"box":[166,9229,413,9352],"text":"YOU DID IT, HERO.","repaired":null,"confident":true,"translation":"Ти зробив це, герою.","dropped":null}
   ],
-  "bubbleVersion": 2,
+  "bubbleVersion": 3,
   "bubbles": [
+    {"outline":[42,6579,465,6579,465,6744,42,6744],"inner":[42,6579,466,6745],"second":true},
     {"outline":[339,7956,818,7956,818,8392,339,8392],"inner":[339,7956,819,8393]},
     {"outline":[257,9127,298,9127,324,9129,355,9134,384,9142,413,9155,431,9167,448,9183,462,9203,473,9227,481,9262,483,9294,482,9316,479,9337,471,9365,457,9392,437,9415,418,9428,414,9433,416,9439,453,9495,396,9440,378,9447,355,9453,313,9459,257,9460,210,9455,187,9450,165,9443,140,9431,114,9412,104,9401,93,9385,83,9364,75,9335,72,9310,72,9277,74,9258,79,9235,85,9218,94,9200,114,9175,129,9163,151,9150,165,9144,199,9134,230,9129],"inner":[121,9169,434,9419]}
   ],
-  "bubbleOf": [null,0,0,0,1,1],
+  "bubbleOf": [0,1,1,1,2,2],
   "inkBetween": [],
   "expected": [
     {"lines":[1,2,3],"text":"FUCK IF I KNOW. HOW WOULD I KNOW?","bubble":true},

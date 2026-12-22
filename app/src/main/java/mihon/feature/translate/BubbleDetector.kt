@@ -61,9 +61,10 @@ class Luma(val left: Int, val top: Int, val width: Int, val height: Int, private
  * A speech bubble's white inside, in full-image pixels: [outline] as x, y
  * pairs going round it, and [inner], the largest upright rectangle inside it,
  * where the translation is laid out. An oval's corners are art, so the text
- * never goes into the bounding box's corners.
+ * never goes into the bounding box's corners. [second]: found by
+ * [BubbleSearch], where the flood fill gave up.
  */
-data class BubbleShape(val outline: List<Int>, val inner: TextBox) {
+data class BubbleShape(val outline: List<Int>, val inner: TextBox, val second: Boolean = false) {
 
     /** The outline's bounding box. */
     val box: TextBox
@@ -111,8 +112,8 @@ data class PageInk(
  * the fill is two bubbles joined by a narrow neck, which is cut there. A fill
  * that reaches the edge of the region read, or grows far larger than its
  * text, has leaked out of an open shape or into the page: that text is not in
- * a bubble. No model and no OpenCV; thresholds from the regression set
- * (`decisions.md`). Android-free, covered by `BubbleDetectorTest`, and by
+ * a bubble, unless [BubbleSearch], which closes gaps in an outline, finds one.
+ * No model and no OpenCV; thresholds from the regression set (`decisions.md`). Android-free, covered by `BubbleDetectorTest`, and by
  * `BubblePagesTest` on the local page images.
  */
 object BubbleDetector {
@@ -123,7 +124,7 @@ object BubbleDetector {
      * the replay refuses another; rewrite them from the page images in the
      * same commit (`processes/verify.md`).
      */
-    const val VERSION = 2
+    const val VERSION = 3
 
     fun detect(luma: Luma, lines: List<TextBox>): PageInk = analyze(luma, lines).ink
 
@@ -235,17 +236,22 @@ object BubbleDetector {
         fun backgroundOf(line: Int) =
             backgrounds[line] ?: background(luma, lines[line], covered)?.also { backgrounds[line] = it }
         val ink = mutableSetOf<Pair<Int, Int>>()
-        for (a in lines.indices) {
-            if (bubbleOf[a] != null) continue
-            for (b in a + 1 until lines.size) {
-                if (bubbleOf[b] != null) continue
-                if (inkBetween(luma, lines[a], lines[b], covered, { backgroundOf(a) }, { backgroundOf(b) }) ==
-                    true
-                ) {
+        val free = lines.indices.filter { bubbleOf[it] == null }
+        for ((at, a) in free.withIndex()) {
+            for (b in free.subList(at + 1, free.size)) {
+                if (inkBetween(luma, lines[a], lines[b], covered, { backgroundOf(a) }, { backgroundOf(b) }) == true) {
                     ink += a to b
                 }
             }
         }
+        val blocks = groupsOf(free, lines) { a, b -> (a to b) !in ink }
+        for (found in BubbleSearch.find(luma, lines, free, blocks, debug)) {
+            val inside = found.lines.filter { bubbleOf[it] == null }
+            if (inside.isEmpty()) continue
+            inside.forEach { bubbleOf[it] = bubbles.size }
+            bubbles += found.shape
+        }
+        ink.removeAll { (a, b) -> bubbleOf[a] != null || bubbleOf[b] != null }
         val stats = fillOfLine.map { id ->
             id?.let { fills[it - 1] }?.let { LineFill(it.area, it.textArea.toInt(), it.edge, it.leaked) }
         }
@@ -653,13 +659,19 @@ object BubbleDetector {
         return widest
     }
 
-    /** [held] grouped as [OcrLayout.canJoin] would join them, ignoring ink. */
-    private fun groupsOf(held: List<Int>, lines: List<TextBox>): List<List<Int>> {
+    /** [held] grouped as [OcrLayout.canJoin] would join them, pairs [free] of ink between them. */
+    private fun groupsOf(
+        held: List<Int>,
+        lines: List<TextBox>,
+        free: (Int, Int) -> Boolean = { _, _ -> true },
+    ): List<List<Int>> {
         val parent = IntArray(held.size) { it }
         fun root(i: Int): Int = if (parent[i] == i) i else root(parent[i]).also { parent[i] = it }
         for (a in held.indices) {
             for (b in a + 1 until held.size) {
-                if (OcrLayout.canJoin(lines[held[a]], lines[held[b]])) parent[root(a)] = root(b)
+                if (OcrLayout.canJoin(lines[held[a]], lines[held[b]]) && free(held[a], held[b])) {
+                    parent[root(a)] = root(b)
+                }
             }
         }
         return held.indices.groupBy(::root).values.map { group -> group.map(held::get) }
@@ -675,185 +687,17 @@ object BubbleDetector {
         val width = solid.width
         val height = solid.height
         val inside = BooleanArray(width * height) { mask[it] && distance[it] > ERODE_PX * 3 }
-        val piece = largestPiece(inside, width, height) ?: return null
-        val inner = largestRectangle(piece, width, height) ?: return null
+        val piece = Masks.largestPiece(inside, width, height) ?: return null
+        val inner = Masks.largestRectangle(piece, width, height) ?: return null
         val originX = solid.left + luma.left
         val originY = solid.top + luma.top
-        val outline = simplify(trace(piece, width, height), width, OUTLINE_TOLERANCE)
+        val outline = Masks.simplify(Masks.trace(piece, width, height), width, OUTLINE_TOLERANCE)
             .flatMap { listOf(it % width + originX, it / width + originY) }
         if (outline.size < 6) return null
         return BubbleShape(
             outline,
             TextBox(inner.left + originX, inner.top + originY, inner.right + originX, inner.bottom + originY),
         )
-    }
-
-    /** The largest 4-connected piece of [mask], null when it is empty. */
-    private fun largestPiece(mask: BooleanArray, width: Int, height: Int): BooleanArray? {
-        val piece = IntArray(width * height)
-        var queue = IntArray(QUEUE_START)
-        var best = 0
-        var bestSize = 0
-        var pieces = 0
-        for (start in mask.indices) {
-            if (!mask[start] || piece[start] != 0) continue
-            pieces++
-            var head = 0
-            var tail = 0
-            piece[start] = pieces
-            queue[tail++] = start
-            fun push(next: Int) {
-                if (!mask[next] || piece[next] != 0) return
-                piece[next] = pieces
-                if (tail == queue.size) queue = queue.copyOf(queue.size * 2)
-                queue[tail++] = next
-            }
-            while (head < tail) {
-                val index = queue[head++]
-                val x = index % width
-                if (x > 0) push(index - 1)
-                if (x < width - 1) push(index + 1)
-                if (index >= width) push(index - width)
-                if (index + width < mask.size) push(index + width)
-            }
-            if (tail > bestSize) {
-                bestSize = tail
-                best = pieces
-            }
-        }
-        if (best == 0) return null
-        return BooleanArray(mask.size) { piece[it] == best }
-    }
-
-    /**
-     * The pixels round [mask]'s one piece, clockwise from its top-left pixel
-     * (Moore neighbour tracing), as pixel indices.
-     */
-    private fun trace(mask: BooleanArray, width: Int, height: Int): List<Int> {
-        val start = mask.indexOfFirst { it }
-        if (start < 0) return emptyList()
-        val dx = intArrayOf(-1, -1, 0, 1, 1, 1, 0, -1)
-        val dy = intArrayOf(0, -1, -1, -1, 0, 1, 1, 1)
-        fun on(x: Int, y: Int) = x in 0 until width && y in 0 until height && mask[y * width + x]
-        val contour = mutableListOf(start)
-        var x = start % width
-        var y = start / width
-        // Came from the west: the pixel left of the first one is outside
-        var from = 0
-        val limit = 8 * width * height + 8
-        while (contour.size < limit) {
-            var next = -1
-            for (k in 1..8) {
-                val d = (from + k) % 8
-                if (!on(x + dx[d], y + dy[d])) continue
-                // The neighbour checked before this one, outside, seen from the new pixel
-                val previous = (d + 7) % 8
-                val bx = dx[previous] - dx[d]
-                val by = dy[previous] - dy[d]
-                from = (0 until 8).first { dx[it] == bx && dy[it] == by }
-                next = (y + dy[d]) * width + x + dx[d]
-                break
-            }
-            if (next < 0) break
-            // About to take the first step again: round once
-            if (y * width + x == start && contour.size > 1 && next == contour[1]) break
-            x = next % width
-            y = next / width
-            contour += next
-        }
-        if (contour.size > 1 && contour.last() == start) contour.removeAt(contour.size - 1)
-        return contour
-    }
-
-    /**
-     * [points] (pixel indices round a closed shape, [width] a row) with the
-     * points dropped that lie within [tolerance] pixels of the line kept past
-     * them (Douglas-Peucker, from the first point and the one farthest from it).
-     */
-    private fun simplify(points: List<Int>, width: Int, tolerance: Double): List<Int> {
-        val n = points.size
-        if (n <= 4) return points
-        val xs = IntArray(n) { points[it] % width }
-        val ys = IntArray(n) { points[it] / width }
-        var far = 0
-        var farthest = -1L
-        for (i in 1 until n) {
-            val ddx = (xs[i] - xs[0]).toLong()
-            val ddy = (ys[i] - ys[0]).toLong()
-            if (ddx * ddx + ddy * ddy > farthest) {
-                farthest = ddx * ddx + ddy * ddy
-                far = i
-            }
-        }
-        val keep = BooleanArray(n)
-        keep[0] = true
-        keep[far] = true
-        val stack = ArrayDeque<IntArray>()
-        stack += intArrayOf(0, far)
-        stack += intArrayOf(far, n)
-        while (stack.isNotEmpty()) {
-            val (a, b) = stack.removeLast()
-            if (b - a < 2) continue
-            val ax = xs[a].toDouble()
-            val ay = ys[a].toDouble()
-            val bx = xs[b % n].toDouble()
-            val by = ys[b % n].toDouble()
-            val length = (bx - ax) * (bx - ax) + (by - ay) * (by - ay)
-            var worst = -1.0
-            var at = -1
-            for (i in a + 1 until b) {
-                val t = if (length ==
-                    0.0
-                ) {
-                    0.0
-                } else {
-                    (((xs[i] - ax) * (bx - ax) + (ys[i] - ay) * (by - ay)) / length).coerceIn(0.0, 1.0)
-                }
-                val px = ax + t * (bx - ax) - xs[i]
-                val py = ay + t * (by - ay) - ys[i]
-                val off = kotlin.math.sqrt(px * px + py * py)
-                if (off > worst) {
-                    worst = off
-                    at = i
-                }
-            }
-            if (worst > tolerance) {
-                keep[at] = true
-                stack += intArrayOf(a, at)
-                stack += intArrayOf(at, b)
-            }
-        }
-        return points.filterIndexed { index, _ -> keep[index] }
-    }
-
-    /**
-     * The largest-area upright rectangle of [mask]'s pixels, in mask
-     * coordinates: for each row, the heights of the runs of pixels above, and
-     * the widest rectangle under that skyline (a stack, linear in the pixels).
-     */
-    private fun largestRectangle(mask: BooleanArray, width: Int, height: Int): TextBox? {
-        val heights = IntArray(width)
-        val stack = IntArray(width + 1)
-        var best: TextBox? = null
-        var bestArea = 0L
-        for (y in 0 until height) {
-            for (x in 0 until width) heights[x] = if (mask[y * width + x]) heights[x] + 1 else 0
-            var top = 0
-            for (x in 0..width) {
-                val h = if (x == width) 0 else heights[x]
-                while (top > 0 && heights[stack[top - 1]] >= h) {
-                    val tall = heights[stack[--top]]
-                    val left = if (top == 0) 0 else stack[top - 1] + 1
-                    val area = tall.toLong() * (x - left)
-                    if (tall > 0 && area > bestArea) {
-                        bestArea = area
-                        best = TextBox(left, y - tall + 1, x, y + 1)
-                    }
-                }
-                stack[top++] = x
-            }
-        }
-        return best
     }
 
     /**

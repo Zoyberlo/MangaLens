@@ -1,6 +1,7 @@
 package mihon.feature.translate
 
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -21,6 +22,14 @@ class WordVoteTest {
         fun `common words, numbers and stammers cost nothing`() {
             listOf("INVOLVED.", "don't", "WE'RE", "I'LL", "W-WHAT?!", "11:29:35.", "6TH", "I", "...", "senpai")
                 .filter { costs.of(it) != 0.0 }.shouldBeEmpty()
+        }
+
+        @Test
+        fun `every way a word falls into frequent ones`() {
+            costs.splits("OFAJOB!") shouldContain "OF A JOB!"
+            costs.splits("BUTI'M") shouldContain "BUT I'M"
+            costs.splits("ABC").shouldBeEmpty()
+            costs.splits("22ND-OF").shouldBeEmpty()
         }
 
         @Test
@@ -91,6 +100,22 @@ class WordVoteTest {
         fun `a name all three read alike stays`() {
             val second = scores("HAIJI?", mapOf(1.0 to mapOf('O' to 0.02f)))
             vote.decide(scores("HAIJI?"), second, mlKit = "HAIJI?") shouldBe "HAIJI?"
+        }
+
+        @Test
+        fun `a word nobody knows is taken apart where the readers mind the spaces little`() {
+            // 2% for each: too little to be offered letter by letter
+            val spaces = mapOf(1.5 to mapOf<Char?, Float>(' ' to 0.02f), 2.5 to mapOf<Char?, Float>(' ' to 0.02f))
+            val scores = scores("OFAJOB", spaces)
+            vote.decide(scores, scores, mlKit = "OFAJOB") shouldBe "OF A JOB"
+            // No chance of a space anywhere: a name
+            vote.decide(scores("OFAJOB"), scores("OFAJOB"), mlKit = "OFAJOB") shouldBe "OFAJOB"
+        }
+
+        @Test
+        fun `the hyphen of a broken word stays`() {
+            val second = scores("PROVOCA-", mapOf(7.0 to mapOf(null to 0.3f)))
+            vote.decide(scores("PROVOCA"), second, mlKit = "PROVOCA") shouldBe "PROVOCA-"
         }
 
         @Test

@@ -23,6 +23,9 @@ Terms that mean something specific in this repo. Ambiguous ones are marked.
 | **Word cost** | 0 for a common word (`common_words.txt`) or a number, 2 for one only the big list has, 6 for an unknown one (`WordCosts`). |
 | **Missed ink** | Letters beside a line that ML Kit's box leaves out, found by their pixels (`MissedInk`). They widen the line or make a new one. |
 | **Read right** | The recognition score: an expected block whose lines, joined, have every word right, punctuation and case aside (`ReadingScore`). Says nothing about grouping. |
+| **Second search** | `BubbleSearch`: finds the bubbles whose outline the flood fill leaks through, by closing its gaps with a growing ball. Its shapes carry `second`. |
+| **Part** (of a shape) | What one utterance gets of a shape it shares: the pixels nearest to its text (`BubbleParts`). |
+| **Lettering** | How tall a block's original capitals are, in image pixels: its middle line's size (`TranslatedBlock.lettering`). Text sizes are measured against it. |
 | **Text overflow** | How many times taller a bubble's text is than the shape's inner rectangle (wider, for vertical text). Over 1.2, the text runs across the shape and it is not a bubble. |
 | **Band span** | The widest stretch inside a bubble's polygon that every row of one text line crosses (`OverlayTextFit.bandSpan`): that line's width in the row-by-row layout. |
 | **Ink between** | Between two lines outside bubbles: a chain of pixels unlike both lines' backgrounds crossing the gap from side to side (a panel border, a bubble's outline). Such lines never join. |
