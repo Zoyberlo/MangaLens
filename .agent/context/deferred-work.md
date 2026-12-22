@@ -67,22 +67,29 @@ is trained.
   saved pages and lines towards 1,000, a first target for fine-tuning the
   recognizer (item 8). The pages stay in the app's storage folder, never in
   the repo. They are for training; the regression set stays test-only.
-- **d.** The rest of item 4, then a check on 10–12 other titles.
+- **d.** Text for the translator, then a check on 10–12 other titles. Two
+  faults are measured: `normalizeForTranslation` drops every hyphen at a
+  line's end ("LUSICA- SAMA" → "Lusicasama") and writes names in lower case,
+  which Google takes for ordinary words. Fixing both changed the Ukrainian of
+  65 of 1,204 blocks on new pages, about 25 of them clearly for the better.
 
-**Measured on new pages** (2026-12-22, on a PC, outside the app). Two samples
-from 40 titles the set doesn't have; pages, texts and scripts stay outside git.
+**Measured on new pages** (2026-12-22, on a PC, outside the app). Three samples
+from 62 titles the set doesn't have; pages, texts and scripts stay outside git.
 
 | | Before | With the recipe |
 |---|---|---|
 | Lines read right, 53 pages used for tuning | not measured | 1,366 of 1,373 |
 | Lines read right, 60 control pages | 1,159 of 1,186 with PaddleOCR alone | 1,178 of 1,186 |
-| Bubbles found, all 113 pages (misses marked by eye, close estimates) | about 83%, at `bc2024d50` | about 98% |
+| Blocks in a bubble found, first 113 pages (misses marked by eye, close estimates) | about 83%, at `bc2024d50` | about 98% |
+| The same, third sample of 66 pages | about 75% | about 98% |
 | Regression set: bubbles found | 108 of 112 | 110 of 112 |
 | Regression set: blocks grouped right | 173 of 191 | 177 of 191 |
 
-- The control pages were not used to tune reading. The bubble and grouping
-  thresholds were chosen on all 113 pages, so nothing independent checks them
-  yet; step d does.
+- The 60 control pages were not used to tune reading. The bubble thresholds
+  were chosen on the first 113 pages; unchanged, they found about 96% on the
+  third sample. The last few rules came from that sample's own misses.
+- On the third sample reading was checked by eye only where the readers
+  disagreed or a word was unknown: about 8 misread lines of 1,460.
 - The regression set hides the bubble problem: it has only 4 misses.
 - Reading both readers' lines costs a second read for 19% of the lines.
 - Bubbles are missed mostly because the outline is dashed, fluffy, open or cut
