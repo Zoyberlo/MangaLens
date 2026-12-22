@@ -122,6 +122,28 @@ until then.
    Latin. On the paper's English benchmark: ours 86.0, v6 small 86.3, v6
    medium 88.4 (arXiv 2606.13108, Table 11). Take the most accurate on the
    set, the stylised lines above all.
+   **Measured on a PC, 2026-12-22** (the set's 23 pages, 191 checked blocks;
+   a block counts when every word is right, punctuation and case aside; the
+   app's own line crops unless noted; nothing built in, phone speed unknown):
+
+   | Reader | Blocks right |
+   |---|---|
+   | ours, PP-OCRv5 English | 149 |
+   | PP-OCRv6 small / medium | 155 / 151 |
+   | OpenOCRv2 CTC int8 / AR int8 (`Yesianrohn/OpenOCRv2-CPU`, Apache-2.0) | 166 / 167 |
+   | ours, OpenOCRv2 CTC re-reading only lines with an unknown word or confidence under 0.90 (27% of lines) | 167 |
+   | the same, plus the OpenOCRv2 detector for text ML Kit missed or cut | 170 |
+   | Poneglyph (PP-OCRv6 medium tuned on French One Piece): line by line / a bubble's lines joined | 126 / 140 |
+   | Hayai OCR v2.7, whole block, int8 / fp32 | 124 / 123 |
+
+   - The thresholds were picked on the same 23 pages, so check them on others.
+   - CTC int8 is a 23.7 MB ONNX file, runs on the app's ONNX Runtime 1.20.0 and
+     takes 3 to 5 times as long per line as ours. AR gains one block and needs
+     its decoder loop written by hand, so CTC is the candidate.
+   - The detector (15 MB int8, 37 MB fp32; fp32 measured) needs ONNX Runtime
+     1.25+ for DeformConv. It found "WHAT", "OUS 3D", "MAIL? IT", "TION!!",
+     "IF YOU" and "I'LL". Used alone, without ML Kit's lines, it scored 160.
+   - OpenOCRv2 still drops spaces ("BETHE", "BUTI") and misread "IS" as "I5".
 6. **Ukrainian hyphenation with soft hyphens.** Matters more since the owner's
    rule of 2026-12-21: a box never grows past its text area, so a long word
    now shrinks the whole block's text. Insert U+00AD with a Liang
