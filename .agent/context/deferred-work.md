@@ -53,14 +53,15 @@ until then.
 **Order since 2026-12-22** (the owner): layout has to be right before anything
 is trained.
 
-- **a.** Reading. The second reader for doubtful lines is in (`bc2024d50`,
-  item 5). Under way: straightened lines, a word-by-word vote between the two
-  readers, and a search for ink ML Kit's boxes miss.
+- **a.** Reading. In: the second reader (`bc2024d50`, item 5) and, with
+  `674f0b9c6`, straightened lines, the word-by-word vote and the search for ink
+  ML Kit's boxes miss. Still to come: a few small rules, and several lines read
+  at once, one thread each (1.7 times as fast on a PC held to four cores).
 - **b.** Layout and bubbles: text fits and isn't tiny, and a rectangle only
   where there is text and no bubble. Known causes: the fixed 3 dp margin eats
   small boxes; long words need item 6's soft hyphens; about one bubble in six
-  is missed on new pages, and joined bubbles read as one block. The last two
-  have a tested recipe: see "Measured on new pages" below.
+  is missed on new pages, and joined bubbles read as one block. All
+  of them have a tested recipe: see "Measured on new pages" below.
 - **c.** A reader bottom-bar button, in debug and, for now, release builds, that
   saves a page the recognizer got wrong: tap saves the page with its trace, a
   second tap removes it, a long press frames text that wasn't found. It counts
@@ -84,13 +85,25 @@ from 62 titles the set doesn't have; pages, texts and scripts stay outside git.
 | The same, third sample of 66 pages | about 75% | about 98% |
 | Regression set: bubbles found | 108 of 112 | 110 of 112 |
 | Regression set: blocks grouped right | 173 of 191 | 177 of 191 |
+| Translations in bubbles under 9 sp, 979 blocks, page at screen width | 26% | 18% |
+| The same, smaller than the original's line height | 15% | 8% |
 
 - The 60 control pages were not used to tune reading. The bubble thresholds
   were chosen on the first 113 pages; unchanged, they found about 96% on the
   third sample. The last few rules came from that sample's own misses.
 - On the third sample reading was checked by eye only where the readers
   disagreed or a word was unknown: about 8 misread lines of 1,460.
+- The app's own reader (`674f0b9c6`), run on the JVM from a separate checkout,
+  read the control pages just as the recipe did: 1,178 of 1,186.
 - The regression set hides the bubble problem: it has only 4 misses.
+- 143 of the 979 blocks in bubbles share a shape with another one (joined
+  bubbles). Each needs its own part of the shape, or their texts overlap: every
+  pixel goes to the nearest text.
+- The text sizes come from a copy of the overlay's fit on a PC. Breaking long
+  words at syllables helps most; thinner margins and tighter lines help less.
+  It is a last resort, for a text under 10 sp (9% of the blocks).
+- `sans-serif-condensed` would bring the 18% down to 14%. It changes how the app
+  looks: the owner's call, not asked yet.
 - Reading both readers' lines costs a second read for 19% of the lines.
 - Bubbles are missed mostly because the outline is dashed, fluffy, open or cut
   off by the image's edge, so the fill leaks out. The fix is a second search
