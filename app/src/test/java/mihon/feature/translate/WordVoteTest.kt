@@ -61,6 +61,8 @@ class WordVoteTest {
         fun `when they differ, or a word is not common`() {
             vote.needsSecond("GO HOME", "GO HONE") shouldBe true
             vote.needsSecond("GO HOWE", "GO HOWE") shouldBe true
+            vote.needsSecond("AS.WELL?", "AS.WELL?") shouldBe true
+            vote.needsSecond("AS... WELL?", "AS... WELL?") shouldBe false
         }
     }
 

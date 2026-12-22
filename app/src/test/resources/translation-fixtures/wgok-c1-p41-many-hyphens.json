@@ -8,7 +8,7 @@
   "imageWidth": 830,
   "imageHeight": 1300,
   "selection": [0,0,830,1300],
-  "readingsVersion": 2,
+  "readingsVersion": 3,
   "lines": [
     {"box":[52,78,400,108],"mlKit":"THE WORLD GOD ONLY KNOWS 1","paddle":"THE WORLD GOD ONLY KNOWS 1","confidence":0.9828501,"read":"THE WORLD GOD ONLY KNOWS 1"},
     {"box":[110,588,176,600],"mlKit":"SHE WAS","paddle":"SHE WAs","confidence":0.75509393,"read":"SHE WAS"},
@@ -30,7 +30,7 @@
     {"box":[334,225,378,244],"corners":[334.7,225.3,378.0,226.7,377.3,244.7,334.0,243.3],"mlKit":"YOu!!","paddle":"you!!","confidence":0.9896454,"read":"YOu!!"},
     {"box":[273,1156,310,1167],"mlKit":"FIRST","paddle":"FIRST","confidence":0.999951,"read":"FIRST"},
     {"box":[263,1168,318,1181],"mlKit":"MEETING","paddle":"MEETING","confidence":0.9914906,"read":"MEETING"},
-    {"box":[443,188,518,210],"corners":[443.3,190.0,518.7,188.7,518.7,208.7,443.3,210.0],"mlKit":"GURGLE","paddle":"GURGLE","confidence":0.99731374,"read":"GURGLE"},
+    {"box":[443,188,518,210],"mlKit":"GURGLE","paddle":"GURGLE","confidence":0.99731374,"read":"GURGLE"},
     {"box":[438,218,525,237],"mlKit":"URGLEEE","paddle":"URGLEEE","confidence":0.99815315,"second":"URGLEEE","read":"URGLEEE"},
     {"box":[398,782,491,798],"mlKit":"IN GAMES,","paddle":"IN GAMES,","confidence":0.99680513,"read":"IN GAMES,"},
     {"box":[380,800,509,814],"mlKit":"THE STRENGTH","paddle":"THE STRENGTH","confidence":0.9986373,"read":"THE STRENGTH"},

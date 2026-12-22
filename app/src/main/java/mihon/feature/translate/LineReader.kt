@@ -12,14 +12,14 @@ class FoundLine(val box: TextBox, val corners: List<Float>?, val mlKit: String)
 
 /**
  * A line as it was read. [box] takes in what ML Kit's missed; [found] is the
- * index of the line it was, or null for one ML Kit did not find. [first] and
+ * line as ML Kit gave it, or null for one it did not find. [first] and
  * [second] are the recognizers' own readings, [second] null when it was not
  * asked, or for a [text] taken from ink beside the line both of the wider crop.
  */
 class ReadLine(
     val box: TextBox,
     val text: String,
-    val found: Int?,
+    val found: FoundLine?,
     val first: LineReading?,
     val second: LineReading?,
 )
@@ -47,8 +47,9 @@ class LineReader(
     /** The lines, how many [second] read, and for the log what took how long. */
     class Result(val lines: List<ReadLine>, val readTwice: Int, val times: String)
 
-    /** Reads [lines] on [page], in whose pixels their boxes are. */
-    fun read(page: Pixels, lines: List<FoundLine>): Result {
+    /** Reads the lines [found] on [page], in whose pixels their boxes are. */
+    fun read(page: Pixels, found: List<FoundLine>): Result {
+        val lines = joinHalves(found)
         val times = StringBuilder()
         fun <T> timed(what: String, block: () -> T): T {
             val started = System.nanoTime()
@@ -73,7 +74,7 @@ class LineReader(
                 ReadLine(
                     box = line.box,
                     text = choose(firsts[index], seconds[index], line),
-                    found = index,
+                    found = line,
                     first = firsts[index]?.best,
                     second = seconds[index]?.best,
                 )
@@ -130,7 +131,7 @@ class LineReader(
             val (text, sure) = readingOf(at, lines[index].mlKit) ?: return@forEachIndexed
             val moreLetters = text.count(Char::isLetterOrDigit) > before.text.count(Char::isLetterOrDigit)
             if (moreLetters && dearest(text) <= max(WordCosts.RARE, dearest(before.text))) {
-                result[index] = ReadLine(box, text, index, firsts[at]?.best, sure)
+                result[index] = ReadLine(box, text, lines[index], firsts[at]?.best, sure)
             }
         }
         ink.rows.forEachIndexed { row, box ->
@@ -148,6 +149,41 @@ class LineReader(
         text.split(' ').filter { it.isNotEmpty() }.maxOfOrNull(costs::of) ?: Double.MAX_VALUE
 
     companion object {
+        /**
+         * [lines] with those ML Kit cut in two made whole: two boxes on one row
+         * that overlap. Read apart, each crop would take in letters of the
+         * other: "DIDN" and "T HE" came back as "DIDN'T DN'T HE".
+         */
+        internal fun joinHalves(lines: List<FoundLine>): List<FoundLine> {
+            val joined = mutableListOf<FoundLine>()
+            for (line in lines) {
+                val at = joined.indexOfFirst { areHalves(it.box, line.box) }
+                if (at < 0) {
+                    joined += line
+                    continue
+                }
+                val (left, right) = listOf(joined[at], line).sortedBy { it.box.left }
+                joined[at] = FoundLine(
+                    box = left.box.union(right.box),
+                    // Its start from the left one, its end from the right one
+                    corners = left.corners?.let { start ->
+                        right.corners?.let { end -> start.take(2) + end.subList(2, 6) + start.takeLast(2) }
+                    },
+                    mlKit = "${left.mlKit} ${right.mlKit}",
+                )
+            }
+            return joined
+        }
+
+        private fun areHalves(a: TextBox, b: TextBox): Boolean {
+            val smaller = minOf(a.height, b.height)
+            val sameRow = minOf(a.bottom, b.bottom) - maxOf(a.top, b.top) > 0.7 * smaller
+            // How far they overlap, in heights: two boxes of the same text overlap far more
+            val overlap = (minOf(a.right, b.right) - maxOf(a.left, b.left)).toDouble() / smaller
+            val flat = a.width > a.height && b.width > b.height
+            return flat && sameRow && maxOf(a.height, b.height) < 1.5 * smaller && overlap > 0 && overlap < 1
+        }
+
         /** A line leaning less than this, in degrees, is cut out as it stands. */
         private const val MIN_ANGLE = 3f
         private const val INK_SIDE_ROOM = 0.35f

@@ -184,7 +184,7 @@ per reader that has the same word.
 line. On the regression set's 191 blocks, every word right (2026-12-22, the
 app's own code): PaddleOCR alone 149; OpenOCRv2's whole line in place of the
 doubtful ones 166; this 179. On 53 pages of 20 titles nothing was tuned on:
-1,365 of 1,373 hand-checked lines. The weights hardly matter: on the PC every
+1,366 of 1,373 hand-checked lines. The weights hardly matter: on the PC every
 variant tried stayed within 3 blocks and 2 lines.
 - **Two word lists.** `english_words.txt` holds "andi", "zo" and "astone", so it
   calls a garble a word. `common_words.txt` (SCOWL to size 60) costs nothing, a
@@ -195,6 +195,13 @@ variant tried stayed within 3 blocks and 2 lines.
 - **Lines that lean** by 3° or more are cut out along ML Kit's corner points and
   laid flat. That covers columns too, which PaddleOCR used to answer with "1"
   (DEF-18); the rule that kept ML Kit's reading of them is gone.
+- **A line ML Kit cut in two is joined first** (`joinHalves`): two boxes on one
+  row that overlap. Read apart, each crop takes in letters of the other ("DIDN'T
+  DN'T HE" on *Kaze* p11, only on the MI 9). Boxes that merely stand close are two
+  lines.
+- **A mark stuck between two words** ("AS.WELL?") sends a line to the second
+  model: the words count as common, but the translator takes the stop for a
+  sentence's end.
 - **Ink a box misses** (`MissedInk`): ML Kit cuts ends off ("INVOLVED" →
   "OLVED"), drops a lone "I" and passes over short rows. Letter-sized pieces on an
   even ground beside a line widen it, or make a line of their own, when the

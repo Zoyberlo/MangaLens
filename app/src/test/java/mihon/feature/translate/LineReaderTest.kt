@@ -1,0 +1,47 @@
+package mihon.feature.translate
+
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.parallel.Execution
+import org.junit.jupiter.api.parallel.ExecutionMode
+
+/** The parts of [LineReader] that need no model; `RereadPagesTest` runs the rest. */
+@Execution(ExecutionMode.CONCURRENT)
+class LineReaderTest {
+
+    private fun line(box: TextBox, text: String, corners: List<Float>? = null) = FoundLine(box, corners, text)
+
+    @Test
+    fun `a line ML Kit cut in two is one`() {
+        // Kaze Ch.6 page 11 on the MI 9
+        val left = line(TextBox(113, 149, 145, 175), "DIDN", listOf(113f, 151f, 145f, 149f, 145f, 174f, 113f, 175f))
+        val right = line(TextBox(130, 149, 188, 174), "T-HE", listOf(130f, 151f, 188f, 149f, 188f, 173f, 130f, 175f))
+        // Whichever ML Kit gives first
+        for (lines in listOf(listOf(left, right), listOf(right, left))) {
+            val joined = LineReader.joinHalves(lines)
+            joined shouldHaveSize 1
+            joined[0].box shouldBe TextBox(113, 149, 188, 175)
+            joined[0].mlKit shouldBe "DIDN T-HE"
+            joined[0].corners shouldBe listOf(113f, 151f, 188f, 149f, 188f, 173f, 113f, 175f)
+        }
+    }
+
+    @Test
+    fun `words apart, rows one under the other and doubled boxes stay as they are`() {
+        val to = line(TextBox(335, 1053, 368, 1087), "TO")
+        val get = line(TextBox(400, 1053, 450, 1087), "GET")
+        val below = line(TextBox(335, 1080, 440, 1114), "INVOLVED.")
+        val again = line(TextBox(336, 1053, 369, 1087), "TO")
+        LineReader.joinHalves(listOf(to, get, below)) shouldHaveSize 3
+        LineReader.joinHalves(listOf(get, line(TextBox(401, 1053, 451, 1087), "GET"))) shouldHaveSize 2
+        LineReader.joinHalves(listOf(below, again)) shouldHaveSize 2
+    }
+
+    @Test
+    fun `which way a line runs`() {
+        LineReader.angleOf(listOf(0f, 0f, 100f, 0f, 100f, 20f, 0f, 20f)) shouldBe 0f
+        // From the foot of a column up
+        LineReader.angleOf(listOf(5f, 1280f, 5f, 514f, 27f, 514f, 27f, 1280f)) shouldBe -90f
+    }
+}

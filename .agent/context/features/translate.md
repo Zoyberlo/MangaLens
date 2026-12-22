@@ -592,7 +592,7 @@ The default engine, *On-device (PaddleOCR)*, reads each line up to three times:
 
 1. ML Kit finds the lines (`PageTextRecognizer.recognizeLines`): box, corner
    points, its own reading.
-2. Each line is cut out (`OcrLayout.lineCrop`), laid flat along the corners if it
+2. A line ML Kit cut in two is joined. Each line is cut out (`OcrLayout.lineCrop`), laid flat along the corners if it
    leans by 3° or more (`Pixels.straightened`), and read by PaddleOCR.
 3. Where that differs from ML Kit's reading, or a word is not common, OpenOCRv2
    reads the line too and `WordVote` decides word by word.
@@ -601,7 +601,7 @@ The default engine, *On-device (PaddleOCR)*, reads each line up to three times:
 
 The log gives the count and the time of each part: `Read 45 lines, 13 of them
 twice, in 2742 ms (crops 1, first reader 1514, second 992, vote 6, ink 47, its
-reading 171); 1 boxes widened, 0 lines added`. Why it is done this way and what
+reading 171); 1 boxes widened, 0 lines added, 0 halves joined`. Why it is done this way and what
 it costs: `decisions.md` ("English lines: three readers"). If the second model
 does not load, PaddleOCR's reading stands, or ML Kit's when it is over twice as
 long. The dictionary repair does not run on these lines.

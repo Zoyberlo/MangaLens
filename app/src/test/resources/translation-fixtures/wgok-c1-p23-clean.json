@@ -8,11 +8,11 @@
   "imageWidth": 830,
   "imageHeight": 1300,
   "selection": [0,0,830,1300],
-  "readingsVersion": 2,
+  "readingsVersion": 3,
   "lines": [
     {"box":[68,82,416,104],"mlKit":"THE WORLD GOD ONLY KNOWS I","paddle":"THE WORLD GOD ONLY KNOWS 1","confidence":0.9938933,"second":"THE WORLD GOD ONLY KNOWS 1","read":"THE WORLD GOD ONLY KNOWS 1"},
     {"box":[140,276,194,289],"mlKit":"LET US","paddle":"Let uS","confidence":0.82769424,"read":"LET US"},
-    {"box":[128,292,204,306],"corners":[128.7,294.0,204.0,292.7,204.0,304.7,128.7,306.0],"mlKit":"PROCEED","paddle":"PROCEED","confidence":0.9995134,"read":"PROCEED"},
+    {"box":[128,292,204,306],"mlKit":"PROCEED","paddle":"PROCEED","confidence":0.9995134,"read":"PROCEED"},
     {"box":[110,532,219,545],"mlKit":"TO CAPTURE","paddle":"TO CAPTURE","confidence":0.95994216,"read":"TO CAPTURE"},
     {"box":[106,550,225,563],"mlKit":"THE RUNAWAY","paddle":"THE RUNAWAY","confidence":0.8715279,"read":"THE RUNAWAY"},
     {"box":[120,568,211,581],"mlKit":"SPIRITS!!","paddle":"SPIRITS!!","confidence":0.9998117,"read":"SPIRITS!!"},

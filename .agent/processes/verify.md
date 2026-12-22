@@ -53,7 +53,9 @@ system `java` is 17, see [`context/pitfalls.md`](../context/pitfalls.md)):
   with the pages in `translation-pages/new/` (outside git) under 1,360 of 1,373
   lines; its output names every line that differs. The boxes may have changed, so
   refresh the bubble data next (below). The desktop ONNX Runtime is downloaded
-  for this run only.
+  for this run only. The stored boxes are one phone's: another's ML Kit cuts some
+  lines otherwise, so capture the pages on the test phone too ("Save translation
+  fixtures") and compare its `read` lines with the stored ones.
 
   ```powershell
   .\gradlew.bat --init-script app/src/test/translation-live.init.gradle.kts -PtranslationReread :app:testDebugUnitTest --tests "mihon.feature.translate.RereadPagesTest"

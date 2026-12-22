@@ -65,10 +65,12 @@ class WordVote(private val costs: WordCosts) {
 
     /**
      * Whether PaddleOCR's reading, [first], needs the second recognizer: ML Kit
-     * read other words, or it holds a word that is not common.
+     * read other words, or it holds a word that is not common, or a mark stuck
+     * between two ("AS.WELL?"), which the translator takes for a sentence's end.
      */
     fun needsSecond(first: String, mlKit: String): Boolean =
-        ReadWords.of(first) != ReadWords.of(mlKit) || first.split(' ').any { costs.of(it) > 0 }
+        ReadWords.of(first) != ReadWords.of(mlKit) || STUCK_MARK.containsMatchIn(first) ||
+            first.split(' ').any { costs.of(it) > 0 }
 
     /** The line's text, out of both recognizers' scores and ML Kit's reading. */
     fun decide(first: LineScores, second: LineScores, mlKit: String): String {
@@ -238,6 +240,7 @@ class WordVote(private val costs: WordCosts) {
         const val AROUND_WORD = 4
 
         val WHITESPACE = Regex("\\s+")
+        val STUCK_MARK = Regex("\\p{L}[.,:;/]\\p{L}")
         val NOT_LETTER = Regex("[^\\p{L}\\p{Nd}_]")
         val LOOK_ALIKES = mapOf(
             'Z' to '2',

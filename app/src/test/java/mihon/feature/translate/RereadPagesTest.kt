@@ -46,6 +46,16 @@ class RereadPagesTest {
         )
     }
 
+    /**
+     * Of these, the line that was found in [box]: itself, or, when it was half a
+     * line, the whole one, whose box is none of those [found].
+     */
+    private fun List<ReadLine>.holding(box: TextBox, found: List<List<Int>>): ReadLine =
+        firstOrNull { it.found?.box == box }
+            ?: first { now ->
+                now.found?.box?.let { it.union(box) == it && it.toTrace() !in found } == true
+            }
+
     /** Rewrites the regression set's readings from its page images. */
     @Test
     fun `read the page images again and store the readings`() {
@@ -59,21 +69,21 @@ class RereadPagesTest {
                 imageOf(image),
                 found.map { FoundLine(it.box.toTextBox(), it.corners, it.mlKit.orEmpty()) },
             )
-            val lines = read.lines.map { line ->
-                val source = line.found?.let(found::get)
-                TraceLine(
-                    box = source?.box ?: line.box.toTrace(),
-                    corners = source?.corners,
-                    mlKit = source?.mlKit,
-                    paddle = line.first?.text,
-                    confidence = line.first?.confidence,
-                    second = line.second?.text,
-                    read = line.text,
-                    wide = line.box.toTrace().takeIf { source != null && it != source.box },
-                )
-            }
-            // Nothing repairs what LineReader read
-            name to trace.copy(repair = false, readingsVersion = LineScores.READINGS_VERSION, lines = lines)
+
+            // A line ML Kit cut in two is one now: every number of a line moves
+            fun numberNow(
+                line: Int,
+            ) = read.lines.indexOf(read.lines.holding(found[line].box.toTextBox(), found.map { it.box }))
+            fun List<Int>.renumbered() = filter { trace.lines[it].mlKit != null }
+                .map { numberNow(found.indexOf(trace.lines[it])) }.distinct()
+            name to trace.copy(
+                // Nothing repairs what LineReader read
+                repair = false,
+                readingsVersion = LineScores.READINGS_VERSION,
+                lines = read.lines.map(TraceLine::of),
+                clusters = trace.clusters.map { it.copy(lines = it.lines.renumbered()) },
+                expected = trace.expected.map { it.copy(lines = it.lines.renumbered()) },
+            )
         }
         reread.forEach { (name, trace) ->
             FixtureJson.decodeFromString(TranslationTrace.serializer(), trace.toFixtureJson()) shouldBe trace
@@ -109,8 +119,10 @@ class RereadPagesTest {
                 val found = page.lines.map { FoundLine(it.box.toTextBox(), it.quad, it.mlKit) }
                 val result = reader.read(imageOf(image), found)
                 twice += result.readTwice
+                fun readingOf(line: CheckedLine) =
+                    result.lines.holding(line.box.toTextBox(), page.lines.map { it.box }).text
                 page.lines.forEachIndexed { index, line ->
-                    val read = result.lines[index].text
+                    val read = readingOf(line)
                     lineCount++
                     if (ReadWords.of(read) == ReadWords.of(line.chosen)) {
                         alike++
@@ -127,7 +139,7 @@ class RereadPagesTest {
                     }
                 }
                 page.lines.forEachIndexed { index, line ->
-                    val read = result.lines[index].text
+                    val read = readingOf(line)
                     val repaired = OcrText.repairLetterConfusions(
                         OcrText.repairDigitConfusions(read, RegressionSet.words::contains),
                         RegressionSet.words::contains,

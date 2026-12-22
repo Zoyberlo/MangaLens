@@ -13,7 +13,10 @@ import mihon.feature.translate.LineReader
 import mihon.feature.translate.LineScores
 import mihon.feature.translate.MissedInk
 import mihon.feature.translate.PageInk
+import mihon.feature.translate.ReadLine
 import mihon.feature.translate.TextBox
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * What one area translation saw and decided, step by step: the regression
@@ -128,6 +131,20 @@ data class TraceLine(
             box = box.moved(),
             corners = corners?.mapIndexed { index, value -> value + if (index % 2 == 0) x else y },
             wide = wide?.moved(),
+        )
+    }
+
+    companion object {
+        fun of(line: ReadLine) = TraceLine(
+            box = (line.found?.box ?: line.box).toTrace(),
+            corners = line.found?.corners?.takeIf { abs(LineReader.angleOf(it)) >= 1 }
+                ?.map { (it * 10).roundToInt() / 10f },
+            mlKit = line.found?.mlKit,
+            paddle = line.first?.text,
+            confidence = line.first?.confidence,
+            second = line.second?.text,
+            read = line.text,
+            wide = line.box.toTrace().takeIf { line.found != null && it != line.found.box.toTrace() },
         )
     }
 }

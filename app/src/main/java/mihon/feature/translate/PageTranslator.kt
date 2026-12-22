@@ -14,8 +14,6 @@ import mihon.feature.translate.debug.TraceLine
 import mihon.feature.translate.debug.TraceRecorder
 import mihon.feature.translate.debug.toTrace
 import tachiyomi.core.common.util.system.logcat
-import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /**
  * Translates an area the user selected: rescale the selection to the original
@@ -622,38 +620,19 @@ class PageTranslator(
                 found.map { FoundLine(it.bounds.asTextBox(), it.corners, it.text) },
             )
             logcat(LogPriority.DEBUG) {
-                val wider = read.lines.count { line ->
-                    line.found?.let { line.box != found[it].bounds.asTextBox() } ==
-                        true
-                }
+                val added = read.lines.count { it.found == null }
+                val wider = read.lines.count { line -> line.found?.let { it.box != line.box } == true }
                 "Read ${found.size} lines, ${read.readTwice} of them twice, in " +
                     "${(System.nanoTime() - started) / 1_000_000} ms (${read.times}); $wider boxes widened, " +
-                    "${read.lines.size - found.size} lines added"
+                    "$added lines added, ${found.size + added - read.lines.size} halves joined"
             }
-            RecognitionResult(read.lines.map { it.toBlock(found) }, language)
+            RecognitionResult(read.lines.map { it.toBlock() }, language)
         }
     }
 
     private val lineReader = LineReader(lexicon.costs, paddle::recognize, openOcr::recognize)
 
-    private fun ReadLine.toBlock(lines: List<RecognizedBlock>): RecognizedBlock {
-        val line = found?.let(lines::get)
-        return RecognizedBlock(
-            text = text,
-            bounds = box.toRect(),
-            trace = TraceLine(
-                box = (line?.bounds?.asTextBox() ?: box).toTrace(),
-                corners = line?.corners?.takeIf { abs(LineReader.angleOf(it)) >= 1 }
-                    ?.map { (it * 10).roundToInt() / 10f },
-                mlKit = line?.text,
-                paddle = first?.text,
-                confidence = first?.confidence,
-                second = second?.text,
-                read = text,
-                wide = box.toTrace().takeIf { line != null && box != line.bounds.asTextBox() },
-            ),
-        )
-    }
+    private fun ReadLine.toBlock() = RecognizedBlock(text = text, bounds = box.toRect(), trace = TraceLine.of(this))
 
     /**
      * Translates one block's text with the configured language pair; used by

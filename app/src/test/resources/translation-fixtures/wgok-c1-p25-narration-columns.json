@@ -8,7 +8,7 @@
   "imageWidth": 830,
   "imageHeight": 1300,
   "selection": [0,0,830,1300],
-  "readingsVersion": 2,
+  "readingsVersion": 3,
   "lines": [
     {"box":[74,243,165,259],"mlKit":"I'MA DDEVIL","paddle":"I'M A DEVIL","confidence":0.9930252,"second":"I'M A DEVIL","read":"I'M A DEVIL"},
     {"box":[48,259,182,275],"mlKit":"SENT FROM HELL","paddle":"SENT FROM HELL","confidence":0.9908414,"read":"SENT FROM HELL"},
@@ -50,7 +50,7 @@
     {"box":[566,1012,640,1026],"corners":[566.0,1014.0,640.0,1012.7,640.0,1025.3,566.0,1026.7],"mlKit":"THURSDAY.","paddle":"THURSDAY.","confidence":0.9904462,"second":"THURSDAY.","read":"THURSDAY."},
     {"box":[667,717,738,752],"mlKit":"THE","paddle":"THE'","confidence":0.9059844,"read":"THE'"},
     {"box":[692,993,708,1014],"mlKit":"A","paddle":"A","confidence":0.9984371,"read":"A"},
-    {"box":[664,1020,754,1046],"mlKit":"MAN OF","paddle":"MAN/OF","confidence":0.96725637,"read":"MAN/OF"},
+    {"box":[664,1020,754,1046],"mlKit":"MAN OF","paddle":"MAN/OF","confidence":0.96725637,"second":"MAN OF","read":"MAN OF"},
     {"box":[648,1051,760,1076],"mlKit":"WISDO","paddle":"WISDOM","confidence":0.9987428,"second":"WISDOM","read":"WISDOM"},
     {"box":[660,1073,762,1106],"mlKit":"AVOD3","paddle":"AVOIDS","confidence":0.95317256,"second":"AVOIDS","read":"AVOIDS"},
     {"box":[624,1100,758,1136],"mlKit":"SDANGER","paddle":"DANGER","confidence":0.99067044,"second":"DANGER-","read":"DANGER-"},
