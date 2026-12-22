@@ -43,6 +43,7 @@ import eu.kanade.presentation.reader.components.ChapterNavigator
 import eu.kanade.presentation.reader.components.ChapterNavigatorType
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
+import mihon.feature.translate.saved.SavePageActions
 import mihon.presentation.core.util.isTabletUi
 import tachiyomi.presentation.core.components.material.padding
 
@@ -88,6 +89,7 @@ fun ReaderAppBars(
     onClickTranslateSelection: (() -> Unit)?,
     onLongClickTranslateSelection: (() -> Unit)?,
     onClickManualTranslate: (() -> Unit)?,
+    savePage: SavePageActions?,
     onClickSettings: () -> Unit,
 ) {
     val backgroundColor = MaterialTheme.colorScheme
@@ -226,6 +228,7 @@ fun ReaderAppBars(
                     onClickTranslateSelection = onClickTranslateSelection,
                     onLongClickTranslateSelection = onLongClickTranslateSelection,
                     onClickManualTranslate = onClickManualTranslate,
+                    savePage = savePage,
                     onClickSettings = onClickSettings,
                 )
             }

@@ -30,6 +30,7 @@ import eu.kanade.tachiyomi.ui.reader.viewer.mouseWheelInput
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import mihon.app.di.appGraph
+import mihon.feature.translate.PageTranslationBinder
 import tachiyomi.core.common.util.system.logcat
 import java.util.Collections
 import java.util.WeakHashMap
@@ -72,10 +73,13 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
     /**
      * Routes a translate-area selection (in the viewer's coordinate space) to
      * every page holder it intersects, so a selection spanning the seam
-     * between two strip images translates both. Accounts for the recycler's
-     * zoom/pan transform.
+     * between two strip images translates both, or does [onPage] to both.
+     * Accounts for the recycler's zoom/pan transform.
      */
-    fun translateRegionAt(rect: android.graphics.RectF) {
+    fun translateRegionAt(
+        rect: android.graphics.RectF,
+        onPage: (PageTranslationBinder, android.graphics.RectF) -> Unit = PageTranslationBinder::translateRegion,
+    ) {
         val inverse = android.graphics.Matrix()
         if (!recycler.matrix.invert(inverse)) return
         val points = floatArrayOf(
@@ -99,7 +103,7 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
                 return@forEach
             }
             if (local.width() < minSize || local.height() < minSize) return@forEach
-            holder.translateRegion(local)
+            onPage(holder.translation, local)
         }
     }
 

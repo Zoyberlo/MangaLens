@@ -54,6 +54,12 @@ one** — see below.
 The `pref_auto_translate_*` keys date from the removed auto-translate feature; they
 were kept so existing installs keep their language pair.
 
+The bottom bar's buttons are `readerBarActions` (`pref_reader_bar_actions`, the ids
+chosen) and `knownReaderBarActions` (`pref_reader_bar_actions_known`, the ids they were
+chosen from). Read them only through `ReaderBarAction.shown` and write them through
+`showReaderBarAction`: a button added later is not in the first set, and shows because
+it is not in the second (`decisions.md`, "A new reader button shows").
+
 ## Where they are edited
 
 | Surface | What it holds |

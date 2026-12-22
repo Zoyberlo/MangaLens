@@ -31,16 +31,14 @@ import uy.kohesive.injekt.api.get
 @Composable
 internal fun ColumnScope.ReaderBarActionsSetting() {
     val preferences = remember { Injekt.get<Context>().translationGraph.translationPreferences }
-    val enabled by preferences.readerBarActions.collectAsState()
+    val chosen by preferences.readerBarActions.collectAsState()
+    val known by preferences.knownReaderBarActions.collectAsState()
+    val enabled = ReaderBarAction.shown(chosen, known)
     SettingsChipRow(MR.strings.pref_reader_bar_actions) {
         ReaderBarAction.entries.forEach { action ->
             FilterChip(
                 selected = action.id in enabled,
-                onClick = {
-                    preferences.readerBarActions.set(
-                        if (action.id in enabled) enabled - action.id else enabled + action.id,
-                    )
-                },
+                onClick = { preferences.showReaderBarAction(action, isShown = action.id !in enabled) },
                 label = { Text(stringResource(action.label)) },
             )
         }

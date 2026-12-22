@@ -56,7 +56,7 @@ class PagerPageHolder(
     private var loadJob: Job? = null
 
     /** Fork: the translation overlay and everything it can do to this page. */
-    private val translation = PageTranslationBinder(
+    val translation = PageTranslationBinder(
         scope = scope,
         view = this,
         activity = { viewer.activity },
@@ -199,9 +199,6 @@ class PagerPageHolder(
             }
         }
     }
-
-    /** Translates a user-selected area. [viewRect] is in this view's space. */
-    fun translateRegion(viewRect: android.graphics.RectF) = translation.translateRegion(viewRect)
 
     /**
      * Called when the page has an error.

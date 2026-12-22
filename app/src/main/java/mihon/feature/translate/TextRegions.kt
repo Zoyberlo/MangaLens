@@ -129,7 +129,7 @@ object TextRegions {
         return kept
     }
 
-    private val TextBox.area: Double get() = width.toDouble() * height
+    internal val TextBox.area: Double get() = width.toDouble() * height
 
     /** How many pixels [other] has in common with this box. */
     internal fun TextBox.overlapWith(other: TextBox): Double =

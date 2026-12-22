@@ -46,6 +46,22 @@ class PageTranslationBinder(
 
     private val pageTranslator by lazy { view.context.translationGraph.pageTranslator }
     private val translationPreferences by lazy { view.context.translationGraph.translationPreferences }
+    private val savedPages by lazy { view.context.translationGraph.savedPages }
+
+    /** The page it shows, `chapterId:pageIndex`; null when it shows none. */
+    val page: String? get() = pageKey()
+
+    /** The page as recognition reads it, or null when it has not loaded. */
+    suspend fun image(): ByteArray? = pageBytes()
+
+    /**
+     * [viewRect], in [view]'s coordinates, on the image as it is displayed, and
+     * that image's width; null when it is not on screen yet.
+     */
+    fun toSource(viewRect: RectF): Pair<RectF, Int>? {
+        val rect = view.viewToSourceRect(viewRect) ?: return null
+        return rect to (view.sourceWidth() ?: return null)
+    }
 
     /** Call from the holder's bind. */
     fun bind() = with(view) {
@@ -79,17 +95,16 @@ class PageTranslationBinder(
      */
     fun translateRegion(viewRect: RectF) {
         val key = pageKey() ?: return
-        val sourceRect = view.viewToSourceRect(viewRect)
-        val sourceWidth = view.sourceWidth()
-        if (sourceRect == null || sourceWidth == null) {
+        val (sourceRect, sourceWidth) = toSource(viewRect) ?: run {
             logcat(LogPriority.INFO) { "Translate area: page $key is not on screen yet" }
             return
         }
         val where = describePlace(key)
+        // Always: the reader's save button may want it later
+        val recorder = TraceRecorder(key, where)
         // Dev builds only: the regression fixture and the debug view
         val saveFixture = BuildConfig.DEBUG && translationPreferences.saveTranslationFixtures.get()
         val debugView = BuildConfig.DEBUG && translationPreferences.showRecognitionDebugView.get()
-        val recorder = if (saveFixture || debugView) TraceRecorder(key, where) else null
         scope.launch(Dispatchers.IO) {
             val started = System.currentTimeMillis()
             var firstBoxMs: Long? = null
@@ -132,14 +147,15 @@ class PageTranslationBinder(
                 "Translate area: ${result.describe()}, $firstBox${System.currentTimeMillis() - started} ms; " +
                     "$where, selection ${sourceRect.toShortString()} of $sourceWidth px wide"
             }
-            val trace = recorder?.build()
+            val trace = recorder.build()
+            if (trace != null && result != RegionTranslateResult.Failed) savedPages.remember(trace)
             if (trace != null && saveFixture) page?.let { FixtureWriter.write(view.context, trace, it) }
             withContext(Dispatchers.Main) { showRegionResult(key, result, trace.takeIf { debugView }) }
         }
     }
 
     /** Read on the main thread, where the reader's state lives. */
-    private fun describePlace(key: String): String = try {
+    fun describePlace(key: String): String = try {
         activity().describePage(key.substringBefore(':').toLongOrNull(), key.substringAfter(':').toIntOrNull())
     } catch (_: Exception) {
         "page $key"

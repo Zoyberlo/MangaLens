@@ -101,6 +101,13 @@ Got:
     <string name="translate_engine_used">Read with %1$s</string>
     <string name="translate_engine_fallback">%1$s could not run — read with %2$s instead</string>
     <string name="action_manual_translate">Type or dictate text</string>
+    <string name="action_save_page">Save misread page</string>
+    <string name="action_remove_saved_page">Remove saved page</string>
+    <string name="saved_page_saved">Saved. Pages: %1$d. Lines: %2$d of %3$d</string>
+    <string name="saved_page_removed">Removed. Pages: %1$d. Lines: %2$d of %3$d</string>
+    <string name="saved_page_translate_first">Translate the page first. To mark text that was not found, hold the button and frame it.</string>
+    <string name="saved_page_frame_hint">Drag a frame around text that was not found</string>
+    <string name="saved_page_failed">Could not save to the storage folder</string>
     <string name="action_edit_text">Edit text</string>
     <string name="action_voice_input">Dictate</string>
     <string name="action_translate">Translate</string>

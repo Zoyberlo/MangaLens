@@ -70,7 +70,7 @@ class WebtoonPageHolder(
     private val scope = MainScope()
 
     /** Fork: the translation overlay and everything it can do to this page. */
-    private val translation = PageTranslationBinder(
+    val translation = PageTranslationBinder(
         scope = scope,
         view = frame,
         activity = { viewer.activity },
@@ -226,9 +226,6 @@ class WebtoonPageHolder(
             }
         }
     }
-
-    /** Translates a user-selected area. [frameRect] is in [frame]'s space. */
-    fun translateRegion(frameRect: android.graphics.RectF) = translation.translateRegion(frameRect)
 
     /**
      * Called when the page has an error.

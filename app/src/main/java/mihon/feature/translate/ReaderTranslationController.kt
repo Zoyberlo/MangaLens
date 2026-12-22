@@ -5,10 +5,12 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.core.view.children
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerViewer
 import eu.kanade.tachiyomi.ui.reader.viewer.webgpu.WebGpuViewer
+import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonPageHolder
 import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonViewer
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CoroutineScope
@@ -19,6 +21,8 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
+import mihon.feature.translate.saved.PageSaver
+import mihon.feature.translate.saved.SavePageActions
 import mihon.feature.translate.webgpu.WebGpuPanelTranslation
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
@@ -60,6 +64,8 @@ class ReaderTranslationController(
     private val pageTranslator by lazy { activity.translationGraph.pageTranslator }
     private val quotaNotifier by lazy { activity.translationGraph.quotaNotifier }
 
+    private val pageSaver by lazy { PageSaver(activity, scope) }
+
     private val webGpu by lazy { WebGpuPanelTranslation(activity, container, scope, ::showTranslationResult) }
 
     private var panel: WordInspectorView? = null
@@ -85,6 +91,7 @@ class ReaderTranslationController(
      */
     fun start() {
         scope.launch(Dispatchers.IO) { pageTranslator.warmUp() }
+        pageSaver.start()
         quotaNotifier.events
             .onEach { event -> activity.toast(quotaMessage(event)) }
             .launchIn(scope)
@@ -255,28 +262,10 @@ class ReaderTranslationController(
 
     /** Shows the "translate area" rubber-band selector over the current page. */
     fun startSelection() {
-        logcat(LogPriority.DEBUG) { "Selection started" }
-        closeMenu()
-        val selector = selector ?: TranslateSelectionView(activity).also { view ->
-            view.onSelectionFinished = { rect ->
-                view.visibility = View.GONE
-                logcat(LogPriority.DEBUG) {
-                    if (rect == null) "Selection cancelled" else "Selection drawn: ${rect.toShortString()}"
-                }
-                if (rect != null) {
-                    showHint(MR.strings.translate_in_progress)
-                    translate(rect)
-                }
-            }
-            selector = view
-            container().addView(
-                view,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            )
+        select { rect ->
+            showHint(MR.strings.translate_in_progress)
+            translate(rect)
         }
-        selector.visibility = View.VISIBLE
-        selector.bringToFront()
         // The long-press that translates the whole screen has existed since the
         // beginning and is invisible: nothing on screen suggests a gesture is
         // there. Say so the first few times, then stop nagging.
@@ -287,6 +276,29 @@ class ReaderTranslationController(
         } else {
             showHint(MR.strings.translate_selection_hint)
         }
+    }
+
+    /** Shows the selector; [onRect] gets the area drawn, in [container]'s coordinates, if one is. */
+    private fun select(onRect: (RectF) -> Unit) {
+        logcat(LogPriority.DEBUG) { "Selection started" }
+        closeMenu()
+        val selector = selector ?: TranslateSelectionView(activity).also { view ->
+            selector = view
+            container().addView(
+                view,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+        }
+        selector.onSelectionFinished = { rect ->
+            selector.visibility = View.GONE
+            logcat(LogPriority.DEBUG) {
+                if (rect == null) "Selection cancelled" else "Selection drawn: ${rect.toShortString()}"
+            }
+            rect?.let(onRect)
+        }
+        selector.visibility = View.VISIBLE
+        selector.bringToFront()
     }
 
     /**
@@ -301,7 +313,7 @@ class ReaderTranslationController(
             // One surface for every page: what is on it, cut to the pages
             is WebGpuViewer -> webGpu.translate(viewer, null)
             is PagerViewer -> viewer.currentPageHolder()?.let { holder ->
-                holder.translateRegion(RectF(0f, 0f, holder.width.toFloat(), holder.height.toFloat()))
+                holder.translation.translateRegion(RectF(0f, 0f, holder.width.toFloat(), holder.height.toFloat()))
             }
             is WebtoonViewer -> {
                 val container = container()
@@ -313,17 +325,26 @@ class ReaderTranslationController(
 
     /** [rect] is in [container]'s coordinates, which is where the selector draws. */
     private fun translate(rect: RectF) {
+        val viewer = currentViewer()
+        // Draws every page into one GPU surface, so no holder to hand this
+        // to: the result goes to the panel (see decisions.md)
+        if (viewer is WebGpuViewer) {
+            webGpu.translate(viewer, rect)
+        } else {
+            forPagesUnder(rect, PageTranslationBinder::translateRegion)
+        }
+    }
+
+    /** Does [onPage] to every page under [rect], which it gets in that page view's coordinates. */
+    private fun forPagesUnder(rect: RectF, onPage: (PageTranslationBinder, RectF) -> Unit) {
         when (val viewer = currentViewer()) {
-            // Draws every page into one GPU surface, so no holder to hand this
-            // to: the result goes to the panel (see decisions.md)
-            is WebGpuViewer -> webGpu.translate(viewer, rect)
             is PagerViewer -> viewer.currentPageHolder()?.let { holder ->
-                holder.translateRegion(rect.relativeTo(holder))
+                onPage(holder.translation, rect.relativeTo(holder))
             }
             // Takes coordinates in the recycler's parent, as the recycler's own
             // left and top are part of its mapping
             is WebtoonViewer -> (viewer.recycler.parent as? View)?.let { parent ->
-                viewer.translateRegionAt(rect.relativeTo(parent))
+                viewer.translateRegionAt(rect.relativeTo(parent), onPage)
             }
             else -> {}
         }
@@ -339,6 +360,36 @@ class ReaderTranslationController(
         val from = IntArray(2).also(container()::getLocationInWindow)
         val to = IntArray(2).also(target::getLocationInWindow)
         return RectF(this).apply { offset((from[0] - to[0]).toFloat(), (from[1] - to[1]).toFloat()) }
+    }
+
+    // endregion
+
+    // region Saving misread pages
+
+    /**
+     * What the bar's save button does on the page the reader counts as the
+     * current one; null in the WebGPU reader, whose pages have no holder.
+     */
+    fun savePageActions(chapterId: Long?, pageIndex: Int): SavePageActions? {
+        if (currentViewer() is WebGpuViewer) return null
+        val page = "$chapterId:$pageIndex"
+        return SavePageActions(
+            page = page,
+            onClick = { holderOf(page)?.let(pageSaver::toggle) },
+            onLongClick = {
+                select { rect -> forPagesUnder(rect, pageSaver::saveFrame) }
+                showHint(MR.strings.saved_page_frame_hint)
+            },
+        )
+    }
+
+    private fun holderOf(page: String): PageTranslationBinder? = when (val viewer = currentViewer()) {
+        is PagerViewer -> viewer.currentPageHolder()?.translation
+        is WebtoonViewer -> with(viewer.recycler) {
+            children.mapNotNull { (getChildViewHolder(it) as? WebtoonPageHolder)?.translation }
+                .firstOrNull { it.page == page }
+        }
+        else -> null
     }
 
     // endregion

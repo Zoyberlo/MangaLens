@@ -18,7 +18,8 @@ Added:
     panel. Source: app/src/main/java/mihon/feature/translate/
   * Migration helper that detects other Mihon-family apps and imports their
     backup files selectively. Source: app/src/main/java/mihon/feature/migratefromapp/
-  * Reader additions: adjustable page-turn tap zones, webtoon auto-detection.
+  * Reader additions: adjustable page-turn tap zones, webtoon auto-detection,
+    a button that saves misread pages to the app's own folder.
   * Manga screen: an "Open in WebView" action when a refresh fails on a
     Cloudflare check. Source: app/src/main/java/mihon/feature/sourceerror/
 

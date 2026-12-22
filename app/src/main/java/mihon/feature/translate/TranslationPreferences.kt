@@ -145,6 +145,22 @@ class TranslationPreferences(
     )
 
     /**
+     * The ids [readerBarActions] was last chosen from, so that a button added
+     * since then can show for those who had chosen before it
+     * ([ReaderBarAction.shown]).
+     */
+    val knownReaderBarActions: Preference<Set<String>> = preferenceStore.getStringSet(
+        "pref_reader_bar_actions_known",
+        ReaderBarAction.FIRST,
+    )
+
+    fun showReaderBarAction(action: ReaderBarAction, isShown: Boolean) {
+        val shown = ReaderBarAction.shown(readerBarActions.get(), knownReaderBarActions.get())
+        readerBarActions.set(if (isShown) shown + action.id else shown - action.id)
+        knownReaderBarActions.set(ReaderBarAction.DEFAULT)
+    }
+
+    /**
      * How many times the "drag to select" hint has been shown. The first few
      * also mention that a long-press translates the whole screen — a gesture
      * that has been in the app since the beginning and that nobody could

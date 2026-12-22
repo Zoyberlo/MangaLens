@@ -372,6 +372,24 @@ English of 131. The set's score rose from 48.8 to 50.0 (mean of the pages).
 name and left as it is. Don't join "A- B" without asking the list, nor two pieces
 that are both words ("MAY BE"), nor one that ends a number ("5TH AT").
 
+## A new reader button shows for those who had chosen theirs
+
+**What** (2026-12-22): beside the ids of the buttons shown, a second preference keeps
+the ids they were chosen from. A button shows if it is in the first set or not in the
+second (`ReaderBarAction.shown`).
+**Why:** the stored set cannot hold the id of a button that did not exist, so the save
+button would have stayed hidden from exactly those who had set up their bar.
+**Don't:** add an id to `ReaderBarAction.FIRST`: it stands for the time before the
+second preference, and an id there stays hidden for those people.
+
+## A saved page's line count is in its file names
+
+**What** (2026-12-22, `saved/SavedPageNames`): `1234-7.t1.26.json` holds 26 lines.
+**Why:** the button shows the count whenever the reader opens, and through the storage
+framework opening some hundred files takes seconds; one listing of the folder does not.
+The folder is the only record, so files deleted by hand are simply gone from the count.
+**Don't:** keep the count in a preference: it would drift from the folder.
+
 ## Region coordinates are rescaled through `sourceWidth`
 
 **What:** Holders pass `ReaderPageImageView.sourceWidth()` into

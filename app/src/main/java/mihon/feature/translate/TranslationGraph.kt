@@ -4,6 +4,7 @@ import android.content.Context
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
 import mihon.core.metro.metroGraph
+import mihon.feature.translate.saved.SavedPages
 
 /**
  * The translation feature's entry points into Mihon's dependency graph.
@@ -20,6 +21,7 @@ interface TranslationGraph {
     val textTranslator: TextTranslator
     val pageTranslator: PageTranslator
     val quotaNotifier: QuotaNotifier
+    val savedPages: SavedPages
     val cloudTextRecognizer: CloudTextRecognizer
     val paddleTextDetector: PaddleTextDetector
     val paddleTextRecognizer: PaddleTextRecognizer

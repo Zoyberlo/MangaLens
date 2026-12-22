@@ -62,6 +62,7 @@ more than a line.
 
 - Translate and manual-translate (keyboard) buttons in the reader bottom bar — `ReaderBottomBar.kt`, `ReaderBarAction.kt`
 - Choosing which bottom-bar buttons show — `ReaderBarActionsSetting.kt`, `ReaderBarAction.kt`
+- Save a misread page, or text framed on it, from the bottom bar — `saved/` (`SavePageButton.kt`, `PageSaver.kt`, `SavedPages.kt`)
 - Rubber-band area selection; a tap or tiny drag cancels — `TranslateSelectionView.kt`, `ReaderTranslationController.kt` (`startSelection`)
 - A selection is moved from the content frame into the page view before OCR — `ReaderTranslationController.kt` (`relativeTo`)
 - Paged mode translates on the current page — `PagerViewer.kt` (`currentPageHolder`)
@@ -190,6 +191,7 @@ The upstream sync is also a Claude Code skill, `.claude/skills/sync-upstream/`
 | `specs/translation-regression-set.md` — translation fixtures captured in dev builds, a JVM score on real pages, and a debug view of lines, clusters and drops (the quality queue's regression set item, prepares DEF-15); a chrF++ translation score against references kept outside git (its translation score item) | Built (23 pages) |
 | `specs/webgpu-translation.md` — translation in the WebGPU reader: Part 1 panel-only (all modes), Part 2 overlay (deferred until WebGPU is in a Mihon release) | Part 1 built, device check pending |
 | `specs/speech-bubbles.md` — DEF-15's first step: speech bubbles found by flood fill, lines grouped by bubble (box-to-box union-find outside them), the bubble painted with the text laid out to its shape | Built, awaiting owner review |
+| `specs/save-misread-pages.md` — the reader button that keeps a misread page and what the recognizer saw, towards 1,000 lines for fine-tuning it | Built, awaiting owner review |
 
 New work goes in `specs/<feature-name>.md` (structure: `specs/README.md`,
 scaffold: `templates/spec.md`). Add a row here when you start one, flip it when

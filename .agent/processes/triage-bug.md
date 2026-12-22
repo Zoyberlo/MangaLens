@@ -89,6 +89,7 @@ when the package is not an extension. Left alone on purpose
 | Text too small / clipped | Layout fitting | `TranslationOverlayView.drawBlock` |
 | First translation very slow | Warm-up not running, or a dead instance not yet backed off | `ReaderTranslationController.start` (warm-up), `instanceBackoffUntil` |
 | Translate button missing | Viewer null, the button hidden by the user, or bottom-bar wiring | `ReaderActivity` (`hasViewer`, `onClickTranslateSelection`), `ReaderBottomBar`, `ReaderBarAction` |
+| Save button missing, or "Could not save" | The WebGPU reader (by design), hidden by the user; the storage folder gone or not writable | `ReaderTranslationController.savePageActions`, `saved/SavedPages` (`folder`, WARN lines) |
 
 ### Grouping and recognition: capture the page
 

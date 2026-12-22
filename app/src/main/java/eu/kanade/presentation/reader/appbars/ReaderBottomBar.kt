@@ -19,6 +19,8 @@ import androidx.compose.ui.platform.LocalContext
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import mihon.feature.translate.ReaderBarAction
+import mihon.feature.translate.saved.SavePageActions
+import mihon.feature.translate.saved.SavePageButton
 import mihon.feature.translate.translationGraph
 import mihon.icons.custommaterialsymbols.CustomMaterialSymbols
 import mihon.icons.custommaterialsymbols.rounded.CropOff
@@ -42,6 +44,7 @@ fun ReaderBottomBar(
     onClickTranslateSelection: (() -> Unit)?,
     onLongClickTranslateSelection: (() -> Unit)?,
     onClickManualTranslate: (() -> Unit)?,
+    savePage: SavePageActions?,
     onClickSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -50,8 +53,10 @@ fun ReaderBottomBar(
     // through ReaderAppBars as well. The gear is deliberately not gated — it is
     // the way back to the screen that edits this list.
     val context = LocalContext.current
-    val visibleActions by remember { context.translationGraph.translationPreferences.readerBarActions }
-        .collectAsState()
+    val preferences = remember { context.translationGraph.translationPreferences }
+    val chosenActions by preferences.readerBarActions.collectAsState()
+    val knownActions by preferences.knownReaderBarActions.collectAsState()
+    val visibleActions = ReaderBarAction.shown(chosenActions, knownActions)
 
     Row(
         modifier = modifier
@@ -113,6 +118,10 @@ fun ReaderBottomBar(
                     contentDescription = stringResource(MR.strings.action_manual_translate),
                 )
             }
+        }
+
+        if (savePage != null && ReaderBarAction.SAVE_PAGE.id in visibleActions) {
+            SavePageButton(savePage)
         }
 
         IconButton(onClick = onClickSettings) {

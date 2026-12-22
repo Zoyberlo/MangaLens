@@ -10,7 +10,8 @@ Two deliberate non-goals — see `context/decisions.md`:
   "translate everything on screen" instead);
 - **no vocabulary/word-saving.** It existed and was removed: the app is a reader
   with convenient translation, not a study tool. The inspector panel is pure
-  lookup; nothing is persisted except the translation caches.
+  lookup; nothing is persisted except the translation caches and the misread
+  pages the reader saves ("Saved misread pages" below).
 
 ## Files (all fork-only)
 
@@ -45,7 +46,7 @@ Upstream call-outs are listed in `context/fork-vs-upstream.md`.
 3. **Routing** — the rect is first moved from the content frame into the target
    view (`relativeTo`): the viewer is padded by the system bars, so the two do not
    share an origin.
-   - pager: `PagerViewer.currentPageHolder()?.translateRegion(rect)`
+   - pager: `PagerViewer.currentPageHolder()?.translation.translateRegion(rect)`
    - webtoon: `WebtoonViewer.translateRegionAt(rect)`, in the recycler's parent's
      coordinates, maps the rect through the recycler's zoom matrix, finds the
      children under it, and converts to each holder's coordinates.
@@ -421,6 +422,25 @@ the search to 179 pages of other titles (outside git).
   `PageTranslator`'s per-page overlay cache (30 pages, key
   `chapterId:pageIndex`); holders restore it after the image loads, and
   dismissals sync back via `onBlocksChanged` → `replaceOverlay`.
+
+## Saved misread pages
+
+Spec: [`specs/save-misread-pages.md`](../../specs/save-misread-pages.md). The bar's
+save button (`saved/SavePageButton`, every build, not in the WebGPU reader) keeps the
+page in front for fine-tuning the recognizer later:
+
+- **Tap:** the image and the `TranslationTrace` of each translation of the page since
+  the app started; a second tap removes all of it. Not translated yet: a hint.
+- **Long press:** the selector opens, and the frame drawn is saved as text that was
+  not found, with its page. In a long strip, with every page under it.
+- **Shown:** filled while the page in front is saved, with the number of saved pages;
+  the toast adds the lines, those kept after dedupe plus one a frame, of 1000
+  (`SavedPages.TARGET_LINES`, no limit).
+
+The binder records a trace on every translation (`SavedPages.remember`; the last 30
+pages stay in memory). The files are in `translation-errors/` in the storage folder,
+`<chapterId>-<page>.jpg`, `….t<n>.<lines>.json` and `….f.<frames>.json`: the count is
+read from the names alone. Nothing is uploaded, and they never go into the repo.
 
 ## Regression fixtures and the debug view (dev builds)
 

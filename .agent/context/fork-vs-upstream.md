@@ -143,14 +143,14 @@ conflict when syncing with upstream.
 | `gradle/libs.versions.toml` | `mlkit-text` version, 4 libraries, `mlkit-text` bundle; `onnxruntime`; `disklrucache` (the translation disk cache — upstream dropped it in favour of `TtlDiskCache`, which is bounded by age, not size, and would orphan the cache users already have) |
 | `i18n/.../moko-resources/base/strings.xml` | `app_name` + translation strings |
 | `ui/reader/setting/ReaderPreferences.kt` | the two tap-zone preferences (`navigationTapZoneWidth`, `navigationTapZoneHeight`); the translation preferences moved out to `mihon/feature/translate/TranslationPreferences.kt` |
-| `ui/reader/ReaderActivity.kt` | `translation.start()`, selection overlay, translate button wiring; `PageChanged` flash gated by `shouldFlashOnPageChange` |
+| `ui/reader/ReaderActivity.kt` | `translation.start()`, selection overlay, translate and save button wiring; `PageChanged` flash gated by `shouldFlashOnPageChange` |
 | `ui/reader/ReaderViewModel.kt` | webtoon auto-detection (`maybeAutoDetectWebtoon`): waits for pages 1–5 and measures them; `WebtoonDetection` decides, `announceWebtoonSwitch` toasts |
 | `ui/reader/viewer/ReaderPageImageView.kt` | hosts the overlay; `viewToSourceRect`, `sourceWidth`, `setTranslation` (mapping itself lives in `PageCoordinates`) |
-| `ui/reader/viewer/pager/PagerPageHolder.kt` | `translateRegion` |
+| `ui/reader/viewer/pager/PagerPageHolder.kt` | `translation`, its `PageTranslationBinder` |
 | `ui/reader/viewer/pager/PagerViewer.kt` | `currentPageHolder()` |
-| `ui/reader/viewer/webtoon/WebtoonPageHolder.kt` | `translateRegion` |
-| `ui/reader/viewer/webtoon/WebtoonViewer.kt` | `translateRegionAt` (routes a selection to a holder) |
-| `presentation/reader/appbars/ReaderAppBars.kt`, `ReaderBottomBar.kt` | translate button |
+| `ui/reader/viewer/webtoon/WebtoonPageHolder.kt` | `translation`, its `PageTranslationBinder` |
+| `ui/reader/viewer/webtoon/WebtoonViewer.kt` | `translateRegionAt` (routes a selection, or a frame to save, to the holders under it) |
+| `presentation/reader/appbars/ReaderAppBars.kt`, `ReaderBottomBar.kt` | translate, manual-translate and save buttons; which ones show |
 | `presentation/reader/settings/ReaderSettingsDialog.kt` | 4th tab |
 | `presentation/more/settings/screen/SettingsReaderScreen.kt` | tap-zone sliders; `longStripFlashPreference` in the E-Ink group |
 | `presentation/browse/ExtensionsScreen.kt` | one line: `extensionReplacementItem()` before the list sections |

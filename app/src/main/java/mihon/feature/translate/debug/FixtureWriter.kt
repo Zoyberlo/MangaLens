@@ -37,7 +37,7 @@ object FixtureWriter {
     }
 
     /** The image format from its first bytes, so the pulled file opens as what it is. */
-    private fun imageExtension(bytes: ByteArray): String {
+    internal fun imageExtension(bytes: ByteArray): String {
         fun at(index: Int) = bytes.getOrNull(index)?.toInt()?.and(0xFF) ?: -1
         return when {
             at(0) == 0xFF && at(1) == 0xD8 -> "jpg"
