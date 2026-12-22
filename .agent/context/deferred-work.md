@@ -50,6 +50,22 @@ checks until Mihon ships it in a release or makes it the default. Shared code
 only has to keep compiling, with the gate green. DEF-8 and DEF-9 stay open
 until then.
 
+**Order since 2026-12-22** (the owner): layout has to be right before anything
+is trained.
+
+- **a.** The second reader for doubtful lines (item 5, OpenOCRv2 CTC int8).
+- **b.** Layout and bubbles: text fits and isn't tiny, and a rectangle only
+  where there is text and no bubble. Known causes: the fixed 3 dp margin eats
+  small boxes; long words need item 6's soft hyphens; 4 of 112 hand-marked
+  bubble blocks get a rectangle and 6 share a shape with another utterance.
+- **c.** A reader bottom-bar button, in debug and, for now, release builds, that
+  saves a page the recognizer got wrong: tap saves the page with its trace, a
+  second tap removes it, a long press frames text that wasn't found. It counts
+  saved pages and lines towards 1,000, a first target for fine-tuning the
+  recognizer (item 8). The pages stay in the app's storage folder, never in
+  the repo. They are for training; the regression set stays test-only.
+- **d.** The rest of item 4, then a check on 10–12 other titles.
+
 1. **Done (`c85785f61`, 2026-12-21): a regression set and a debug view.**
    23 pages (`specs/translation-regression-set.md`), page images outside git.
    Baseline: 113 of 191 expected blocks grouped right, every failure a known
