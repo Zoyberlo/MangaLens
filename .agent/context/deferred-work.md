@@ -211,8 +211,15 @@ from 62 titles the set doesn't have; pages, texts and scripts stay outside git.
        slow row search; measure that on the phone before dropping any rule.
      - Phone speed unknown. Give it whole pages: cutting a page into tiles
        doubled lines at the seams.
-     - `Kellenok/PP-OCRv6_manga` is the same network tuned on manga (Apache-2.0;
-       training data partly web-crawled). Not measured; waits for the owner.
+     - `Kellenok/PP-OCRv6_manga`, the same network tuned on manga (Apache-2.0,
+       training data partly web-crawled), measured the same day. Its small
+       version is better alone (178 of 191; 1,156 of 1,186 checked fresh lines
+       against 1,178 for ML Kit with `MissedInk`) but adds less next to ML Kit
+       (12 extra lines) and takes sound effects for words. The reason to look
+       at it again: replacing ML Kit, or tuning a detector on our own pages.
+       It runs twice as slow on x86 unless `session.set_denormal_as_zero` = 1.
+     - **Decided, 2026-12-22 (the owner):** the official small one joins the app
+       as ML Kit's helper; being built.
 5. **The recognizer, A/B.** PP-OCRv6 small and medium recognition against our
    `paddle_rec_en.onnx` (PP-OCRv5 English mobile), with the output masked to
    Latin. On the paper's English benchmark: ours 86.0, v6 small 86.3, v6
