@@ -430,6 +430,31 @@ class OcrTextTest {
         }
 
         @Test
+        fun `a low confidence or an unknown word is doubtful, one letter is not`() {
+            val isWord = setOf("BE", "WISDOM", "WHO", "DID")::contains
+            OcrText.isDoubtful("BE WISDOM", 0.95f, isWord) shouldBe false
+            OcrText.isDoubtful("BE WISDOM", 0.89f, isWord) shouldBe true
+            OcrText.isDoubtful("BE WIZDOM", 0.99f, isWord) shouldBe true
+            // Nobody lists "A", and few list "WHOS"
+            OcrText.isDoubtful("A WISDOM, WHO'S...", 0.95f, isWord) shouldBe false
+            OcrText.isDoubtful("DIDN'T I’LL", 0.95f, isWord) shouldBe false
+            OcrText.isDoubtful("WIZDOM'S", 0.95f, isWord) shouldBe true
+            OcrText.isDoubtful("BE WIZDOM", 0.95f, isWord = null) shouldBe false
+        }
+
+        @Test
+        fun `the second reading replaces the first by the same rule`() {
+            OcrText.chosenReading("WOLVED.", "WOLVED.", "INVOLVED.", 100, 20) shouldBe "INVOLVED."
+            OcrText.chosenReading("YOU ARE", "you are", null, 100, 20) shouldBe "YOU ARE"
+            // Far shorter than ML Kit's, or nothing: the first stays
+            OcrText.chosenReading("ALL OF YOU", "ALL OF YOO", "ALL", 100, 20) shouldBe "ALL OF YOO"
+            OcrText.chosenReading("ALL OF YOU", "ALL OF YOO", "", 100, 20) shouldBe "ALL OF YOO"
+            OcrText.chosenReading("ALL OF YOU", "A", null, 100, 20) shouldBe "ALL OF YOU"
+            // A column stays ML Kit's
+            OcrText.chosenReading("A NOTICE", "1", "ANOTICE", 22, 700) shouldBe "A NOTICE"
+        }
+
+        @Test
         fun `a letter either recognizer read as a capital is one`() {
             // The World God Only Knows Ch.1: pages 26, 25, 41, 54
             OcrText.withCapitalsOf(mlKit = "YOU", paddle = "you") shouldBe "YOU"

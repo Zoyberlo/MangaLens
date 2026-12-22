@@ -252,6 +252,54 @@ object OcrText {
     }
 
     /**
+     * Whether PaddleOCR's [reading] is worth a second one: it was not sure of
+     * it ([confidence]), or it holds a word [isWord] does not know. Names and
+     * sound effects are such words too; reading them twice only costs time.
+     * [isWord] null: no word list, the confidence decides.
+     */
+    fun isDoubtful(reading: String, confidence: Float, isWord: ((String) -> Boolean)?): Boolean {
+        if (confidence < MIN_CONFIDENCE) return true
+        if (isWord == null) return false
+        return WORD_WITH_APOSTROPHES.findAll(reading).any { !isKnown(it.value, isWord) }
+    }
+
+    /**
+     * Whether [isWord] knows [word], or knows it without its ending: the word
+     * list has "THEYRE" but not "WHOS". A single letter always passes.
+     */
+    private fun isKnown(word: String, isWord: (String) -> Boolean): Boolean {
+        val letters = word.filter(Char::isLetter)
+        if (letters.length < 2 || isWord(letters)) return true
+        val parts = word.split('\'', '’')
+        if (parts.size != 2 || parts[1].uppercase() !in CONTRACTED) return false
+        val stem = parts[0]
+        return stem.length < 2 || isWord(stem) ||
+            // DIDN'T: the N belongs to the ending
+            (
+                parts[1].equals("t", ignoreCase = true) && stem.endsWith('n', ignoreCase = true) &&
+                    isWord(stem.dropLast(1))
+                )
+    }
+
+    /**
+     * Under this PaddleOCR's reading of a line is read again. Picked on the
+     * regression set's 23 pages, the ones it is scored on: check it on others.
+     */
+    const val MIN_CONFIDENCE = 0.9f
+
+    /**
+     * The text the pipeline goes on with, of a line in a box [width] ×
+     * [height] and up to three readings of it: PaddleOCR's in place of ML
+     * Kit's ([prefersPaddleReading]), and the second reader's in place of
+     * that, when the line was read twice and by the same rule.
+     */
+    fun chosenReading(mlKit: String, paddle: String?, second: String?, width: Int, height: Int): String =
+        listOf(second, paddle)
+            .firstOrNull { !it.isNullOrBlank() && prefersPaddleReading(mlKit, it, width, height) }
+            ?.let { withCapitalsOf(mlKit, it) }
+            ?: mlKit
+
+    /**
      * Which language's model to re-read with, or null to keep what was read.
      *
      * A CJK model fed Latin lettering returns plausible-looking nonsense —
@@ -346,6 +394,8 @@ object OcrText {
     }
 
     private val WORD_LIKE = Regex("""[\p{L}\p{Nd}'’-]+""")
+    private val WORD_WITH_APOSTROPHES = Regex("""\p{L}+(?:['’]\p{L}+)*""")
+    private val CONTRACTED = setOf("S", "LL", "RE", "VE", "D", "M", "T")
     private val WHITESPACE = Regex("""\s+""")
     private val HYPHEN_LINE_BREAK = Regex("""(?<=\p{L})-\s+(?=\p{L})""")
     private val STANDALONE_I = Regex(""" i (?=\p{L})""")

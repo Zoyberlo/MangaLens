@@ -3,6 +3,9 @@ package mihon.feature.translate
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority
@@ -29,6 +32,7 @@ class PageTranslator(
     private val translationPreferences: TranslationPreferences,
     private val lexicon: EnglishLexicon,
     private val paddle: PaddleTextRecognizer,
+    private val openOcr: OpenOcrTextRecognizer,
 ) {
 
     /** The engine the user asked for, before availability is considered. */
@@ -269,6 +273,8 @@ class PageTranslator(
                     box = line.bounds.asTextBox().toTrace(),
                     mlKit = line.mlKitText ?: line.text,
                     paddle = line.paddleText,
+                    confidence = line.paddleConfidence,
+                    second = line.secondText,
                 )
             }
             recorder.deduped = layout.deduped
@@ -592,65 +598,100 @@ class PageTranslator(
         val lines = recognizer.recognizeLines(detection, language)
         if (lines.isEmpty()) return recognizer.recognize(detection, language)
 
-        val read = lines.map { line ->
+        val english = language == TranslationSourceLanguage.ENGLISH
+        return coroutineScope {
+            // Loads beside the first reading, which takes longer
+            if (english) launch(Dispatchers.IO) { openOcr.preload() }
+            RecognitionResult(readLines(lines, source, upscale, readTwice = english), language)
+        }
+    }
+
+    /**
+     * PaddleOCR's readings of [lines], cut out of [source], and with [readTwice]
+     * the second reader's of those PaddleOCR was unsure of.
+     */
+    private fun readLines(
+        lines: List<RecognizedBlock>,
+        source: android.graphics.Bitmap,
+        upscale: Float,
+        readTwice: Boolean,
+    ): List<RecognizedBlock> {
+        val isWord = (lexicon::contains).takeIf { lexicon.isAvailable }
+        val doubtful = mutableMapOf<Int, LinePixels>()
+        val read = lines.mapIndexed { index, line ->
             // Boxes come from the enlarged bitmap; the crop is taken from the
             // untouched one, so the model sees the page as it was drawn
-            val bounds = android.graphics.Rect(
+            val box = TextBox(
                 (line.bounds.left / upscale).toInt(),
                 (line.bounds.top / upscale).toInt(),
                 (line.bounds.right / upscale).toInt(),
                 (line.bounds.bottom / upscale).toInt(),
-            ).apply {
-                // ML Kit's box hugs the glyphs it found, and the recognizer is
-                // handed exactly that — so a box a few pixels tight costs a
-                // whole letter: "SAID SHE" came back as "AID SHE", with the S
-                // still visible on the page beside the overlay. The pixels were
-                // never in the image the model was given.
-                //
-                // Sideways is where it matters, because that is where a line
-                // begins and ends — and where the detector clips a letter, it
-                // clips a whole one, so the margin must be letter-sized: 12%
-                // of the height recovered only a sliver of a clipped S, which
-                // the model then read as P. Vertically the margin stays small
-                // so it cannot drag in the line above.
-                val sideways = (height() * LINE_CROP_SIDE_PADDING).toInt().coerceAtLeast(MIN_LINE_CROP_PADDING_PX)
-                val vertical = (height() * LINE_CROP_VERTICAL_PADDING).toInt().coerceAtLeast(MIN_LINE_CROP_PADDING_PX)
-                inset(-sideways, -vertical)
-            }
-            val crop = cropSafely(source, bounds) ?: return@map line
-            val text = try {
-                paddle.recognize(crop)
+            )
+            val crop = OcrLayout.lineCrop(box, source.width, source.height)?.let { cropSafely(source, it) }
+                ?: return@mapIndexed line
+            try {
+                val reading = paddle.recognize(crop) ?: return@mapIndexed line
+                val chosen = chosenReading(line, reading.text, second = null)
+                if (!OcrText.prefersPaddleReading(line.text, reading.text, box.width, box.height)) {
+                    logcat(LogPriority.DEBUG) {
+                        "Kept ML Kit's reading '${line.text}' over PaddleOCR's '${reading.text}'"
+                    }
+                }
+                if (readTwice &&
+                    line.bounds.height() < line.bounds.width() * OcrText.VERTICAL_LINE_ASPECT &&
+                    OcrText.isDoubtful(reading.text, reading.confidence, isWord)
+                ) {
+                    doubtful[index] = crop.toLinePixels()
+                }
+                line.copy(
+                    text = chosen,
+                    mlKitText = line.text,
+                    paddleText = reading.text,
+                    paddleConfidence = reading.confidence,
+                )
             } finally {
                 crop.recycle()
             }
-            if (text.isNullOrBlank()) return@map line
-            val box = line.bounds
-            val chosen = if (OcrText.prefersPaddleReading(line.text, text, box.width(), box.height())) {
-                OcrText.withCapitalsOf(line.text, text)
-            } else {
-                logcat(LogPriority.DEBUG) { "Kept ML Kit's reading '${line.text}' over PaddleOCR's '$text'" }
-                line.text
-            }
-            line.copy(text = chosen, mlKitText = line.text, paddleText = text)
         }
-        return RecognitionResult(read, language)
+        return readAgain(read, doubtful)
     }
 
-    /** Crops [bounds] from [bitmap], clamped to it; null when nothing is left. */
-    private fun cropSafely(
-        bitmap: android.graphics.Bitmap,
-        bounds: android.graphics.Rect,
-    ): android.graphics.Bitmap? {
-        val rect = android.graphics.Rect(bounds)
-        if (!rect.intersect(android.graphics.Rect(0, 0, bitmap.width, bitmap.height))) return null
-        if (rect.width() <= 0 || rect.height() <= 0) return null
-        return try {
-            android.graphics.Bitmap.createBitmap(bitmap, rect.left, rect.top, rect.width(), rect.height())
+    /**
+     * [lines] with those in [doubtful] (by index, with their crops) read by the
+     * second recognizer; a line it does not read stays as it is.
+     */
+    private fun readAgain(lines: List<RecognizedBlock>, doubtful: Map<Int, LinePixels>): List<RecognizedBlock> {
+        if (doubtful.isEmpty()) return lines
+        val started = System.nanoTime()
+        val readings = doubtful.keys.zip(openOcr.recognize(doubtful.values.toList())).toMap()
+        logcat(LogPriority.DEBUG) {
+            val ms = (System.nanoTime() - started) / 1_000_000
+            "Second reader: ${doubtful.size} of ${lines.size} lines in $ms ms, ${ms / doubtful.size} ms a line"
+        }
+        return lines.mapIndexed { index, line ->
+            val second = readings[index]?.text?.takeIf { it.isNotBlank() } ?: return@mapIndexed line
+            val mlKit = line.copy(text = line.mlKitText ?: line.text)
+            line.copy(text = chosenReading(mlKit, line.paddleText, second), secondText = second)
+        }
+    }
+
+    private fun chosenReading(mlKit: RecognizedBlock, paddle: String?, second: String?): String =
+        OcrText.chosenReading(mlKit.text, paddle, second, mlKit.bounds.width(), mlKit.bounds.height())
+
+    private fun android.graphics.Bitmap.toLinePixels(): LinePixels {
+        val pixels = IntArray(width * height)
+        getPixels(pixels, 0, width, 0, 0, width, height)
+        return LinePixels(pixels, width, height)
+    }
+
+    /** Copies [box], which lies inside it, out of [bitmap]; null when that fails. */
+    private fun cropSafely(bitmap: android.graphics.Bitmap, box: TextBox): android.graphics.Bitmap? =
+        try {
+            android.graphics.Bitmap.createBitmap(bitmap, box.left, box.top, box.width, box.height)
         } catch (e: Exception) {
             logcat(LogPriority.WARN, e) { "Line crop failed" }
             null
         }
-    }
 
     /**
      * Translates one block's text with the configured language pair; used by
@@ -839,15 +880,5 @@ class PageTranslator(
         private const val BLOCK_PADDING = 0.14f
         private const val TARGET_BLOCK_HEIGHT = 640f
         private const val MAX_BLOCK_UPSCALE = 4f
-
-        /**
-         * Margins around a detected line before it is handed to the
-         * recognizer, as shares of the line's height. Comic capitals are
-         * roughly 0.6 of their height wide, so the sideways margin fits about
-         * one whole letter — the unit the detector clips in.
-         */
-        private const val LINE_CROP_SIDE_PADDING = 0.55f
-        private const val LINE_CROP_VERTICAL_PADDING = 0.12f
-        private const val MIN_LINE_CROP_PADDING_PX = 3
     }
 }

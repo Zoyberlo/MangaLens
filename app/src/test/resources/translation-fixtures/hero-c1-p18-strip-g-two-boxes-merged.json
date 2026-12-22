@@ -8,15 +8,16 @@
   "imageWidth": 900,
   "imageHeight": 16000,
   "selection": [0,14570,900,16000],
+  "readingsVersion": 1,
   "lines": [
-    {"box":[196,15288,444,15332],"mlKit":"OMAY BE THE","paddle":"I MAY BE THE"},
-    {"box":[144,15335,499,15383],"mlKit":"HERO, BUTO DIDNT","paddle":"HERO, BUT I DIONT"},
-    {"box":[128,15382,534,15430],"mlKit":"BEAT THEDEMON KING","paddle":"BEAT THE DEMON KING"},
-    {"box":[200,15428,440,15480],"mlKit":"ON MY OWN,","paddle":"ON MY OWN."},
-    {"box":[520,15646,726,15700],"mlKit":"OCOULON T","paddle":"I COULON'T"},
-    {"box":[430,15703,810,15750],"mlKit":"HAVE MADE UT THIS","paddle":"HAVE MADE IT THIS"},
-    {"box":[447,15753,795,15804],"mlKit":"FAR WITHOUT MY","paddle":"FAR WITHOUT MY"},
-    {"box":[482,15804,758,15850],"mlKit":"COMPANIONS","paddle":"COMPANIONS."}
+    {"box":[196,15288,444,15332],"mlKit":"OMAY BE THE","paddle":"I MAY BE THE","confidence":0.95600677,"second":"I MAY BETHE"},
+    {"box":[144,15335,499,15383],"mlKit":"HERO, BUTO DIDNT","paddle":"HERO, BUT I DIONT","confidence":0.92190737,"second":"HERO, BUTI DIDN'T"},
+    {"box":[128,15382,534,15430],"mlKit":"BEAT THEDEMON KING","paddle":"BEAT THE DEMON KING","confidence":0.9899677,"second":"BEAT THE DEMON KING"},
+    {"box":[200,15428,440,15480],"mlKit":"ON MY OWN,","paddle":"ON MY OWN.","confidence":0.9441966,"second":"ON MY OWN."},
+    {"box":[520,15646,726,15700],"mlKit":"OCOULON T","paddle":"I COULON'T","confidence":0.8891062,"second":"ICOULDN'T"},
+    {"box":[430,15703,810,15750],"mlKit":"HAVE MADE UT THIS","paddle":"HAVE MADE IT THIS","confidence":0.998813,"second":"HAVE MADE IT THIS"},
+    {"box":[447,15753,795,15804],"mlKit":"FAR WITHOUT MY","paddle":"FAR WITHOUT MY","confidence":0.96566755,"second":"FAR WITHOUT MY"},
+    {"box":[482,15804,758,15850],"mlKit":"COMPANIONS","paddle":"COMPANIONS.","confidence":0.9972969,"second":"COMPANIONS."}
   ],
   "deduped": [0,1,2,3,4,5,6,7],
   "clusters": [

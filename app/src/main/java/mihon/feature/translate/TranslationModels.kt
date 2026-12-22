@@ -112,9 +112,13 @@ data class RecognizedBlock(
     val mlKitText: String? = null,
     /**
      * PaddleOCR's reading of the line, whether or not it replaced ML Kit's in
-     * [text] (`OcrText.prefersPaddleReading`). Only the fixtures use it.
+     * [text] (`OcrText.chosenReading`). Only the fixtures use it.
      */
     val paddleText: String? = null,
+    /** How sure PaddleOCR was of [paddleText]. Only the fixtures use it. */
+    val paddleConfidence: Float? = null,
+    /** OpenOCRv2's reading, when PaddleOCR's was doubtful (`OcrText.isDoubtful`). Only the fixtures use it. */
+    val secondText: String? = null,
     /** See [TranslatedBlock.bubble]. */
     val bubble: BubbleShape? = null,
     /** See [TranslatedBlock.margin]. */

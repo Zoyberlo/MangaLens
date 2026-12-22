@@ -27,6 +27,9 @@ class EnglishLexicon(private val context: Context) {
     /** True when [word] is (probably) an English word; false is certain. */
     fun contains(word: String): Boolean = filter?.contains(word) == true
 
+    /** False when the word list did not load, and [contains] knows nothing. */
+    val isAvailable: Boolean get() = filter != null
+
     /** Builds the filter off the critical path; safe to call repeatedly. */
     fun preload() {
         filter

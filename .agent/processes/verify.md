@@ -47,6 +47,15 @@ system `java` is 17, see [`context/pitfalls.md`](../context/pitfalls.md)):
   variation stays out of the comparison.
   `-PtranslationLive=<provider>` picks another provider once one exists (Google
   only so far).
+- **Recognition.** Changed a line recognizer, its crop or its decoding? Bump
+  `CtcDecoder.READINGS_VERSION` and read the page images again with the app's
+  models, in the same commit; the report then gives the blocks read right by
+  one and by both readers, and names each that changed. It needs the local page
+  images; the desktop ONNX Runtime is downloaded for this run only.
+
+  ```powershell
+  .\gradlew.bat --init-script app/src/test/translation-live.init.gradle.kts -PtranslationReread :app:testDebugUnitTest --tests "mihon.feature.translate.RereadPagesTest"
+  ```
 - **Bubble detection.** Changed `BubbleDetector`? `BubblePagesTest` (in the
   second gate command) reports it against the fixtures' `bubble` marks in
   `app/build/reports/translation-bubbles.txt`, when the page images are in

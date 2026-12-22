@@ -13,7 +13,7 @@
 | Database | SQLDelight 2 + AndroidX SQLite driver (`data/` module) |
 | Images | Coil 3, `SubsamplingScaleImageView` (tachiyomiorg fork), `PhotoView` |
 | Strings | moko-resources — `MR.strings.*`, defined in `i18n/` |
-| OCR (fork) | ML Kit on-device text recognition, bundled models (latin/ja/zh/ko), which also finds the lines; PaddleOCR PP-OCRv5 English through ONNX Runtime, the default reader for English; optional cloud engines on the user's keys — see `features/translate.md` |
+| OCR (fork) | ML Kit on-device text recognition, bundled models (latin/ja/zh/ko), which also finds the lines; PaddleOCR PP-OCRv5 English through ONNX Runtime, the default reader for English, with OpenOCRv2 as a second reader for the lines it is unsure of; optional cloud engines on the user's keys — see `features/translate.md` |
 
 SDK levels live in `gradle/mihon.versions.toml`: min 26, target 36, compile 37.2.
 Library versions live in `gradle/libs.versions.toml` — **always add dependencies

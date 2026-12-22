@@ -18,6 +18,9 @@ Terms that mean something specific in this repo. Ambiguous ones are marked.
 | **Bubble** (detected) | A speech bubble or closed light box `BubbleDetector` found around a line: the light area the line's background floods to, inside a dark outline. A `BubbleShape`: an outline polygon and an **inner rectangle**, the largest upright rectangle inside it. The translation is laid out to the polygon row by row, and in the inner rectangle when that does not fit. A fixture's `bubble` mark is the hand-written truth to score it against. |
 | **Leak** | A bubble fill that ran out of an open or broken outline: it reached the region's edge, grew past its caps, or enclosed art. A leaked fill means the line is in no bubble. |
 | **Neck** | Where two bubbles drawn touching meet inside one fill. The detector cuts a fill in two where the widest path between its groups of lines is under 0.88 of the narrower group's own width. |
+| **Second reader** | OpenOCRv2, the model that reads a doubtful line again after PaddleOCR (`OpenOcrTextRecognizer`). |
+| **Doubtful line** | An English line PaddleOCR read with a confidence under 0.90 or with a word the word list does not know (`OcrText.isDoubtful`). |
+| **Read right** | The recognition score: an expected block whose lines, joined, have every word right, punctuation and case aside (`ReadingScore`). Says nothing about grouping. |
 | **Text overflow** | How many times taller a bubble's text is than the shape's inner rectangle (wider, for vertical text). Over 1.2, the text runs across the shape and it is not a bubble. |
 | **Band span** | The widest stretch inside a bubble's polygon that every row of one text line crosses (`OverlayTextFit.bandSpan`): that line's width in the row-by-row layout. |
 | **Ink between** | Between two lines outside bubbles: a chain of pixels unlike both lines' backgrounds crossing the gap from side to side (a panel border, a bubble's outline). Such lines never join. |

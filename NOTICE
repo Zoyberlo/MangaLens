@@ -54,3 +54,19 @@ also Apache License 2.0. Unmodified.
 
 Used for on-device English text recognition where the bundled ML Kit model
 misreads hand-lettered comic fonts.
+
+--------------------------------------------------------------------------------
+OpenOCRv2 text recognition model (app/src/main/assets/openocr_rec.onnx)
+
+From https://huggingface.co/Yesianrohn/OpenOCRv2-CPU (ctc/int8/recognizer.onnx),
+derived from Yesianrohn/OpenOCRv2 (https://github.com/YesianRohn/OpenOCRv2),
+Apache License 2.0. Unmodified. Its NOTICE reads: "OpenOCRv2-CPU. Derived from
+Yesianrohn/OpenOCRv2 under Apache-2.0. Base revision
+8737eab03a270d2707c0b8ae7ad62b21b55650c7. Source ONNX exports and auxiliary
+tensors from Yesianrohn/OpenOCRv2-TensorRT revision
+2fcc2def00e4787cc17690d87abbb198c6ebe3b0. Changes include CPU-specific
+quantization and selective weight packing, ONNX inference sessions, NumPy
+postprocessing, CTC and AR decoding, and page assembly."
+
+Reads again, on the device, the English lines the model above is unsure of. The
+input preparation and decoding in OpenOcrReader.kt follow the project's own.

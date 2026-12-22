@@ -27,6 +27,21 @@ class OcrLayoutTest {
         TextItem(text, line(left, top, width, height))
 
     @Nested
+    inner class LineCrop {
+
+        @Test
+        fun `a line is cut out with a letter's room at its ends, inside the page`() {
+            OcrLayout.lineCrop(line(100, 50), 830, 1300) shouldBe TextBox(89, 47, 211, 73)
+            OcrLayout.lineCrop(line(4, 1), 110, 1300) shouldBe TextBox(0, 0, 110, 24)
+        }
+
+        @Test
+        fun `a line outside the page has no crop`() {
+            OcrLayout.lineCrop(line(900, 50), 830, 1300) shouldBe null
+        }
+    }
+
+    @Nested
     inner class VerticalLettering {
 
         @Test

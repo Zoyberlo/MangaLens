@@ -8,17 +8,18 @@
   "imageWidth": 1886,
   "imageHeight": 1300,
   "selection": [0,0,1885,1300],
+  "readingsVersion": 1,
   "lines": [
-    {"box":[182,585,1709,618],"mlKit":"LOVE, THAT ANCIENITWNAR BETWEENAN AND WOMAN.NS JUST AGAME TO THIS GUY!!","paddle":"LOVE, THAT ANCIENT WAR BETWEEN MAN AND WOMAN.. IS JUST A GAME TO THIS GUY!!"},
-    {"box":[297,769,747,919],"mlKit":"IST OKAY LIKE THAT? NO, THAT'S FINE!I","paddle":null},
-    {"box":[445,790,805,914],"mlKit":"A TEENAGER WHO HAS MASTERED","paddle":null},
-    {"box":[447,819,796,942],"mlKit":"2DDATING SIMULATION GAMES","paddle":null},
-    {"box":[294,850,815,1019],"mlKit":"INASTORY ABOUT HIS STRUCGLES TO CONQUER","paddle":null},
-    {"box":[672,959,1567,1068],"mlKit":"ANGW SaRIES STARTSU","paddle":"A NEW SERIES STARTSI"},
-    {"box":[408,905,711,1014],"mlKit":"THE HEARTS OF REAL GIRLS.","paddle":null},
-    {"box":[1609,783,1726,872],"mlKit":"OADD","paddle":"LOADDAVY"},
-    {"box":[1774,1217,1832,1234],"mlKit":"FLAG. I","paddle":"FLAG.1"},
-    {"box":[1550,1250,1828,1265],"mlKit":"LOVE MAKES THE WORLD GO 'ROUND.","paddle":"LOVE MAKES THE WORLD GO 'ROUND."}
+    {"box":[182,585,1709,618],"mlKit":"LOVE, THAT ANCIENITWNAR BETWEENAN AND WOMAN.NS JUST AGAME TO THIS GUY!!","paddle":"LOVE, THAT ANCIENT WAR BETWEEN MAN AND WOMAN.. IS JUST A GAME TO THIS GUY!!","confidence":0.99652463,"second":"LOVE, THAT ANCIENT WAR BETWEEN MAN AND WOMAN... IS JUST A GAME TO THIS GUY!!"},
+    {"box":[297,769,747,919],"mlKit":"IST OKAY LIKE THAT? NO, THAT'S FINE!I","paddle":null,"confidence":null,"second":null},
+    {"box":[445,790,805,914],"mlKit":"A TEENAGER WHO HAS MASTERED","paddle":null,"confidence":null,"second":null},
+    {"box":[447,819,796,942],"mlKit":"2DDATING SIMULATION GAMES","paddle":null,"confidence":null,"second":null},
+    {"box":[294,850,815,1019],"mlKit":"INASTORY ABOUT HIS STRUCGLES TO CONQUER","paddle":null,"confidence":null,"second":null},
+    {"box":[672,959,1567,1068],"mlKit":"ANGW SaRIES STARTSU","paddle":"A NEW SERIES STARTSI","confidence":0.93920434,"second":"A NEW SERIES STARTS!!"},
+    {"box":[408,905,711,1014],"mlKit":"THE HEARTS OF REAL GIRLS.","paddle":null,"confidence":null,"second":"TOPY AEONTS OF REAL OES"},
+    {"box":[1609,783,1726,872],"mlKit":"OADD","paddle":"LOADDAVY","confidence":0.8034222,"second":"LOADBAV"},
+    {"box":[1774,1217,1832,1234],"mlKit":"FLAG. I","paddle":"FLAG.1","confidence":0.9992345,"second":"FLAG.1"},
+    {"box":[1550,1250,1828,1265],"mlKit":"LOVE MAKES THE WORLD GO 'ROUND.","paddle":"LOVE MAKES THE WORLD GO 'ROUND.","confidence":0.9779963,"second":"LOVE MAKES THE WORLD GO 'ROUND."}
   ],
   "deduped": [0,1,2,3,4,5,6,7,8,9],
   "clusters": [

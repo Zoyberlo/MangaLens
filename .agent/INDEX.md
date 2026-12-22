@@ -79,7 +79,8 @@ more than a line.
 - Which decoder supplies the pixels: `BitmapRegionDecoder` (classic) or the WebGPU reader's own — `PageImage.kt`
 - Speech bubbles found by flood fill on the region read; lines grouped by bubble, else line to line, in reading order, then filtered and capped — `BubbleDetector.kt` (`detect`), `OcrLayout.kt` (`layOut`, `cluster`, `canJoin`); spec `specs/speech-bubbles.md`
 - On-device OCR with ML Kit; a wrong-script reading retried with another model — `PageTextRecognizer.kt`, `OcrText.kt` (`fallbackLanguageFor`)
-- PaddleOCR English recognition, the default engine, and its self-test — `PaddleTextRecognizer.kt`, `PaddleSelfTest.kt`
+- PaddleOCR English recognition, the default engine, and its self-test — `PaddleTextRecognizer.kt`, `PaddleReader.kt`, `PaddleSelfTest.kt`
+- OpenOCRv2, the second reader for lines PaddleOCR is unsure of — `OpenOcrTextRecognizer.kt`, `OpenOcrReader.kt`, `OcrText.kt` (`isDoubtful`, `chosenReading`)
 - Cloud OCR on the user's own keys (Google Vision, Azure, Gemini) — `CloudTextRecognizer.kt`
 - Which engine reads, per-language overrides, fallback to on-device — `PageTranslator.kt` (`primaryEngineFor`), `TranslationModels.kt` (`OcrEngine`, `ocrOverrideFor`)
 - Re-read one block with the cloud engine (↻) — `PageTranslator.kt` (`retryBlockWithCloud`), `PageTranslationBinder.kt`

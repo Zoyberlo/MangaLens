@@ -432,6 +432,12 @@ Two switches under Settings → Translation → **Developer**, shown only when
   replaces the boxes until the page is translated again or re-entered; touches
   fall through to the page.
 
+Each line has ML Kit's reading, PaddleOCR's with its confidence, and the second
+reader's (`readingsVersion`). The phone asks the second reader only about
+doubtful lines; `RereadPagesTest` reads every line of the local page images with
+both models and stores it all, so the choice between them replays in CI and
+other rules can be tried without the images.
+
 The trace also holds what `BubbleDetector` found (`bubbleVersion`, `bubbles`,
 `bubbleOf`, `inkBetween`), so the grouping replays without the image. It is a
 cache: the replay refuses another `BubbleDetector.VERSION`, and where the page
@@ -651,11 +657,30 @@ constructor and a kept one look identical there. Run the in-app self-test
 on the **published release**, after updating through the in-app updater, every
 time (never an adb-installed release APK: `build-and-install.md`).
 
+### The second reader (`OpenOcrTextRecognizer`)
+
+OpenOCRv2 reads again the English lines PaddleOCR is unsure of
+(`OcrText.isDoubtful`): confidence under 0.90, or a word the word list does not
+know. Contractions count as known. `OcrText.chosenReading` makes the choice
+between the readings. Why and what it costs: `decisions.md`. The log says
+`Second reader: 7 of 45 lines in 541 ms, 77 ms a line`. When the model does not
+load or fails, the first reading stays.
+
+- Input: `(lines, 3, 32, width)`, RGB, `(x/255 - 0.5) / 0.5`, resized with
+  Pillow's bicubic filter to one of the model's own widths (64 to 640) whatever
+  the line's shape.
+- Output: `(lines, width / 4, 19685)` raw scores, the blank first; ASCII stands
+  at its code minus 32, the space last.
+
+Both models run in classes without Android (`PaddleReader`, `OpenOcrReader`), so
+the regression set reads its page images on the JVM with the app's code. On 56
+lines from four pages the phone and the PC read the same, letter for letter.
+`PaddleSelfTest` does not cover the second model yet.
+
 ### Not implemented: other on-device neural engines
 
-PaddleOCR PP-OCRv5 mobile and manga-ocr would both beat ML Kit *offline*, but
-each needs an ONNX Runtime dependency plus model files that are too big to
-bundle — so they need a download-and-manage story first. See
+manga-ocr would beat ML Kit on Japanese offline, but its model files are too big
+to bundle, so it needs a download-and-manage story first. See
 `context/deferred-work.md`.
 
 ## Quotas

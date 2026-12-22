@@ -24,7 +24,7 @@ class PaddleSelfTest(private val recognizer: PaddleTextRecognizer) {
         if (!recognizer.isAvailable) return Result(SAMPLE, null, engineAvailable = false)
         val bitmap = render(SAMPLE)
         val actual = try {
-            recognizer.recognize(bitmap)
+            recognizer.recognize(bitmap)?.text
         } finally {
             bitmap.recycle()
         }

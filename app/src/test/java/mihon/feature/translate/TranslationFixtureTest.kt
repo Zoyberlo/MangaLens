@@ -32,6 +32,9 @@ class TranslationFixtureTest {
                 withClue("bubble data from another detector version: rewrite it, .agent/processes/verify.md") {
                     trace.bubbleVersion shouldBe BubbleDetector.VERSION
                 }
+                withClue("readings of another recognizer version: read the images again, .agent/processes/verify.md") {
+                    trace.readingsVersion shouldBe CtcDecoder.READINGS_VERSION
+                }
                 TranslationSourceLanguage.valueOf(trace.language)
                 val lines = trace.lines.indices
                 trace.expected.flatMap { it.lines }.filterNot { it in lines }.shouldBeEmpty()
@@ -59,12 +62,13 @@ class TranslationFixtureTest {
     }
 
     @Test
-    fun `the replay refuses bubble data from another detector version`() {
+    fun `the replay refuses bubble data and readings of another version`() {
         val (_, trace) = RegressionSet.storedFixtures.first()
         shouldThrow<IllegalStateException> {
             FixtureReplay.replay(trace.copy(bubbleVersion = BubbleDetector.VERSION + 1), isWord = null)
         }
         shouldThrow<IllegalStateException> { FixtureReplay.replay(trace.copy(bubbleVersion = null), isWord = null) }
+        shouldThrow<IllegalStateException> { FixtureReplay.replay(trace.copy(readingsVersion = null), isWord = null) }
     }
 
     @Test
@@ -75,7 +79,8 @@ class TranslationFixtureTest {
             "pages" + fixtures.map { it.first }.filterNot { it in recomputed }
                 .takeIf { it.isNotEmpty() }?.joinToString(prefix = "; stored data on ", postfix = " (no image)")
                 .orEmpty() + "\n\n"
-        val report = source + FixtureReplay.report(pages) + "\n" + translationReport(pages)
+        val report = source + FixtureReplay.report(pages) + "\n" +
+            ReadingScore.report(fixtures, RegressionSet.words::contains) + "\n" + translationReport(pages)
         println(report)
         File("build/reports").apply { mkdirs() }.resolve("translation-fixtures.txt").writeText(report)
         val unexpected = pages.flatMap { page -> page.unexpected.map { "${page.name} block ${it.index + 1}" } }

@@ -49,7 +49,7 @@ class PaddleTextRecognizerTest {
     @Test
     fun readsPlainText() {
         val text = "HUNTER"
-        assertEquals(text, recognizer.recognize(render(text, Typeface.DEFAULT)))
+        assertEquals(text, recognizer.recognize(render(text, Typeface.DEFAULT))?.text)
     }
 
     @Test
@@ -57,13 +57,13 @@ class PaddleTextRecognizerTest {
         // The bubble ML Kit turned into "YOU COULVE duST VEARNED SWOLDS-
         // MANSHEP INSTEAD", apostrophe and all
         val text = "YOU COULD'VE JUST LEARNED SWORDSMANSHIP INSTEAD"
-        assertEquals(text, recognizer.recognize(render(text, Typeface.SERIF)))
+        assertEquals(text, recognizer.recognize(render(text, Typeface.SERIF))?.text)
     }
 
     @Test
     fun readsLowercaseAndMixedCase() {
         val text = "You could have learned this instead"
-        assertEquals(text, recognizer.recognize(render(text, Typeface.DEFAULT)))
+        assertEquals(text, recognizer.recognize(render(text, Typeface.DEFAULT))?.text)
     }
 
     @Test

@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import mihon.feature.translate.BubbleDetector
 import mihon.feature.translate.BubbleShape
+import mihon.feature.translate.CtcDecoder
 import mihon.feature.translate.OcrText
 import mihon.feature.translate.PageInk
 import mihon.feature.translate.TextBox
@@ -36,6 +37,13 @@ data class TranslationTrace(
     val imageWidth: Int,
     val imageHeight: Int,
     val selection: List<Int>,
+    /**
+     * The `CtcDecoder.READINGS_VERSION` that read [lines]; null from before
+     * readings had one. Like the bubble data they are a cache, here of the line
+     * recognizers: the replay refuses another version, and they are read again
+     * from the page images (`-PtranslationReread`) when a recognizer changes.
+     */
+    val readingsVersion: Int? = null,
     val lines: List<TraceLine>,
     /** The lines `OcrLayout.dedupeIndices` kept, in order. */
     val deduped: List<Int>,
@@ -84,17 +92,36 @@ data class TranslationTrace(
     }
 }
 
-/** One line as recognition returned it: ML Kit's box and reading, and PaddleOCR's where it read the line. */
+/**
+ * One line as recognition returned it: ML Kit's box and reading, PaddleOCR's
+ * where it read the line, with its [confidence], and the [second] reader's.
+ * The phone asks that one only about a doubtful line; a fixture read again from
+ * its page image (`RereadPagesTest`) has it for every line, so another rule
+ * for what is doubtful can be tried on the set.
+ */
 @Serializable
-data class TraceLine(val box: List<Int>, val mlKit: String, val paddle: String? = null) {
+data class TraceLine(
+    val box: List<Int>,
+    val mlKit: String,
+    val paddle: String? = null,
+    val confidence: Float? = null,
+    val second: String? = null,
+) {
     /**
-     * What the pipeline went on with: the same choice the app makes, so a
-     * fixture captured before a change to it replays the new rule.
+     * What the pipeline goes on with: the same choice the app makes, so a
+     * change to a rule replays on every fixture. [isWord] as in
+     * `OcrText.isDoubtful`; with [secondReader] false, as before there was one.
      */
-    val text: String get() = paddle
-        ?.takeIf { OcrText.prefersPaddleReading(mlKit, it, box[2] - box[0], box[3] - box[1]) }
-        ?.let { OcrText.withCapitalsOf(mlKit, it) }
-        ?: mlKit
+    fun text(isWord: ((String) -> Boolean)?, secondReader: Boolean = true): String {
+        val width = box[2] - box[0]
+        val height = box[3] - box[1]
+        return OcrText.chosenReading(mlKit, paddle, second.takeIf { secondReader && isDoubtful(isWord) }, width, height)
+    }
+
+    /** Whether the second reader is asked about this line. */
+    fun isDoubtful(isWord: ((String) -> Boolean)?): Boolean =
+        box[3] - box[1] < (box[2] - box[0]) * OcrText.VERTICAL_LINE_ASPECT &&
+            paddle != null && confidence != null && OcrText.isDoubtful(paddle, confidence, isWord)
 }
 
 /**
@@ -209,6 +236,7 @@ class TraceRecorder(private val page: String, private val title: String) {
             imageWidth = imageWidth,
             imageHeight = imageHeight,
             selection = selection.toTrace(),
+            readingsVersion = CtcDecoder.READINGS_VERSION,
             lines = lines,
             deduped = deduped,
             clusters = clusters.toList(),

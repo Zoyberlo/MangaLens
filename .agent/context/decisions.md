@@ -186,6 +186,33 @@ junk: "SDANGER" → "DANGER"), so a higher cut would lose good readings.
 that ratio PaddleOCR more often fixes ML Kit. `TraceLine.text` applies the same
 rule, so old fixtures replay it: keep them one function.
 
+## A second model reads the lines the first is unsure of
+
+**What:** OpenOCRv2 (CTC, int8, `openocr_rec.onnx`) reads an English line
+again when PaddleOCR's confidence is under 0.90 or it read a word the word list
+does not know (`OcrText.isDoubtful`). Its reading replaces the first by the same
+length rule. Up to 8 lines go through together.
+**Why:** on the regression set's 191 blocks PaddleOCR reads 149 with every word
+right, OpenOCRv2 on every line 166, and the two together 166 while OpenOCRv2
+reads only a quarter of the lines (2026-12-22, the app's own code on the page
+images; the other models measured are in `deferred-work.md`). It takes several
+times as long per line, so it does not read them all.
+**Cost** on the MI 9, debug build, medians: 0.3 to 0.5 s more a page on *World
+God*, 1.2 s on *Kaze* p08, where 25 of 43 lines are doubtful; 20 MB of APK; about
+130 MB of memory once a page is translated.
+- The model loads when a page's reading starts, beside PaddleOCR, not in the
+  reader's warm-up: someone who never translates does not pay for it.
+- The answer is held to English characters before the best is picked. The model
+  knows 19,685, and a doubtful letter would come out as a look-alike.
+- The resize copies Pillow's bicubic filter to the bit (`LinePixels`): the model
+  was measured on it. `Bitmap.scale` skips pixels when it shrinks.
+- The int8 model scales its numbers by the whole batch, so a line can read a
+  little differently with other neighbours (5 of 638). One line at a time gave
+  the same 166 and took up to a third longer.
+**Don't:** let unmasked characters in, or read the scores through
+`OnnxTensor.value`: a batch has 20 MB of them, and the pinned buffer is there to
+avoid two copies. Don't trust the 0.90: it was picked on the set it is scored on.
+
 ## A letter either recognizer read as a capital is a capital
 
 **What:** when PaddleOCR's reading replaces ML Kit's and both have the same

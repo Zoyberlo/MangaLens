@@ -107,6 +107,32 @@ object OcrLayout {
     }
 
     /**
+     * What of the page is cut out around [line] for the line recognizers, in a
+     * [width] × [height] image; null when nothing is left.
+     *
+     * ML Kit's box hugs the glyphs it found, and the recognizer is handed
+     * exactly that, so a box a few pixels tight costs a whole letter: "SAID
+     * SHE" came back as "AID SHE", with the S still visible on the page beside
+     * the overlay. The pixels were never in the image the model was given.
+     *
+     * Sideways is where it matters, because that is where a line begins and
+     * ends, and where the detector clips a letter, it clips a whole one, so the
+     * margin must be letter-sized: 12% of the height recovered only a sliver
+     * of a clipped S, which the model then read as P. Vertically the margin
+     * stays small so it cannot drag in the line above.
+     */
+    fun lineCrop(line: TextBox, width: Int, height: Int): TextBox? {
+        val sideways = (line.height * CROP_SIDE_PADDING).toInt().coerceAtLeast(MIN_CROP_PADDING_PX)
+        val vertical = (line.height * CROP_VERTICAL_PADDING).toInt().coerceAtLeast(MIN_CROP_PADDING_PX)
+        return TextBox(
+            (line.left - sideways).coerceAtLeast(0),
+            (line.top - vertical).coerceAtLeast(0),
+            (line.right + sideways).coerceAtMost(width),
+            (line.bottom + vertical).coerceAtMost(height),
+        ).takeIf { it.width > 0 && it.height > 0 }
+    }
+
+    /**
      * Whether [lines] are lettering set vertically: each stands on its side, at
      * least [OcrText.VERTICAL_LINE_ASPECT] times taller than wide, and holds a
      * few letters. One letter or a "!" can be that narrow too; a word laid
@@ -322,6 +348,13 @@ object OcrLayout {
 
     /** Stacked lines further apart than this many lines are two blocks. */
     const val VERTICAL_GAP_RATIO = 0.9f
+
+    // Around a line's crop, as shares of its height. Comic capitals are roughly
+    // 0.6 of their height wide, so the sideways margin fits about one whole
+    // letter: the unit the detector clips in
+    private const val CROP_SIDE_PADDING = 0.55f
+    private const val CROP_VERTICAL_PADDING = 0.12f
+    private const val MIN_CROP_PADDING_PX = 3
 
     /** A line on its side holds at least this many letters or digits to count as vertical lettering. */
     private const val MIN_VERTICAL_LETTERS = 3
