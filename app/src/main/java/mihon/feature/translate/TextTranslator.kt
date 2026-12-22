@@ -40,6 +40,7 @@ class TextTranslator(
     private val networkHelper: NetworkHelper,
     private val json: Json,
     private val translationPreferences: TranslationPreferences,
+    private val lexicon: EnglishLexicon,
     quotaNotifier: QuotaNotifier,
 ) {
 
@@ -129,13 +130,16 @@ class TextTranslator(
         },
     )
 
+    /** [text] as every provider gets it, and as the caches know it. */
+    private fun asSent(text: String) = OcrText.normalizeForTranslation(text, lexicon::isCommon)
+
     /**
      * [context] is optional surrounding text (the other bubbles of the page);
      * only DeepL consumes it, but callers may always pass it. It is not part
      * of the cache key.
      */
     suspend fun translate(text: String, from: String, to: String, context: String? = null): String? {
-        val trimmed = OcrText.normalizeForTranslation(text)
+        val trimmed = asSent(text)
         if (trimmed.isEmpty() || from == to) return null
         val key = cacheKey(trimmed, from, to)
         cached(key, trimmed)?.let { return it }
@@ -164,7 +168,7 @@ class TextTranslator(
         context: String? = null,
         onEach: suspend (index: Int, translation: String?) -> Unit,
     ) = coroutineScope {
-        val trimmed = texts.map(OcrText::normalizeForTranslation)
+        val trimmed = texts.map(::asSent)
         val waiting = mutableListOf<Int>()
         trimmed.forEachIndexed { index, text ->
             if (text.isEmpty() || from == to) {
@@ -318,7 +322,7 @@ class TextTranslator(
         val variants = mutableListOf<String>()
         translate(text, from, to)?.let { variants += it }
         try {
-            val body = googleGet(OcrText.normalizeForTranslation(text), from, to, "bd")
+            val body = googleGet(asSent(text), from, to, "bd")
             if (body == null) {
                 logcat(LogPriority.WARN) { "Variant lookup failed: HTTP 429, every Google client resting" }
             } else {

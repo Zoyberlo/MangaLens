@@ -206,7 +206,7 @@ object OcrLayout {
 
     /** Whether the lower of two lines starts a translator's note, "SFX: DORO": it goes on with no line above it. */
     private fun startsNote(a: TextItem, b: TextItem): Boolean =
-        SOUND_NOTE.containsMatchIn((if (a.box.top > b.box.top) a else b).text)
+        EnglishText.SOUND_NOTE.containsMatchIn((if (a.box.top > b.box.top) a else b).text)
 
     /** Whether two lines lean so differently that they are not one text: a number on a sign, and speech. */
     private fun leanApart(a: TextItem, b: TextItem): Boolean {
@@ -590,7 +590,4 @@ object OcrLayout {
     // direction for every column, whatever ML Kit's corners say. The owner's
     // call, 2026-12-22
     private const val VERTICAL_TURN = -90f
-
-    // Each of the 45 in the test pages is a text of its own
-    private val SOUND_NOTE = Regex("^SFX ?:", RegexOption.IGNORE_CASE)
 }

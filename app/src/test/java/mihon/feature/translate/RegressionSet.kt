@@ -96,10 +96,13 @@ object RegressionSet {
 
     val words: WordFilter by lazy { wordList(EnglishLexicon.ASSET) }
 
+    /** The everyday words: what the text sent to a translator is tidied by. */
+    val commonWords: WordFilter by lazy { wordList(EnglishLexicon.COMMON_ASSET, EnglishLexicon::commonWords) }
+
     /** What a word costs a reading, by the app's own lists. */
     val costs: WordCosts by lazy {
         WordCosts(
-            common = wordList(EnglishLexicon.COMMON_ASSET, EnglishLexicon::commonWords)::contains,
+            common = commonWords::contains,
             listed = words::contains,
             frequent = wordList(EnglishLexicon.COMMON_ASSET, EnglishLexicon::frequentWords)::contains,
             startsCommon = { part ->
@@ -107,6 +110,9 @@ object RegressionSet {
             },
         )
     }
+
+    /** [text] as the app sends it to a translator. */
+    fun asSent(text: String) = OcrText.normalizeForTranslation(text, commonWords::contains)
 
     private fun wordList(asset: String, words: (Sequence<String>) -> Sequence<String> = { it }): WordFilter =
         File("src/main/assets/$asset").bufferedReader().useLines { WordFilter.build(words(it)) }

@@ -8,7 +8,7 @@
   "imageWidth": 840,
   "imageHeight": 1200,
   "selection": [0,0,840,1200],
-  "readingsVersion": 7,
+  "readingsVersion": 8,
   "lines": [
     {"box":[164,266,226,302],"mlKit":"LOSE,","paddle":"LOSE,","confidence":0.9944581,"read":"LOSE,"},
     {"box":[120,486,265,525],"mlKit":"WEL AIM","paddle":"WELL AIM","confidence":0.9523875,"second":"WE'LL AIM","read":"WE'LL AIM","wide":[120,486,280,525]},
@@ -32,7 +32,7 @@
     {"lines":[4,5],"box":[576,348,745,392],"text":"CHAPTER 6 THE-STRAY DOG","repaired":null,"confident":true,"translation":"Розділ 6 бродяча собака","dropped":null},
     {"lines":[6,7,8,9,10,11,12],"box":[526,1030,764,1172],"text":"ANATA NO M OTOKARE MOTOKARE.XYZ RAWS:DAS REDRAWS:VELOSIPED CLEANS:BAGANLEE PROOF: REVERSINATOR","repaired":null,"confident":false,"translation":"Anata no m otokare motokare.Xyz Рави: das Перемальовки: velosiped Кліни: baganlee Коректура: reversinator","dropped":null}
   ],
-  "bubbleVersion": 4,
+  "bubbleVersion": 5,
   "bubbles": [
     {"outline":[189,119,214,121,229,126,242,134,256,148,267,168,270,177,275,202,277,205,277,212,282,236,283,267,279,299,270,336,262,358,255,372,238,386,243,390,257,395,267,402,282,417,290,428,289,430,93,429,102,416,120,400,139,389,150,385,155,386,158,383,146,370,133,349,125,331,116,302,111,270,110,251,110,221,114,197,128,163,139,147,150,136,165,126,178,121],"inner":[137,158,263,357]}
   ],

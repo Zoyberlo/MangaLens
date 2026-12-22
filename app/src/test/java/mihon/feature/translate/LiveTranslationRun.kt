@@ -40,7 +40,7 @@ class LiveTranslationRun {
             }
             val texts = FixtureReplay.replay(trace, RegressionSet.words::contains)
                 .filter { it.dropped == null || it.dropped !in FixtureReplay.LAYOUT_SKIPS }
-                .map { OcrText.normalizeForTranslation(it.text) }
+                .map { RegressionSet.asSent(it.text) }
                 .filter { it.isNotEmpty() }
                 .distinct()
                 .minus(known?.of(provider, from, RegressionSet.TARGET)?.keys.orEmpty())

@@ -593,7 +593,13 @@ class PageTranslator(
 
         val result = try {
             when (engine) {
-                OcrEngine.ON_DEVICE_PADDLE -> recognizeWithPaddle(bitmap, decoded, upscale, language)
+                OcrEngine.ON_DEVICE_PADDLE -> recognizeWithPaddle(
+                    bitmap,
+                    decoded,
+                    upscale,
+                    language,
+                    withDetector = RegionReader.helpsOn(image.width, image.height),
+                )
                 else -> {
                     val read = cloudRecognizer.recognize(engine, bitmap, language)
                         ?.takeIf { it.isNotEmpty() }
@@ -651,11 +657,13 @@ class PageTranslator(
         source: android.graphics.Bitmap,
         upscale: Float,
         language: TranslationSourceLanguage,
+        withDetector: Boolean,
     ): RecognitionResult = coroutineScope {
         val began = System.nanoTime()
         val page = source.toPixels()
         fun sinceBegan() = (System.nanoTime() - began) / 1_000_000
         val regions = async(Dispatchers.Default) {
+            if (!withDetector) return@async emptyList()
             detector.find(page).also {
                 logcat(LogPriority.DEBUG) { "Detector: ${it.size} regions after ${sinceBegan()} ms" }
             }

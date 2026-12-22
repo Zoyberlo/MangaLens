@@ -216,7 +216,10 @@ stayed within 3 blocks and 2 lines.
   a piece of the page it can make nothing of, a line about to be read again wider.
   Of 122 such lines ML Kit agreed on, the second changed no word; of 48 sure rows it
   changed 4, two of them for the worse. Under 98.5% it still repairs spaces and "l"
-  for "I" (6 of 75), so don't lower it.
+  for "I" (6 of 75), so don't lower it. A line with an unknown word that falls into
+  frequent ones ("GOHOME") is asked about however sure PaddleOCR is: both
+  models read it as one word, and only the vote, which needs both, puts the space
+  back. Six letters or more: shorter names fall apart by chance ("HO WE").
 - **A new row has to prove it is text** (`RowSearch.accepts`): 85% sure, or 60%
   when both models read the same words; no unknown word and a common one. One
   letter alone counts only between two lines and only as "I" or "A".
@@ -295,11 +298,12 @@ effects for words. The tiny official one adds 15 at half the time.
 - **A scrap is cut out as its region leans,** and the row's box ends where the
   region's letters do. As wide as the lines round it, the box took a piece of the
   bubble's outline, and the bubble lost its shape (DEF-24).
-- **Nothing is enlarged for it** (`RegionReader`), and a band of a long strip goes in
-  whole. Scaled up to 1280 px of height, a few lines selected by hand took 0.9 s, as
-  long as a page, and found nothing more; now 0.1 s.
-- **On long strips it has added nothing so far** (15 strips, 462 lines). It stays on
-  there for 0 to 0.4 s a strip; that is the first thing to drop if strips get slow.
+- **Nothing is enlarged for it** (`RegionReader`). Scaled up to 1280 px of height, a
+  few lines selected by hand took 0.9 s, as long as a page, and found nothing more;
+  now 0.1 s.
+- **It is not asked about long strips** (`RegionReader.helpsOn`: an image over twice as
+  high as wide). On 15 strips with 462 lines it added none, and on others only two
+  false ones: Korean sound effects read as "of" and "Of". It cost up to 0.4 s a strip.
 - **Regions are read after the widening** (`MissedInk`), or a word a line was about
   to take in becomes a line of its own.
 - **No old rule is gone yet.** Of the rows the ink search used to add, the detector
@@ -335,12 +339,38 @@ don't line up.
 
 ## All-caps text is converted to sentence case before translating
 
-**What:** `TextTranslator.normalizeForTranslation()`.
+**What:** `OcrText.normalizeForTranslation()`.
 **Why:** Comic lettering is all-caps, and every machine-translation backend degrades
 badly on it — words get dropped or invented. Sentence case fixed a translation that
 had lost an adjective and produced a non-word.
 **Don't:** Remove it, and keep the standalone-"I" re-capitalization: lowercasing
 English "I" is a real quality loss.
+
+## Names get their capitals back, and some hyphens at a line's end stay
+
+**What** (2026-12-22, `EnglishText`): in text turned to sentence case, a word gets a
+capital if an honorific follows its hyphen or if it is likely a name: three letters
+or more, not in `common_words.txt`, not two of its words together, not a long one
+with a slip in it. A hyphen at a line's end stays before an honorific, in a stutter
+and between two common words; the rest are joined as before. Two pieces with no
+hyphen read between them ("YESTER DAY") are joined if the whole is a common word and
+one of them is not.
+**Why:** a name in lower case is translated as a word or not at all ("elsesa de lute
+irma" came back in Latin letters), and the dropped hyphen made "Haijisan" of
+"HAIJI-SAN". On 1,204 blocks of 179 pages of other titles the two rules change the
+English of 131. The set's score rose from 48.8 to 50.0 (mean of the pages).
+- **The small word list, not the big one:** `english_words.txt` holds names and junk.
+- **Known limits, accepted:** a name that is an everyday word ("Robin") stays small
+  without an honorific, and an everyday word of the story ("golem", "mana") gets a
+  capital. Google translates both all the same.
+- **"SFX: DORO" stays small:** no list knows a sound either.
+- **A dash and a hyphen look alike at a line's end.** Between two common words, a
+  second one that starts a sentence or goes on with it ("he", "but") makes it a dash.
+- **The word list may not be loaded yet:** then nothing counts as a name, or every
+  word would.
+**Don't:** give a capital to every unknown word: a misread one would be taken for a
+name and left as it is. Don't join "A- B" without asking the list, nor two pieces
+that are both words ("MAY BE"), nor one that ends a number ("5TH AT").
 
 ## Region coordinates are rescaled through `sourceWidth`
 

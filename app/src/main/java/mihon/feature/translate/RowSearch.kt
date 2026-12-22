@@ -327,7 +327,7 @@ class RowSearch(
         first == null -> Look.ASK
         first.confidence < MIN_FIRST_CONFIDENCE -> Look.DROP
         first.confidence >= WordVote.SURE && hasKnownWords(first.text, isSame = true) &&
-            !WordVote.hasStuckMark(first.text) -> Look.TAKE
+            !WordVote.hasStuckMark(first.text) && first.text.split(' ').none(costs::isGlued) -> Look.TAKE
         else -> Look.ASK
     }
 

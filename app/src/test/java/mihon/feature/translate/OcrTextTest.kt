@@ -253,47 +253,47 @@ class OcrTextTest {
 
         @Test
         fun `rejoins words broken across lines`() {
-            OcrText.normalizeForTranslation("IMPRES- SION") shouldBe "Impression"
-            OcrText.normalizeForTranslation("SWORDS-\nMANSHIP") shouldBe "Swordsmanship"
+            RegressionSet.asSent("IMPRES- SION") shouldBe "Impression"
+            RegressionSet.asSent("SWORDS-\nMANSHIP") shouldBe "Swordsmanship"
         }
 
         @Test
         fun `converts shouting to sentence case`() {
-            OcrText.normalizeForTranslation("YOU COULD HAVE LEARNED THIS") shouldBe "You could have learned this"
+            RegressionSet.asSent("YOU COULD HAVE LEARNED THIS") shouldBe "You could have learned this"
         }
 
         @Test
         fun `starts a new sentence after terminal punctuation`() {
-            OcrText.normalizeForTranslation("WHAT IS THIS? I DO NOT KNOW.") shouldBe "What is this? I do not know."
+            RegressionSet.asSent("WHAT IS THIS? I DO NOT KNOW.") shouldBe "What is this? I do not know."
         }
 
         @Test
         fun `keeps standalone I capitalized`() {
-            OcrText.normalizeForTranslation("WHY WOULD I DO THAT") shouldBe "Why would I do that"
+            RegressionSet.asSent("WHY WOULD I DO THAT") shouldBe "Why would I do that"
         }
 
         @Test
         fun `leaves ordinary mixed-case text as it is`() {
             val text = "You could have learned this"
-            OcrText.normalizeForTranslation(text) shouldBe text
+            RegressionSet.asSent(text) shouldBe text
         }
 
         @Test
         fun `collapses whitespace and trims`() {
-            OcrText.normalizeForTranslation("  hello   there \n world  ") shouldBe "hello there world"
+            RegressionSet.asSent("  hello   there \n world  ") shouldBe "hello there world"
         }
 
         @Test
         fun `leaves very short shouts alone`() {
             // Under four letters there is not enough evidence of shouting, and
             // sound effects should keep their shape
-            OcrText.normalizeForTranslation("NO!") shouldBe "NO!"
+            RegressionSet.asSent("NO!") shouldBe "NO!"
         }
 
         @Test
         fun `handles empty and blank input`() {
-            OcrText.normalizeForTranslation("") shouldBe ""
-            OcrText.normalizeForTranslation("   ") shouldBe ""
+            RegressionSet.asSent("") shouldBe ""
+            RegressionSet.asSent("   ") shouldBe ""
         }
     }
 
@@ -432,8 +432,8 @@ class OcrTextTest {
         @Test
         fun `a misread case no longer keeps a bubble shouting`() {
             val read = OcrText.withCapitalsOf(other = "YOU", text = "you") + " MIGHT"
-            OcrText.normalizeForTranslation(read) shouldBe "You might"
-            OcrText.normalizeForTranslation("you MIGHT") shouldBe "you MIGHT"
+            RegressionSet.asSent(read) shouldBe "You might"
+            RegressionSet.asSent("you MIGHT") shouldBe "you MIGHT"
         }
     }
 }

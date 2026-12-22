@@ -8,7 +8,7 @@
   "imageWidth": 900,
   "imageHeight": 16000,
   "selection": [0,1455,900,3465],
-  "readingsVersion": 7,
+  "readingsVersion": 8,
   "lines": [
     {"box":[32,2552,474,2705],"mlKit":"PARRV","paddle":"PARRY","confidence":0.9998155,"second":"PARRY","read":"PARRY"},
     {"box":[228,3368,633,3543],"mlKit":"BASIC","paddle":"BASIC","confidence":0.9944814,"read":"BASIC"},
@@ -19,7 +19,7 @@
     {"lines":[0],"box":[32,2552,474,2705],"text":"PARRY","repaired":null,"confident":true,"translation":"Паррі","dropped":null},
     {"lines":[1,2],"box":[162,3368,694,3710],"text":"BASIC ATTACK","repaired":null,"confident":true,"translation":"Базова атака","dropped":null}
   ],
-  "bubbleVersion": 4,
+  "bubbleVersion": 5,
   "bubbles": [],
   "bubbleOf": [null,null,null],
   "inkBetween": [],

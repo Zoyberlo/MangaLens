@@ -110,13 +110,13 @@ object TranslationScore {
         val from = TranslationSourceLanguage.valueOf(trace.language).langCode
         val translations = store.of(provider, from, RegressionSet.TARGET)
         val translationOf = { text: String ->
-            translations[OcrText.normalizeForTranslation(text)]?.takeUnless { OcrText.isLetterlessAnswer(text, it) }
+            translations[RegressionSet.asSent(text)]?.takeUnless { OcrText.isLetterlessAnswer(text, it) }
         }
         var missing = 0
         val shown = FixtureReplay.replay(trace, isWord, translationOf).map { block ->
             val sent = block.dropped == null || block.dropped !in FixtureReplay.LAYOUT_SKIPS
             val translation = if (sent) translationOf(block.text) else null
-            if (sent && translation == null && OcrText.normalizeForTranslation(block.text).isNotEmpty()) missing++
+            if (sent && translation == null && RegressionSet.asSent(block.text).isNotEmpty()) missing++
             Shown(block.lines, block.text, translation.takeIf { block.dropped == null })
         }
         shown to missing

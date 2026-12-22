@@ -112,8 +112,12 @@ The steps of `detect`:
 - give a line with no fill of its own to the solid enclosing its centre;
 - split joined bubbles with a 3-4 chamfer distance transform and a widest-path
   union-find;
-- erode by 2 px, keep the largest piece, trace its outline (Moore) and simplify
-  it (Douglas-Peucker, 1 px);
+- erode by 2 px and keep the largest piece;
+- take in the letters of its own lines that touch the bubble's outline: the fill
+  goes round them, and they would stay on the page beside the translation. Only
+  pixels with the piece above and below them, at least a quarter of the line's box,
+  and mostly light (a drawing in the way is dark);
+- trace the outline (Moore) and simplify it (Douglas-Peucker, 1 px);
 - take the largest rectangle of the mask (histogram stack);
 - test the ink between line pairs outside bubbles: a chain of pixels unlike the
   lines' backgrounds crossing the facing gap.

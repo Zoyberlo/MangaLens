@@ -55,6 +55,10 @@ class WordCosts(
         return found
     }
 
+    /** Whether [token] is no word anybody knows well, but likely frequent ones without their spaces: "GOHOME". */
+    fun isGlued(token: String): Boolean =
+        token.count(Char::isLetter) >= MIN_GLUED && of(token) > 0 && splits(token).isNotEmpty()
+
     private fun standsAlone(word: String) = when {
         word.length == 1 -> word == "i" || word == "a"
         '\'' in word -> word in SPLIT_CONTRACTIONS
@@ -87,6 +91,10 @@ class WordCosts(
         private val NUMBER = Regex("\\d+(st|nd|rd|th|s|cm|kg|km|m|d|x)?")
         private val SINGLE_LETTER_WORDS = setOf("a", "i", "o")
         private const val MAX_SPLIT = 4
+
+        // Shorter ones fall into words by chance: "HOWE" is "HO WE"
+        private const val MIN_GLUED = 6
+
         private val SPLIT_CONTRACTIONS = setOf(
             "i'm", "i'll", "i've", "i'd", "it's", "don't", "can't", "that's", "you're", "he's", "she's", "what's",
             "let's", "won't", "didn't", "isn't",
@@ -112,13 +120,14 @@ class WordVote(private val costs: WordCosts) {
     /**
      * Whether PaddleOCR's reading, [first], needs the second recognizer: ML Kit
      * read other words, or it holds a mark stuck between two ("AS.WELL?"), which
-     * the translator takes for a sentence's end, or a word that is not common and
-     * is not quite sure of it. Of the 122 lines it was sure of on 85 pages the
-     * second changed not one word, and it takes ten times as long.
+     * the translator takes for a sentence's end, or two words without their space,
+     * or a word that is not common and is not quite sure of it. Of the 122 lines it
+     * was sure of on 85 pages the second changed not one word, and it takes ten
+     * times as long.
      */
     fun needsSecond(first: LineReading, mlKit: String): Boolean =
         ReadWords.of(first.text) != ReadWords.of(mlKit) || hasStuckMark(first.text) ||
-            (first.confidence < SURE && first.text.split(' ').any { costs.of(it) > 0 })
+            first.text.split(' ').any { costs.isGlued(it) || (first.confidence < SURE && costs.of(it) > 0) }
 
     /** The line's text, out of both recognizers' scores and ML Kit's reading. */
     fun decide(first: LineScores, second: LineScores, mlKit: String): String {

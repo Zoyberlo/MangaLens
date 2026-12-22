@@ -131,7 +131,7 @@ object BubbleDetector {
      * the replay refuses another; rewrite them from the page images in the
      * same commit (`processes/verify.md`).
      */
-    const val VERSION = 4
+    const val VERSION = 5
 
     fun detect(luma: Luma, lines: List<TextBox>): PageInk = analyze(luma, lines).ink
 
@@ -213,7 +213,7 @@ object BubbleDetector {
             val solid = solids.getValue(id)
             val distance = distanceToOutline(solid.mask, solid.width, solid.height)
             for (lobe in lobes(solid, distance, held, lines, luma)) {
-                val shape = shapeOf(lobe.mask, distance, solid, luma) ?: continue
+                val shape = shapeOf(lobe.mask, distance, solid, luma, lobe.lines.map(lines::get)) ?: continue
                 // Lettering is centred in its bubble; text off to one side lies on a panel's background
                 val text = lobe.lines.map(lines::get).reduce(TextBox::union)
                 val box = shape.box
@@ -688,16 +688,26 @@ object BubbleDetector {
      * A bubble's shape from its pixels: pulled in by [ERODE_PX] so the
      * bubble's outline stays visible, kept to its largest piece, traced round
      * and simplified to within a pixel; and the largest upright rectangle
-     * inside it. Null when nothing is left.
+     * inside it. Null when nothing is left. [lines] are those it holds.
      */
-    private fun shapeOf(mask: BooleanArray, distance: IntArray, solid: Solid, luma: Luma): BubbleShape? {
+    private fun shapeOf(
+        mask: BooleanArray,
+        distance: IntArray,
+        solid: Solid,
+        luma: Luma,
+        lines: List<TextBox>,
+    ): BubbleShape? {
         val width = solid.width
         val height = solid.height
         val inside = BooleanArray(width * height) { mask[it] && distance[it] > ERODE_PX * 3 }
         val piece = Masks.largestPiece(inside, width, height) ?: return null
-        val inner = Masks.largestRectangle(piece, width, height) ?: return null
         val originX = solid.left + luma.left
         val originY = solid.top + luma.top
+        lines.forEach { line ->
+            val box = TextBox(line.left - originX, line.top - originY, line.right - originX, line.bottom - originY)
+            takeIn(piece, width, height, box, luma, originX, originY)
+        }
+        val inner = Masks.largestRectangle(piece, width, height) ?: return null
         val outline = Masks.simplify(Masks.trace(piece, width, height), width, OUTLINE_TOLERANCE)
             .flatMap { listOf(it % width + originX, it / width + originY) }
         if (outline.size < 6) return null
@@ -705,6 +715,35 @@ object BubbleDetector {
             outline,
             TextBox(inner.left + originX, inner.top + originY, inner.right + originX, inner.bottom + originY),
         )
+    }
+
+    /**
+     * Takes into [piece] the letters of its own line [box] that touch the
+     * bubble's outline: they are one with it, so the fill goes round them as it
+     * goes round art, and they would stay on the page beside the translation.
+     * Only where the shape goes on above and below them, for a good part of the
+     * line, and on a light ground: a drawing in the way is mostly dark.
+     */
+    private fun takeIn(
+        piece: BooleanArray,
+        width: Int,
+        height: Int,
+        box: TextBox,
+        luma: Luma,
+        originX: Int,
+        originY: Int,
+    ) {
+        val rows = maxOf(box.top, 0) until minOf(box.bottom, height)
+        val missed = mutableListOf<Int>()
+        for (x in maxOf(box.left, 0) until minOf(box.right, width)) {
+            if (rows.all { piece[it * width + x] }) continue
+            val first = (0 until height).firstOrNull { piece[it * width + x] } ?: continue
+            val last = (height - 1 downTo 0).first { piece[it * width + x] }
+            rows.filter { it in first..last && !piece[it * width + x] }.mapTo(missed) { it * width + x }
+        }
+        if (missed.size < MIN_TAKEN_IN * box.width * box.height) return
+        val light = missed.count { luma.at(it % width + originX, it / width + originY) >= LIGHT }
+        if (light * 2 > missed.size) missed.forEach { piece[it] = true }
     }
 
     /**
@@ -878,6 +917,9 @@ object BubbleDetector {
 
     /** A line's fill must reach this share of the line's width and height around its centre: a background, not a gap beside it. */
     private const val MIN_SURROUND = 0.8
+
+    // One line of the 1,036 shapes on 202 pages is over it with a light ground, at 0.57; the next is at 0.14
+    private const val MIN_TAKEN_IN = 0.25
 
     /** Text further from its bubble's centre than this share of the bubble's size is not in a bubble. */
     const val MAX_CENTRE_OFFSET = 0.25

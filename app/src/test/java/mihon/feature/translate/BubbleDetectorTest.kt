@@ -67,6 +67,24 @@ class BubbleDetectorTest {
     }
 
     @Test
+    fun `letters that touch the outline are in the shape too`() {
+        val oval = Oval(150, 130, 24, 60)
+        val lines = listOf(TextBox(126, 110, 174, 127), TextBox(138, 133, 162, 145))
+        // Letters grown together and into the outline on the left; the bubble goes on beside them on the right
+        val grownIn = { x: Int, y: Int ->
+            if (x in 120..162 && y in 110..126 && oval.inside(x, y, 3)) {
+                if (y < 113 || y > 123 || x % 9 < 2) black else white
+            } else {
+                null
+            }
+        }
+        val ink = BubbleDetector.detect(page(ovals = listOf(oval), text = lines.drop(1), extra = grownIn), lines)
+        ink.bubbleOf shouldBe listOf(0, 0)
+        val shape = Masks.ofPolygon(ink.bubbles.single().outline, 0, 0, 300, 260)
+        (132..160).filterNot { x -> (112..124).all { y -> shape[y * 300 + x] } }.shouldBeEmpty()
+    }
+
+    @Test
     fun `text on an open page is in no bubble`() {
         val lines = listOf(TextBox(110, 112, 190, 124))
         val ink = BubbleDetector.detect(page(background = white, text = lines), lines)

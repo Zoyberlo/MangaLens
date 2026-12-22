@@ -177,11 +177,15 @@ effect `THE'`, and the page got a box with a dot.
 
 ## Text normalization (quality-critical)
 
-`TextTranslator.normalizeForTranslation()` runs before every request:
+`OcrText.normalizeForTranslation()` runs before every request:
 
-- rejoins hyphenated line breaks (`IMPRES- SION` → `IMPRESSION`),
+- rejoins words broken at a line's end (`IMPRES- SION` → `IMPRESSION`), but keeps a
+  hyphen that belongs there: `MIKA- SAN` → `MIKA-SAN`, `W- WHAT` → `W-WHAT`
+  (`EnglishText.joinBroken`); two pieces whose hyphen was not read are joined if
+  they make a common word (`YESTER DAY`),
 - collapses whitespace,
-- converts SHOUTY ALL-CAPS lettering to sentence case (>80% uppercase letters).
+- converts SHOUTY ALL-CAPS lettering to sentence case (>80% uppercase letters),
+  with capitals for "I" and for likely names (`EnglishText.withCapitals`).
   Lower-case misreadings ("you MIGHT") are put right before this: a letter any
   of the recognizers read as a capital stays one (`OcrText.withCapitalsOf`).
 
@@ -597,13 +601,13 @@ The default engine, *On-device (PaddleOCR)*, reads each line up to three times:
 
 1. ML Kit finds the lines (`PageTextRecognizer.recognizeLines`): box, corner
    points, its own reading. At the same time PP-OCRv6's small detector looks for
-   lines (`PaddleTextDetector`), to be used in step 5.
+   lines (`PaddleTextDetector`), to be used in step 5; not on a long strip.
 2. A line ML Kit cut in two is joined, and one it ran across two columns is cut
    (`LineCuts`). Each line is cut out (`OcrLayout.lineCrop`), laid flat along the corners if it
    leans by 3° or more (`Pixels.straightened`), and read by PaddleOCR.
 3. Where that differs from ML Kit's reading, or a word is not common and PaddleOCR
-   is under 98.5% sure of the line, OpenOCRv2 reads the line too and `WordVote`
-   decides word by word.
+   is under 98.5% sure of the line, or a word looks like two that lost their space,
+   OpenOCRv2 reads the line too and `WordVote` decides word by word.
 4. `MissedInk` looks for letters beside each line that its box misses. A box that
    grew past what was read is read again (OpenOCRv2 waits for that reading).
 5. `RowSearch` takes what only the detector has and reads it: a region with less
@@ -697,8 +701,8 @@ time (never an adb-installed release APK: `build-and-install.md`).
 
 - Input: `(1, 3, height, width)`, BGR, ImageNet's mean and deviation, the page
   resized bilinearly to 1280 px of height (at most 2048 of width) but never
-  enlarged, both sides multiples of 32. A page, or a band of a long strip, goes
-  in whole.
+  enlarged, both sides multiples of 32. A page goes in whole; an image over twice
+  as high as wide is not looked at (`RegionReader.helpsOn`).
 - Output: `(1, 1, height, width)`, how likely each pixel is a line's core.
   `TextRegions.decode` does what PaddleOCR's own code does: over 0.2, the smallest
   turned rectangle round each piece, a mean of 0.45 or more, grown by 1.4.

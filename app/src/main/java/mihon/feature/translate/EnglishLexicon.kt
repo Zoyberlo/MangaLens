@@ -28,7 +28,7 @@ class EnglishLexicon(private val context: Context) {
 
     /** What a word costs a line's reading, by both lists. */
     val costs = WordCosts(
-        common = { common?.contains(it) == true },
+        common = ::isCommon,
         listed = ::contains,
         frequent = { frequent?.contains(it) == true },
         startsCommon = ::startsCommonWord,
@@ -44,6 +44,9 @@ class EnglishLexicon(private val context: Context) {
 
     /** True when [word] is (probably) an English word; false is certain. */
     fun contains(word: String): Boolean = filter?.contains(word) == true
+
+    /** True when [word], in lower case, is an everyday one: no name, and no garble. */
+    fun isCommon(word: String): Boolean = common?.contains(word) == true
 
     /** Builds the filter off the critical path; safe to call repeatedly. */
     fun preload() {

@@ -72,6 +72,8 @@ class WordVoteTest {
             vote.needsSecond(LineReading("GO HOWE", 0.95f), "GO HOWE") shouldBe true
             // Sure of it, and ML Kit says the same: a name
             vote.needsSecond(LineReading("GO HOWE", 0.99f), "GO HOWE") shouldBe false
+            // Sure of it as well, but the space is lost
+            vote.needsSecond(LineReading("GOHOME!", 0.99f), "GOHOME!") shouldBe true
             vote.needsSecond(LineReading("AS.WELL?", 0.95f), "AS.WELL?") shouldBe true
             vote.needsSecond(LineReading("AS... WELL?", 0.95f), "AS... WELL?") shouldBe false
         }

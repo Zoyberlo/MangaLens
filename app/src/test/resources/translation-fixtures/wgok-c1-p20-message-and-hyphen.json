@@ -8,7 +8,7 @@
   "imageWidth": 830,
   "imageHeight": 1300,
   "selection": [0,0,830,1300],
-  "readingsVersion": 7,
+  "readingsVersion": 8,
   "lines": [
     {"box":[78,410,428,433],"mlKit":"TO THE GOD OF CONQUEST","paddle":"TO THE GOD OF CONQUEST","confidence":0.9953634,"read":"TO THE GOD OF CONQUEST"},
     {"box":[116,476,656,496],"mlKit":"I HAVE HEARD RUMORS THAT YOU CAN CONQUER ANY","paddle":"I HAVE HEARD RUMORS THAT YOU CAN CONQUER ANY","confidence":0.99771017,"read":"I HAVE HEARD RUMORS THAT YOU CAN CONQUER ANY","wide":[107,476,656,496]},
@@ -55,7 +55,7 @@
     {"lines":[21],"box":[744,834,819,845],"text":"SFX: PIIIN","repaired":null,"confident":false,"translation":"Звуковий ефект: пі-і-ін","dropped":null},
     {"lines":[22,23,24,25,26],"box":[662,859,759,984],"text":"WHAT'S WITH THIS HAS THE SCENT OF PROVOCA-","repaired":null,"confident":true,"translation":"Що з цього має запах провокації-","dropped":null}
   ],
-  "bubbleVersion": 4,
+  "bubbleVersion": 5,
   "bubbles": [
     {"outline":[37,375,652,376,605,430,600,439,600,445,605,451,612,454,638,456,693,455,749,449,789,441,789,535,748,548,702,565,668,581,660,588,664,593,667,593,789,545,788,815,35,813,35,794,165,777,172,772,169,687,166,684,36,686],"inner":[172,376,601,814],"second":true},
     {"outline":[72,882,136,882,135,1083,72,1083],"inner":[72,882,136,1084]},

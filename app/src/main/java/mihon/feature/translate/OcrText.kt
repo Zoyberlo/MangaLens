@@ -220,11 +220,13 @@ object OcrText {
     /**
      * Comic lettering is typically all-caps and hard-wrapped, both of which
      * badly degrade machine translation. Rejoin hyphenated line breaks,
-     * collapse whitespace, and convert shouty text to sentence case.
+     * collapse whitespace, and convert shouty text to sentence case, names
+     * with their capitals ([EnglishText]). [isCommon]: is this lower-case word
+     * an everyday one?
      */
-    fun normalizeForTranslation(text: String): String {
-        val joined = text
-            .replace(HYPHEN_LINE_BREAK, "")
+    fun normalizeForTranslation(text: String, isCommon: (String) -> Boolean): String {
+        val english = EnglishText(isCommon)
+        val joined = english.joinBroken(text)
             .replace(WHITESPACE, " ")
             .trim()
         if (joined.isEmpty()) return joined
@@ -245,8 +247,7 @@ object OcrText {
                 c in SENTENCE_END -> startOfSentence = true
             }
         }
-        // Standalone "i" is a proper word in English and must stay capitalized
-        return builder.toString().replace(STANDALONE_I, " I ")
+        return english.withCapitals(builder.toString())
     }
 
     /**
@@ -347,8 +348,6 @@ object OcrText {
     private val SITE_ADDRESS =
         Regex("""(?i)\b[\w-]{2,}\.(?:com|net|org|xyz|gg|io|co|info|moe|site|club|online)\b""")
     private val WHITESPACE = Regex("""\s+""")
-    private val HYPHEN_LINE_BREAK = Regex("""(?<=\p{L})-\s+(?=\p{L})""")
-    private val STANDALONE_I = Regex(""" i (?=\p{L})""")
     private val SENTENCE_END = charArrayOf('.', '!', '?', '…')
 
     // Only the pairs that are genuinely ambiguous in heavy all-caps lettering.

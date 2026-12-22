@@ -89,7 +89,7 @@ more than a line.
 
 ### Translation: translating
 
-- All-caps lettering turned to sentence case before translating — `OcrText.kt` (`normalizeForTranslation`)
+- All-caps lettering turned to sentence case before translating, names with their capitals, words broken at a line's end — `OcrText.kt` (`normalizeForTranslation`), `EnglishText.kt`
 - Providers: the Auto chain (Google → Lingva → MyMemory), DeepL, dead-instance backoff — `TextTranslator.kt`
 - Google's HTTP 429: a refusing `client=` rests 10 min, the request goes to the next client — `GoogleClients.kt`, `TextTranslator.kt` (`googleGet`)
 - Translations cached in memory and on disk — `TextTranslator.kt`

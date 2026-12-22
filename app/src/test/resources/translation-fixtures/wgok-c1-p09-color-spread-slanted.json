@@ -8,7 +8,7 @@
   "imageWidth": 1886,
   "imageHeight": 1300,
   "selection": [0,0,1885,1300],
-  "readingsVersion": 7,
+  "readingsVersion": 8,
   "lines": [
     {"box":[182,585,1709,618],"mlKit":"LOVE, THAT ANCIENITWNAR BETWEENAN AND WOMAN.NS JUST AGAME TO THIS GUY!!","paddle":"LOVE, THAT ANCIENT WAR BETWEEN MAN AND WOMAN.. IS JUST A GAME TO THIS GUY!!","confidence":0.99653715,"second":"LOVE, THAT ANCIENT WAR BETWEEN MAN AND WOMAN... IS JUST A GAME TO THIS GUY!!","read":"LOVE, THAT ANCIENT WAR BETWEEN MAN AND WOMAN... IS JUST A GAME TO THIS GUY!!"},
     {"box":[297,769,747,919],"corners":[297.0,889.0,739.0,769.0,747.0,799.0,305.0,919.0],"mlKit":"IST OKAY LIKE THAT? NO, THAT'S FINE!I","paddle":"IS IT OKAY LIKE THAT? NO, THAT'S FINE!!","confidence":0.97447354,"second":"IS IT OKAY LIKE THAT? NO, THAT'S FINE!!","read":"IS IT OKAY LIKE THAT? NO, THAT'S FINE!!"},
@@ -28,7 +28,7 @@
     {"lines":[8],"box":[1774,1217,1832,1234],"text":"FLAG.1","repaired":null,"confident":true,"translation":"Прапор.1","dropped":null},
     {"lines":[9],"box":[1550,1250,1828,1265],"text":"LOVE MAKES THE WORLD GO 'ROUND.","repaired":null,"confident":true,"translation":"Любов змушує світ обертатися.","dropped":null}
   ],
-  "bubbleVersion": 4,
+  "bubbleVersion": 5,
   "bubbles": [
     {"outline":[1545,1239,1773,1239,1775,1241,1829,1241,1829,1273,1545,1273],"inner":[1545,1241,1830,1274],"second":true}
   ],

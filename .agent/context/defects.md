@@ -555,6 +555,15 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   Where the finder has no region of a row, the old width still holds.
 - **Status:** fixed, awaiting owner review.
 
+### DEF-25 — A word stays in its bubble when it touches the outline (2026-12-22)
+
+- **What:** letters that touch a bubble's outline on both sides are one with it, so
+  the bubble's shape goes round them and they are not painted out. *World God*
+  page 41 showed "RELA-" with its translation below it.
+- **Evidence:** the page on the MI 9; the only such line of 1,036 shapes on 202 pages.
+- **Fix** (2026-12-22): `BubbleDetector.takeIn` puts such letters into the shape.
+- **Status:** fixed, awaiting owner review.
+
 ### DEF-21 — Sentence case takes the capital off names (2026-12-22)
 
 - **What:** `OcrText.normalizeForTranslation` lowers every word but a
@@ -562,9 +571,10 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   irma", and Google returns "elsesa de lute irma" in Latin letters; "WHO THE
   HELL IS HAIJI" gives "хайдзі".
 - **Evidence:** *World God* page 25, *Kaze* Ch.6 page 8, on the MI 9.
-- **A fix to weigh:** keep a capital on words the dictionary doesn't know. A
-  misread word would get one too, so score it on the set.
-- **Status:** open.
+- **Fix** (2026-12-22): `EnglishText` gives likely names their capitals and keeps the
+  hyphen before "-san" and in "W-what" (`decisions.md`, "Names get their capitals
+  back"). The set's score: 48.8 → 50.0.
+- **Status:** fixed, awaiting owner review.
 
 ### DEF-16 — One junk block shows "." and holds up the whole page for ~10 s (2026-12-20)
 

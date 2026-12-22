@@ -40,6 +40,7 @@ class RereadPagesTest {
 
     /** The second finder's regions on [page], in what the app would read of it for [selection]. */
     private fun regionsOf(page: Pixels, selection: TextBox = TextBox(0, 0, page.width, page.height)): List<TextRegion> {
+        if (!RegionReader.helpsOn(page.width, page.height)) return emptyList()
         val across = maxOf((selection.width * 0.35).toInt(), 48)
         val down = maxOf((selection.height * 0.35).toInt(), 48)
         val area = TextBox(
