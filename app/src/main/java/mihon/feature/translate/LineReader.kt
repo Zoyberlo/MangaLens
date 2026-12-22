@@ -88,7 +88,15 @@ class LineReader(
             }
         }
         val ink = timed("ink") { MissedInk.find(grey, lines.map { it.box }) }
-        val (all, again) = timed("its reading") { readMissedInk(page, lines, read, leans.map { it != null }, ink) }
+        // Letters the box cuts off but the crop reached were read already: the box takes them in,
+        // or the bubble search takes them for ink and draws the shape round them
+        val whole = read.mapIndexed { index, line ->
+            ink.widened[index]
+                ?.takeIf { leans[index] == null && growthOf(line.box, it) <= OcrLayout.CROP_SIDE_PADDING }
+                ?.let { ReadLine(it, line.text, line.found, line.first, line.second) }
+                ?: line
+        }
+        val (all, again) = timed("its reading") { readMissedInk(page, lines, whole, leans.map { it != null }, ink) }
         return Result(all, doubtful.size + again, times.removeSuffix(", ").toString())
     }
 
@@ -114,8 +122,7 @@ class LineReader(
         ink: MissedInk.Found,
     ): Pair<List<ReadLine>, Int> {
         val wider = ink.widened.filter { (index, box) ->
-            val line = lines[index].box
-            !leans[index] && max(line.left - box.left, box.right - line.right) > MIN_GROWTH * line.height
+            !leans[index] && growthOf(lines[index].box, box) > MIN_GROWTH
         }.toList()
         val boxes = wider.map { it.second } + ink.rows
         if (boxes.isEmpty()) return read to 0
@@ -151,6 +158,10 @@ class LineReader(
         }
         return result to boxes.size
     }
+
+    /** How much further [wider] reaches than [box] at one end, in the box's heights. */
+    private fun growthOf(box: TextBox, wider: TextBox): Double =
+        max(box.left - wider.left, wider.right - box.right).toDouble() / box.height.coerceAtLeast(1)
 
     private fun dearest(text: String) =
         text.split(' ').filter { it.isNotEmpty() }.maxOfOrNull(costs::of) ?: Double.MAX_VALUE

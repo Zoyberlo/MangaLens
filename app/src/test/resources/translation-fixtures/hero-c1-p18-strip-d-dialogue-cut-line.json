@@ -8,13 +8,13 @@
   "imageWidth": 900,
   "imageHeight": 16000,
   "selection": [0,7280,900,9290],
-  "readingsVersion": 4,
+  "readingsVersion": 5,
   "lines": [
     {"box":[134,6577,380,6605],"mlKit":"ULLAU Urrt","paddle":"Ohau Ofp?","confidence":0.6923664,"second":"THAT OFF?","read":"THAT OFF?"},
     {"box":[381,8079,767,8143],"mlKit":"FUCK FI KNOW.","paddle":"FUCK IF I KNOW.","confidence":0.9496084,"second":"FUCK IF I KNOW.","read":"FUCK IF I KNOW."},
     {"box":[423,8147,735,8203],"mlKit":"HOW WOLULD","paddle":"HOW WOULD","confidence":0.9159481,"second":"HOW WOULD","read":"HOW WOULD"},
     {"box":[471,8210,686,8266],"mlKit":"O KNOW?","paddle":"I KNOW?","confidence":0.9266217,"second":"I KNOW?","read":"I KNOW?"},
-    {"box":[166,9229,413,9293],"mlKit":"YOU DID IT","paddle":"YOU DID IT,","confidence":0.99793386,"read":"YOU DID IT,"},
+    {"box":[166,9229,413,9293],"mlKit":"YOU DID IT","paddle":"YOU DID IT,","confidence":0.99793386,"read":"YOU DID IT,","wide":[142,9229,413,9293]},
     {"box":[208,9300,347,9352],"mlKit":"HERO.","paddle":"HERO.","confidence":0.994876,"read":"HERO."}
   ],
   "deduped": [0,1,2,3,4,5],

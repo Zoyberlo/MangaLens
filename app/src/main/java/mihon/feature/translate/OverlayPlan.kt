@@ -1,0 +1,227 @@
+package mihon.feature.translate
+
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/**
+ * A box along text that leans or runs up the page, in page pixels: the letters
+ * reach [width] along the text and [height] across it, [angle] degrees clockwise
+ * from level. The box drawn is [ends] longer at each end and [sides] taller
+ * above and below.
+ */
+data class TurnedBox(
+    val centreX: Float,
+    val centreY: Float,
+    val width: Float,
+    val height: Float,
+    val angle: Float,
+    val ends: Float,
+    val sides: Float,
+)
+
+/**
+ * Where a block goes, in page pixels: in a bubble its [outline] (x, y pairs),
+ * outside one the box round its original [text], [margin] wider, or [turned].
+ */
+class BlockPlace(val text: TextBox, val margin: Int, val outline: List<Int>? = null, val turned: TurnedBox? = null)
+
+/**
+ * The upright rectangle a block's text is laid out in, before it is turned by
+ * [angle] round its centre. Positions in it count from its top left corner.
+ * [outline]: what of it the block fills, when that is not all.
+ */
+class BlockFrame(
+    val centreX: Float,
+    val centreY: Float,
+    val width: Float,
+    val height: Float,
+    val angle: Float = 0f,
+    outline: FloatArray? = null,
+) {
+    private val along = cos(Math.toRadians(angle.toDouble())).toFloat()
+    private val down = sin(Math.toRadians(angle.toDouble())).toFloat()
+
+    /** Its corners on the page as x, y pairs, clockwise from the text's top left. */
+    val corners: FloatArray = floatArrayOf(0f, 0f, width, 0f, width, height, 0f, height).mapPoints(::toPage)
+
+    /** The edge of what the block fills, on the page. */
+    val border: FloatArray = outline ?: corners
+
+    fun toPage(x: Float, y: Float): Pair<Float, Float> {
+        val dx = x - width / 2
+        val dy = y - height / 2
+        return centreX + dx * along - dy * down to centreY + dx * down + dy * along
+    }
+
+    fun toFrame(x: Float, y: Float): Pair<Float, Float> {
+        val dx = x - centreX
+        val dy = y - centreY
+        return dx * along + dy * down + width / 2 to dy * along - dx * down + height / 2
+    }
+
+    fun toFrame(points: FloatArray): FloatArray = points.mapPoints(::toFrame)
+
+    /**
+     * The corner that is, on the page, nearest the top left (0), top right (1),
+     * bottom right (2) or bottom left (3).
+     */
+    fun cornerAt(position: Int): Pair<Float, Float> {
+        val index = (position - (angle / 90).roundToInt()).mod(4)
+        return corners[2 * index] to corners[2 * index + 1]
+    }
+
+    private inline fun FloatArray.mapPoints(change: (Float, Float) -> Pair<Float, Float>) = FloatArray(size).also {
+        for (i in indices step 2) {
+            val (x, y) = change(this[i], this[i + 1])
+            it[i] = x
+            it[i + 1] = y
+        }
+    }
+}
+
+/**
+ * One block's place in an [OverlayPlan]. [cutBy]: the blocks drawn over a part
+ * of it, whose place its text keeps out of.
+ */
+class PlannedBlock(val frame: BlockFrame, val inBubble: Boolean, val cutBy: List<Cut>) {
+
+    /** Block [index]'s [border], kept [distance] away from. */
+    class Cut(val index: Int, val border: FloatArray, val distance: Float)
+
+    /** Where the text may go. */
+    val area: FitArea by lazy {
+        val width = ceil(frame.width).toInt() + 1
+        val height = ceil(frame.height).toInt() + 1
+        val free = BooleanArray(width * height)
+        Masks.paint(free, width, height, frame.toFrame(frame.border), true)
+        for (cut in cutBy) {
+            val room = ceil(cut.distance).toInt()
+            val wide = width + 2 * room
+            val tall = height + 2 * room
+            val points = frame.toFrame(cut.border).also { for (i in it.indices) it[i] += room }
+            val taken = BooleanArray(wide * tall)
+            Masks.paint(taken, wide, tall, points, true)
+            val away = Masks.distances(taken, wide, tall, edgeCounts = false)
+            for (index in free.indices) {
+                val x = index % width + room
+                val y = index / width + room
+                if (away[y * wide + x] <= cut.distance * Masks.PIXEL) free[index] = false
+            }
+        }
+        FitArea(width, height, free)
+    }
+}
+
+/**
+ * Where a page's translations go and in which [order] they are drawn. Each text
+ * keeps out of whatever is drawn over its block, so no block hides another's.
+ *
+ * A bubble's shape is known to the pixel and a box is only its text's bounds,
+ * so a box goes under the shapes it reaches into. Not when a tenth of its text
+ * stands in one: lettering across a bubble's tail would vanish under the shape.
+ * That box goes over it, and is cut out of the shape. So is a shape inside
+ * another, a button in a window. Of two boxes the smaller one is on top.
+ */
+class OverlayPlan(val blocks: List<PlannedBlock>, val order: List<Int>) {
+
+    companion object {
+        /** For [places] on a page drawn [scale] times its own size, which all of the plan is in. */
+        fun of(places: List<BlockPlace>, scale: Float): OverlayPlan {
+            val frames = places.map { frameOf(it, scale) }
+            val shapes = places.indices.filter { places[it].outline != null }
+                .sortedByDescending { Masks.areaOf(frames[it].border) }
+            val (over, under) = places.indices.filter { places[it].outline == null }
+                .sortedByDescending { frames[it].width * frames[it].height }
+                .partition { box ->
+                    val text = frameOf(places[box].withoutMargin(), scale).border
+                    shapes.any { share(text, frames[it].border) >= MIN_SHARE_OVER }
+                }
+            val order = under + shapes + over
+            val blocks = frames.mapIndexed { index, frame ->
+                val inBubble = places[index].outline != null
+                val cutBy = order.drop(order.indexOf(index) + 1).mapNotNull { above ->
+                    val border = frames[above].border
+                    val isShape = places[above].outline != null
+                    // Two halves of one bubble only touch
+                    if (inBubble && isShape && share(border, frame.border) < MIN_SHARE_OVER) return@mapNotNull null
+                    PlannedBlock.Cut(above, border, if (isShape) DRAWN_OUTLINE_PX * scale else 0f)
+                        .takeIf { reach(frame.border, border, it.distance) }
+                }
+                PlannedBlock(frame, inBubble, cutBy)
+            }
+            return OverlayPlan(blocks, order)
+        }
+
+        private fun frameOf(place: BlockPlace, scale: Float): BlockFrame {
+            val outline = place.outline
+            val turned = place.turned
+            if (outline != null) {
+                val border = FloatArray(outline.size) { outline[it] * scale }
+                val (left, top, right, bottom) = bounds(border)
+                return BlockFrame((left + right) / 2, (top + bottom) / 2, right - left, bottom - top, outline = border)
+            }
+            if (turned != null) {
+                return BlockFrame(
+                    centreX = turned.centreX * scale,
+                    centreY = turned.centreY * scale,
+                    width = (turned.width + 2 * turned.ends) * scale,
+                    height = (turned.height + 2 * turned.sides) * scale,
+                    angle = turned.angle,
+                )
+            }
+            return frameOf(place.text, place.margin, scale)
+        }
+
+        private fun frameOf(box: TextBox, margin: Int, scale: Float) = BlockFrame(
+            centreX = (box.left + box.right) * scale / 2,
+            centreY = (box.top + box.bottom) * scale / 2,
+            width = (box.width + 2 * margin) * scale,
+            height = (box.height + 2 * margin) * scale,
+        )
+
+        private fun BlockPlace.withoutMargin() = BlockPlace(text, 0, outline, turned?.copy(ends = 0f, sides = 0f))
+
+        /** How much of the inside of [part] lies in [whole] (x, y pairs both). */
+        private fun share(part: FloatArray, whole: FloatArray): Double {
+            if (!reach(part, whole, 0f)) return 0.0
+            val (left, top, right, bottom) = bounds(part)
+            val width = ceil(right - left).toInt() + 1
+            val height = ceil(bottom - top).toInt() + 1
+            fun inside(points: FloatArray) = BooleanArray(width * height).also { mask ->
+                val moved = FloatArray(points.size) { points[it] - if (it % 2 == 0) left else top }
+                Masks.paint(mask, width, height, moved, true)
+            }
+            val ofPart = inside(part)
+            val ofWhole = inside(whole)
+            return ofPart.indices.count { ofPart[it] && ofWhole[it] }.toDouble() / ofPart.count { it }.coerceAtLeast(1)
+        }
+
+        private fun bounds(points: FloatArray): FloatArray {
+            val xs = points.filterIndexed { index, _ -> index % 2 == 0 }
+            val ys = points.filterIndexed { index, _ -> index % 2 == 1 }
+            return floatArrayOf(xs.min(), ys.min(), xs.max(), ys.max())
+        }
+
+        /** Whether the bounds of [a] and [b] come within [distance] of each other. */
+        private fun reach(a: FloatArray, b: FloatArray, distance: Float): Boolean {
+            val first = bounds(a)
+            val second = bounds(b)
+            return abs(first[0] + first[2] - second[0] - second[2]) / 2 <
+                (first[2] - first[0] + second[2] - second[0]) / 2 + distance &&
+                abs(first[1] + first[3] - second[1] - second[3]) / 2 <
+                (first[3] - first[1] + second[3] - second[1]) / 2 + distance
+        }
+
+        /** Of the 212 blocks outside bubbles on 179 pages, seven reach into a shape: six by 13% to 41%, one by 6%. */
+        private const val MIN_SHARE_OVER = 0.1
+
+        /**
+         * How far out a bubble's drawn outline reaches from its shape, in page
+         * pixels: the 2 the shape is pulled in, and a line about 4 thick.
+         */
+        const val DRAWN_OUTLINE_PX = 6
+    }
+}

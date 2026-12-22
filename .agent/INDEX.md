@@ -187,7 +187,7 @@ The upstream sync is also a Claude Code skill, `.claude/skills/sync-upstream/`
 |------|--------|
 | `specs/translation-regression-set.md` — translation fixtures captured in dev builds, a JVM score on real pages, and a debug view of lines, clusters and drops (the quality queue's regression set item, prepares DEF-15); a chrF++ translation score against references kept outside git (its translation score item) | Built (23 pages) |
 | `specs/webgpu-translation.md` — translation in the WebGPU reader: Part 1 panel-only (all modes), Part 2 overlay (deferred until WebGPU is in a Mihon release) | Part 1 built, device check pending |
-| `specs/speech-bubbles.md` — DEF-15's first step: speech bubbles found by flood fill, lines grouped by bubble (box-to-box union-find outside them), the bubble painted white with the text in its largest inner rectangle | Built, awaiting owner review |
+| `specs/speech-bubbles.md` — DEF-15's first step: speech bubbles found by flood fill, lines grouped by bubble (box-to-box union-find outside them), the bubble painted with the text laid out to its shape | Built, awaiting owner review |
 
 New work goes in `specs/<feature-name>.md` (structure: `specs/README.md`,
 scaffold: `templates/spec.md`). Add a row here when you start one, flip it when

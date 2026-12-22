@@ -95,7 +95,7 @@ class BubblePagesTest {
                 }
                 // Lines ML Kit missed are not among the expected ones
                 val laidOut = OcrLayout.cluster(
-                    trace.lines.map { TextItem(it.text, it.area.toTextBox()) },
+                    trace.lines.map { TextItem(it.text, it.area.toTextBox(), it.corners) },
                     TranslationSourceLanguage.valueOf(trace.language),
                     ink,
                 ).map { block -> block.members.filter { trace.lines[it].mlKit != null }.toSet() }

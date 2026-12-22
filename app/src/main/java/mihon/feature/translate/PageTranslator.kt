@@ -239,8 +239,9 @@ class PageTranslator(
         // Dedupe, group by bubble, then filter by the selection: the order
         // matters, see OcrLayout.layOut
         val selection = clamped.asTextBox()
+        val items = recognized.map { TextItem(it.text, it.bounds.asTextBox(), it.corners) }
         val layout = OcrLayout.layOut(
-            recognized.map { TextItem(it.text, it.bounds.asTextBox()) },
+            items,
             recognizedLanguage,
             selection,
             ink,
@@ -255,15 +256,15 @@ class PageTranslator(
         val merged = keptClusters.map { index ->
             val cluster = layout.blocks[index]
             val bubble = shapes[index]
+            val lines = cluster.members.map(items::get)
+            val turned = if (bubble == null) OcrLayout.turnedBox(lines) else null
             RecognizedBlock(
                 text = cluster.text,
                 bounds = cluster.box.toRect(),
                 bubble = bubble,
-                lettering = letteringOf(cluster.members.map(lineBoxes::get)),
+                lettering = OcrLayout.lettering(lines, turned),
                 ground = ink.bubble(cluster.members.first())?.let(grounds::get),
-                vertical = OcrLayout.isVerticalLettering(
-                    cluster.members.map { TextItem(recognized[it].text, lineBoxes[it]) },
-                ),
+                turned = turned,
             )
         }
 
@@ -342,7 +343,7 @@ class PageTranslator(
         val used = primaryEngineFor(from)
         if (originalFirst) {
             val blocks = candidates.map {
-                TranslatedBlock(it.text, "", it.bounds, it.confident, it.bubble, it.lettering, it.ground, it.vertical)
+                TranslatedBlock(it.text, "", it.bounds, it.confident, it.bubble, it.lettering, it.ground, it.turned)
             }
             return RegionTranslateResult.Success(
                 PageTranslation(imageWidth, imageHeight, blocks),
@@ -434,10 +435,6 @@ class PageTranslator(
             bitmap.recycle()
         }
     }
-
-    /** How tall a block's lettering is: its middle line's size. */
-    private fun letteringOf(lines: List<TextBox>): Int =
-        lines.map { minOf(it.width, it.height) }.sorted()[lines.size / 2]
 
     /**
      * Every "No text recognized" toast leaves a line saying which check
@@ -586,6 +583,7 @@ class PageTranslator(
         val moved = result.blocks.map { block ->
             block.copy(
                 bounds = android.graphics.Rect(block.bounds).apply { offset(band.left, band.top) },
+                corners = block.corners?.mapIndexed { i, at -> at + if (i % 2 == 0) band.left else band.top },
                 trace = block.trace?.movedBy(band.left, band.top),
             )
         }
@@ -652,7 +650,8 @@ class PageTranslator(
 
     private val lineReader = LineReader(lexicon.costs, paddle::recognize, openOcr::recognize)
 
-    private fun ReadLine.toBlock() = RecognizedBlock(text = text, bounds = box.toRect(), trace = TraceLine.of(this))
+    private fun ReadLine.toBlock() =
+        RecognizedBlock(text = text, bounds = box.toRect(), corners = found?.corners, trace = TraceLine.of(this))
 
     /**
      * Translates one block's text with the configured language pair; used by
@@ -732,7 +731,7 @@ class PageTranslator(
                     source.bubble,
                     source.lettering,
                     source.ground,
-                    source.vertical,
+                    source.turned,
                 )
             lock.withLock {
                 translatedCount++

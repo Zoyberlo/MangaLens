@@ -1,5 +1,10 @@
 package mihon.feature.translate
 
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
 /**
  * Axis-aligned box in image pixels — the Android-free half of a
  * [RecognizedBlock]. The recognizer hands back boxes and strings; everything
@@ -26,8 +31,12 @@ data class TextBox(val left: Int, val top: Int, val right: Int, val bottom: Int)
         left < other.right && other.left < right && top < other.bottom && other.top < bottom
 }
 
-/** A recognized string and where it sat on the page. */
-data class TextItem(val text: String, val box: TextBox)
+/** A recognized string and where it sat on the page; [corners] as `RecognizedBlock.corners`, when they are known. */
+data class TextItem(val text: String, val box: TextBox, val corners: List<Float>? = null) {
+
+    /** Which way it runs, in degrees clockwise from level. */
+    val angle: Float get() = corners?.let(LineReader::angleOf) ?: 0f
+}
 
 /**
  * A block [OcrLayout.cluster] built: [members] are the indices of the items it
@@ -96,7 +105,7 @@ object OcrLayout {
                 val joins = if (bubbleI != null || bubbleJ != null) {
                     bubbleI == bubbleJ && sameColumn(items[i].box, items[j].box, gaps.getValue(bubbleI))
                 } else {
-                    canJoin(items[i].box, items[j].box) && !ink.hasInkBetween(i, j)
+                    canJoin(items[i].box, items[j].box) && !leanApart(items[i], items[j]) && !ink.hasInkBetween(i, j)
                 }
                 if (joins) parent[root(i)] = root(j)
             }
@@ -168,6 +177,77 @@ object OcrLayout {
             line.text.count(Char::isLetterOrDigit) >= MIN_VERTICAL_LETTERS
     }
 
+    /** Whether two lines lean so differently that they are not one text: a number on a sign, and speech. */
+    private fun leanApart(a: TextItem, b: TextItem): Boolean {
+        // ML Kit gives a column's corners now upright, now along it
+        if (a.box.isColumn() && b.box.isColumn()) return false
+        return listOf(a, b).all { item -> item.text.count(Char::isLetter) >= MIN_LEANING_LETTERS } &&
+            kotlin.math.abs(a.angle - b.angle) > MAX_LEAN_SPREAD
+    }
+
+    private fun TextBox.isColumn() = height > width * VERTICAL_ASPECT
+
+    /** How tall the lettering of a block of [lines] is: its middle line's size. */
+    fun lettering(lines: List<TextItem>, turned: TurnedBox?): Int {
+        val leans = turned != null && !isVerticalLettering(lines)
+        return lines.map { line ->
+            line.corners?.takeIf { leans }?.let { hypot(it[6] - it[0], it[7] - it[1]).roundToInt() }
+                ?: minOf(line.box.width, line.box.height)
+        }.sorted()[lines.size / 2]
+    }
+
+    /**
+     * The box along the text of a block of [lines] outside bubbles, when that
+     * is not level: a straight one hides twice as much of the picture under a
+     * slanted sound effect. Null when it is level, or its lines lean differently.
+     */
+    fun turnedBox(lines: List<TextItem>): TurnedBox? {
+        val size = lettering(lines, turned = null)
+        if (isVerticalLettering(lines)) {
+            val box = lines.map { it.box }.reduce(TextBox::union)
+            return TurnedBox(
+                centreX = (box.left + box.right) / 2f,
+                centreY = (box.top + box.bottom) / 2f,
+                width = box.height.toFloat(),
+                height = box.width.toFloat(),
+                angle = VERTICAL_TURN,
+                ends = size * TURNED_SIDES,
+                sides = size * TURNED_SIDES,
+            )
+        }
+        val angles = lines.map { it.angle }
+        if (angles.max() - angles.min() > MAX_LEAN_SPREAD) return null
+        val lengths = lines.map { line ->
+            line.corners?.let { hypot(it[2] - it[0], it[3] - it[1]) } ?: line.box.width.toFloat()
+        }
+        val angle = angles.zip(lengths) { lean, length -> lean * length }.sum() / lengths.sum().coerceAtLeast(1f)
+        if (kotlin.math.abs(angle) !in MIN_LEAN..MAX_LEAN) return null
+        val along = cos(Math.toRadians(angle.toDouble())).toFloat()
+        val down = sin(Math.toRadians(angle.toDouble())).toFloat()
+        val points = lines.flatMap { line ->
+            val at = line.corners ?: with(line.box) { listOf(left, top, right, top, right, bottom, left, bottom) }
+                .map(Int::toFloat)
+            at.chunked(2)
+        }
+        // Along the text and across it
+        val xs = points.map { (x, y) -> x * along + y * down }
+        val ys = points.map { (x, y) -> y * along - x * down }
+        val x = (xs.min() + xs.max()) / 2
+        val y = (ys.min() + ys.max()) / 2
+        val tall = lines.map { line ->
+            line.corners?.let { hypot(it[6] - it[0], it[7] - it[1]) } ?: line.box.height.toFloat()
+        }.sorted()[lines.size / 2]
+        return TurnedBox(
+            centreX = x * along - y * down,
+            centreY = x * down + y * along,
+            width = xs.max() - xs.min(),
+            height = ys.max() - ys.min(),
+            angle = angle,
+            ends = tall * TURNED_ENDS,
+            sides = tall * TURNED_SIDES,
+        )
+    }
+
     /**
      * Whether two lines outside bubbles can be lines of one block, box to box:
      * heights within [MAX_HEIGHT_RATIO]; on one row with at most a word's gap,
@@ -177,7 +257,7 @@ object OcrLayout {
      * is measured the same way turned a quarter.
      */
     fun canJoin(a: TextBox, b: TextBox): Boolean {
-        val vertical = a.height > a.width * VERTICAL_ASPECT && b.height > b.width * VERTICAL_ASPECT
+        val vertical = a.isColumn() && b.isColumn()
         val x = if (vertical) a.transposed() else a
         val y = if (vertical) b.transposed() else b
         val size = minOf(x.height, y.height).coerceAtLeast(1)
@@ -431,7 +511,7 @@ object OcrLayout {
     // Around a line's crop, as shares of its height. Comic capitals are roughly
     // 0.6 of their height wide, so the sideways margin fits about one whole
     // letter: the unit the detector clips in
-    private const val CROP_SIDE_PADDING = 0.55f
+    const val CROP_SIDE_PADDING = 0.55f
     private const val CROP_VERTICAL_PADDING = 0.12f
     private const val MIN_CROP_PADDING_PX = 3f
 
@@ -458,4 +538,22 @@ object OcrLayout {
 
     /** A box this much taller than wide is a line of vertical text. */
     private const val VERTICAL_ASPECT = 1.5f
+
+    // A leaning block outside bubbles, in degrees: its lines within the spread of each other
+    private const val MIN_LEAN = 5f
+    private const val MAX_LEAN = 80f
+    private const val MAX_LEAN_SPREAD = 15f
+
+    /** Shorter readings lean by chance: "38", "I". */
+    private const val MIN_LEANING_LETTERS = 3
+
+    // What a turned box adds to its text, in lines: with a fifth at the ends letters stuck out
+    private const val TURNED_ENDS = 0.4f
+    private const val TURNED_SIDES = 0.2f
+
+    // A vertical column's translation runs bottom to top, its letters turned
+    // counter-clockwise, as the originals in the set are lettered (page 6). One
+    // direction for every column, whatever ML Kit's corners say. The owner's
+    // call, 2026-12-22
+    private const val VERTICAL_TURN = -90f
 }

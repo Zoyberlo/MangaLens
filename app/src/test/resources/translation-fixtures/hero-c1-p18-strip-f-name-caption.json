@@ -8,11 +8,11 @@
   "imageWidth": 900,
   "imageHeight": 16000,
   "selection": [0,13115,900,15125],
-  "readingsVersion": 4,
+  "readingsVersion": 5,
   "lines": [
     {"box":[375,13040,555,13108],"mlKit":"SAINT","paddle":"SAINT","confidence":0.9995645,"read":"SAINT"},
     {"box":[370,13126,565,13210],"mlKit":"ABEL","paddle":"abel","confidence":0.9272756,"second":"ABEL","read":"ABEL"},
-    {"box":[410,13848,488,13891],"mlKit":"YOu","paddle":"YOU","confidence":0.99718523,"read":"YOU"},
+    {"box":[410,13848,488,13891],"mlKit":"YOu","paddle":"YOU","confidence":0.99718523,"read":"YOU","wide":[410,13848,491,13891]},
     {"box":[305,13902,595,13945],"mlKit":"WORKED HARD","paddle":"WORKED HARD","confidence":0.999244,"read":"WORKED HARD"},
     {"box":[341,13955,561,13998],"mlKit":"TOO, ABEL.","paddle":"TOO, ABEL.","confidence":0.994783,"second":"TOO, ABEL.","read":"TOO, ABEL."},
     {"box":[195,15281,453,15336],"mlKit":"OMAY BE THE","paddle":"I MAY BE THE","confidence":0.9864628,"second":"I MAY BE THE","read":"I MAY BE THE"},

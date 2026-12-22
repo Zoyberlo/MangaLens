@@ -159,18 +159,56 @@ internal object Masks {
     }
 
     /** The pixels inside [polygon] (x, y pairs), its border included, over a picture whose origin is ([left], [top]). */
-    fun ofPolygon(polygon: List<Int>, left: Int, top: Int, width: Int, height: Int): BooleanArray {
-        val mask = BooleanArray(width * height)
-        val points = FloatArray(polygon.size) { polygon[it] - if (it % 2 == 0) left.toFloat() else top.toFloat() }
-        for (y in 0 until height) {
+    fun ofPolygon(polygon: List<Int>, left: Int, top: Int, width: Int, height: Int): BooleanArray =
+        BooleanArray(width * height).also { mask ->
+            val points = FloatArray(polygon.size) { polygon[it] - if (it % 2 == 0) left.toFloat() else top.toFloat() }
+            paint(mask, width, height, points, true)
+        }
+
+    /** Sets what of [mask] lies inside [polygon] (x, y pairs), its border included, to [value]. */
+    fun paint(mask: BooleanArray, width: Int, height: Int, polygon: FloatArray, value: Boolean) {
+        var top = Float.POSITIVE_INFINITY
+        var bottom = Float.NEGATIVE_INFINITY
+        for (i in 1 until polygon.size step 2) {
+            top = minOf(top, polygon[i])
+            bottom = maxOf(bottom, polygon[i])
+        }
+        for (y in ceil(top).toInt().coerceAtLeast(0)..floor(bottom).toInt().coerceAtMost(height - 1)) {
             // Just off the row, so that a corner on it does not count twice
-            for (span in OverlayTextFit.insideAt(points, y + 0.01f) + OverlayTextFit.insideAt(points, y - 0.01f)) {
-                val from = ceil(span.start - 0.02f).toInt().coerceAtLeast(0)
-                val to = floor(span.endInclusive + 0.02f).toInt().coerceAtMost(width - 1)
-                for (x in from..to) mask[y * width + x] = true
+            for (off in floatArrayOf(0.01f, -0.01f)) {
+                for (span in insideAt(polygon, y + off)) {
+                    val from = ceil(span.start - 0.02f).toInt().coerceAtLeast(0)
+                    val to = floor(span.endInclusive + 0.02f).toInt().coerceAtMost(width - 1)
+                    for (x in from..to) mask[y * width + x] = value
+                }
             }
         }
-        return mask
+    }
+
+    /** The stretches of row [y] inside [polygon], by the even-odd rule. */
+    fun insideAt(polygon: FloatArray, y: Float): List<ClosedFloatingPointRange<Float>> {
+        val crossings = mutableListOf<Float>()
+        val corners = polygon.size / 2
+        for (i in 0 until corners) {
+            val x1 = polygon[2 * i]
+            val y1 = polygon[2 * i + 1]
+            val x2 = polygon[(2 * i + 2) % polygon.size]
+            val y2 = polygon[(2 * i + 3) % polygon.size]
+            // Half-open, so a corner exactly on the row counts once
+            if ((y1 <= y && y < y2) || (y2 <= y && y < y1)) crossings += x1 + (y - y1) * (x2 - x1) / (y2 - y1)
+        }
+        crossings.sort()
+        return (0 until crossings.size / 2).map { crossings[2 * it]..crossings[2 * it + 1] }
+    }
+
+    /** The area inside [polygon] (x, y pairs). */
+    fun areaOf(polygon: FloatArray): Float {
+        var twice = 0f
+        for (i in polygon.indices step 2) {
+            val next = (i + 2) % polygon.size
+            twice += polygon[i] * polygon[next + 1] - polygon[next] * polygon[i + 1]
+        }
+        return abs(twice) / 2
     }
 
     /** The largest 4-connected piece of [mask], null when it is empty. */

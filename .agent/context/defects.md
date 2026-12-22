@@ -47,7 +47,7 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 
 | Since | Who | Task | Files |
 |---|---|---|---|
-| 2026-12-22 | side session of `local_6030509f` ("WebGPU translation") | Layout and bubbles: tiny text, long words, boxes over other text, bubbles missed or shared | `mihon/feature/translate/` (`BubbleDetector.kt`, `OcrLayout.kt`, `OverlayTextFit.kt`, `TranslationOverlayView.kt`, `TranslationModels.kt`, `PageTranslator.kt`, `LineReader.kt`, `LineScores.kt`, new hyphenation and `debug/TextFitReport.kt`, `CLAUDE.md`), a pattern file in `app/src/main/assets/`, their tests and the fixtures, `NOTICE`, the docs that name them |
+| 2026-12-22 | side session of `local_6030509f` ("WebGPU translation") | The rest of the reading rules: missed ink on coloured grounds, rows ML Kit found only in part, noise in the art | `mihon/feature/translate/` (`MissedInk.kt`, `LineReader.kt`, `LineScores.kt`, `WordVote.kt`, `Pixels.kt`), their tests and the fixtures, the docs that name them |
 
 ## Known defects
 
@@ -317,6 +317,10 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   text" replaces the widening. Words still stay whole, now by shrinking the
   text until the widest fits the box (down to a 1sp floor). Awaiting owner
   review (`decisions.md`, "A box covers only its text").
+- **Since 2026-12-22** the overlay breaks its own lines (`TextFitter`): a word is
+  never cut without a hyphen, and with one only between syllables, in small text,
+  for a clear gain. On the set's 23 pages on the MI 9: no word cut, 29 of 171
+  blocks with a hyphen. Fixed, awaiting owner review.
 
 ### DEF-15 — Separate bubbles merge into one box, and a split word loses its end (2026-12-20)
 
@@ -397,10 +401,10 @@ translation. The page came from the app's `cache/chapter_cache/images`.
       plates, a message window. As it should be.
     - The white of the "Z" sound effect on *World God* p25, once taken for a
       bubble, stays rejected.
-  - **Grouped right:** 179 of 191 blocks (173 before). The other 12, marked
+  - **Grouped right:** 180 of 191 blocks (173 before). The other 11, marked
     `knownFailure: "DEF-15"`, are text on art or over colour, outside bubbles:
     Kaze p01 #2 and #4 (title, credits), *World God* p02 #5, #9, #10 (cover
-    blurbs), p09 #2, #3, #4 (slanted spread), p25 #13, p29 #1, #2 and p34 #15
+    blurbs), p09 #2, #3 (slanted spread), p25 #13, p29 #1, #2 and p34 #15
     (title and sound effects).
   - **On the phone** (debug build, before/after screenshots of p25 paged,
     zoomed and long strip, p6, Kaze p8, a Hero strip): bubbles keep their
@@ -413,6 +417,11 @@ translation. The page came from the app's `cache/chapter_cache/images`.
     - Page 25's narration, one block without the false "Z" bubble, covered the
       bubble beside it. Bubbles are drawn over boxes now and the box's text
       keeps clear.
+    - **Text sizes on the MI 9** (2026-12-22, the set's 23 pages, before →
+      after the new layout): the translation's capitals against the original's,
+      median 0.65 → 0.86; under 0.6 in 73 of 167 → 24 of 171 blocks; none cut,
+      covered or outside its place. Most of the 24 are boxes outside bubbles,
+      which may not grow. Awaiting owner review.
   - **Not done here:** rejoining split words (DEF-19), the second detector.
   - **Reading** (2026-12-22, `decisions.md`, "English lines: three readers"):
     "INVOLVED." now reads whole, and on the MI 9 so does "A MAN OF WISDOM AVOIDS
@@ -500,6 +509,21 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   touch the overlay took) and the overlay. It touches page turning: ask first.
 - **Status:** open.
 
+### DEF-23 — A finished translation sometimes does not show until a touch (2026-12-22)
+
+- **What:** the translation is done, but the page stays as it was until the reader
+  is touched. `ReaderPageImageView.setTranslation` adds the overlay view to a page
+  already on screen; the layout pass this asks for is now and then lost, probably
+  in the Compose holder the reader has sat in since the Mihon `main` merge (not
+  traced further). The view stays 0×0 and draws nothing.
+- **Evidence:** the MI 9, paged, 2 of about 14 translations of one page, each time
+  the first on that page; `dumpsys activity top` shows `TranslationOverlayView`
+  at `0,0-0,0` in its holder. The build from before the new layout did not do it
+  in 11 tries; the call that adds the view is the same in both.
+- **Fix:** given a translation, the view takes its parent's size itself
+  (`TranslationOverlayView.fillParent`).
+- **Status:** fixed, awaiting owner review.
+
 ### DEF-22 — A word of the drawing gets a translation box (2026-12-22)
 
 - **What:** `MissedInk` reads lettering that belongs to the drawing. On *World
@@ -562,7 +586,7 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   inside the page, e.g. move it up instead of centring it past the edge).
 - **Fix:** `PageCoordinates.boxLimit` is the page's rect in the long strip
   (null in paged); `drawBlock` moves a grown box inside it with
-  `OverlayTextFit.keptWithin`, up near the page's bottom, down near its top.
+  `keptWithin`, up near the page's bottom, down near its top.
   Paged mode places boxes as before (`decisions.md`).
 - **Status:** fixed (2026-12-21). Dev app, page 25: in long strip the "PR
   NOTE" box ends just above page 26 with its last line ("біса»."), for the
@@ -570,5 +594,5 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   it was.
 - **Superseded approach** (2026-12-21): under the owner's rule "a box covers
   only its text", a box no longer grows at all, so nothing reaches under the
-  next page; `PageCoordinates.boxLimit` and `OverlayTextFit.keptWithin` are
-  gone. The text shrinks to fit instead. Awaiting owner review.
+  next page; `PageCoordinates.boxLimit` and `keptWithin` are gone. The text
+  shrinks to fit instead. Awaiting owner review.

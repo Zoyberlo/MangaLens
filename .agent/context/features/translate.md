@@ -322,7 +322,7 @@ found by flood fill, before any model").
   the side is on a panel's background.
 - The shape: the bubble eroded by 2 px (so its outline stays visible when
   painted), traced and simplified to a polygon, plus its largest upright
-  inner rectangle (the overlay's fallback, and the text-overflow test).
+  inner rectangle (for the text-overflow test below).
 - Its text's rows fit inside it: text over 1.2× as tall as the inner
   rectangle runs across the shape, as over the white of a sound effect's
   letter, and is in no bubble.
@@ -348,46 +348,32 @@ the search to 179 pages of other titles (outside git).
 
 - Box positions come from `PageCoordinates.sourceToView`, so they track pan/zoom.
 - **In a bubble, the bubble is painted:** its shape, opaque, white or the colour of
-  its ground (`TranslatedBlock.ground`; white text on a dark one). The text is
-  laid out to the shape **row by row** (since 2026-12-22): each line is as wide
-  as the bubble at that line's height, minus a padding (`OverlayTextFit.bandSpan`,
-  `StaticLayout` indents per line). The middle rows of an oval are used whole,
-  and both arms of an L-shaped fill. The lines then move towards one axis, as
-  far as their rows allow (`alignedSpan`). When no size fits that way, the text goes
-  in the shape's largest inner rectangle. The bubble's own outline frames it;
-  only an uncertain reading gets the amber border.
-- **Vertical columns are turned:** a block outside bubbles whose every line
-  stands on its side, at least 3× taller than wide with three or more letters
-  (`OcrLayout.isVerticalLettering`, `TranslatedBlock.vertical`), is laid out
-  along the column and drawn turned 90° counter-clockwise, reading bottom to
-  top like the originals in the set (the owner's choice, 2026-12-22; one
-  direction for every column). Word picking turns the touch back the same way.
-  Ordinary boxes never turn.
+  its ground (`TranslatedBlock.ground`; white text on a dark one). The text fills
+  the shape **row by row**: each line is as wide as the bubble is there. The
+  bubble's own outline frames it; only an uncertain reading gets the amber border.
 - **Outside a bubble, a box covers its text:** the block's OCR bounds plus a
   fifth of a line (`TranslatedBlock.margin`), opaque, with a thin border. It
   never widens, grows or moves further (the owner's rule, 2026-12-21: the
   picture comes first).
-- Bubbles are drawn over boxes. A box a neighbouring bubble reaches into keeps
-  its text to the rows the bubble leaves free (`OverlayTextFit.freeSpan`).
-- Taps, selection and the corner buttons use the drawn area: the bubble's
-  bounding box, or the box with its margin.
-- Fitted layouts are cached by block, text and frame size: a pan reuses them,
-  a zoom fits again.
-- Text size is chosen by binary search: the **largest** size up to 40sp at
-  which the lines fit the text area's height **and no word is cut**: in a box
-  its widest word fits a line; in a bubble every line ends where a line may
-  break (`OverlayTextFit.lineBreaks`)
-  (`OverlayTextFit.fitsLine`), down to a 1sp floor that only keeps the size
-  above zero. The owner zooms in to read small text: in paged mode the box is
-  mapped through the zoomed view on every frame, so the text refits larger; in
-  the long strip the recycler scales the overlay with the page.
-- The words are `OverlayTextFit.unbreakablePieces`: the platform's line-break
-  rules, so a hyphenated word may break after its hyphen and Thai or Japanese
-  is not taken for one long word. A word is cut mid-letter only at the floor
-  (`StaticLayout` cuts any word wider than its line: DEF-14 in `defects.md`).
+- **A leaning text gets a leaning box** (`OcrLayout.turnedBox`,
+  `TranslatedBlock.turned`): along its lines when they lean 5° to 80°, and 90°
+  counter-clockwise for a column lettered on its side. Touches are turned back
+  the same way (`BlockFrame.toFrame`).
+- **What is over what** (`OverlayPlan`): bubble shapes over boxes; a box with a
+  tenth or more of its text inside a shape over that shape. A block's text keeps
+  out of everything drawn over it, so no block hides another's text.
+- **Text size** (`TextFitter`): the largest at which every line fits its row, up to
+  1.8× the original's capitals. Small text (under 10 sp) may break a word between
+  syllables with a hyphen (`Hyphenation`), once a word, if that makes it 20%
+  larger. No word is cut otherwise.
+- **Laid out once,** with the page as wide as the view, kept until the blocks
+  change (`currentPlan`), and only drawn larger on zoom: the lines stay as they
+  are. Up to 0.18 s a page on the MI 9 (debug build), on the main thread.
+- Taps, selection and the corner buttons use the drawn area: the bubble's shape,
+  or the box as it is turned.
 - A box as big as several bubbles or the whole page comes from the grouping
-  (DEF-15), not from the overlay. Narrow bubbles get small text: Ukrainian runs
-  longer than the English it replaces, and nothing hyphenates it yet.
+  (DEF-15), not from the overlay. Boxes outside bubbles hold the smallest text:
+  Ukrainian runs longer than the English it replaces, and they may not grow.
 - Tap a box → selected: the box turns warm-tinted and **shows the original text**,
   plus up to four corner buttons:
 
@@ -406,8 +392,8 @@ the search to 179 pages of other titles (outside git).
 - **Word/phrase pick:** tapping words inside the selected block's original text
   picks a word and extends to a phrase (blue highlight); the pick is sent to
   `ReaderActivity` which shows variants in the inspector panel. Word boundaries
-  come from `StaticLayout` hit-testing (`wordRangeAt()`), not OCR boxes, so they
-  match the rendered text. A tap that misses a word toggles back to the
+  come from the drawn lines (`wordRangeAt()`), not OCR boxes, so they match the
+  rendered text. A tap that misses a word toggles back to the
   translation. Taps outside any box return `false` from `onTouchEvent`, so page
   gestures still work.
 - **Panel dismissal:** the inspector hides on page change, after webtoon
@@ -606,7 +592,7 @@ The default engine, *On-device (PaddleOCR)*, reads each line up to three times:
 3. Where that differs from ML Kit's reading, or a word is not common, OpenOCRv2
    reads the line too and `WordVote` decides word by word.
 4. `MissedInk` looks for letters beside each line that its box misses. A box that
-   grew is read again; a row of letters above or below becomes a new line.
+   grew past what was read is read again; a row of letters above or below becomes a new line.
 
 The log gives the count and the time of each part: `Read 45 lines, 13 of them
 twice, in 2742 ms (crops 1, first reader 1514, second 992, vote 6, ink 47, its

@@ -37,7 +37,7 @@ object FixtureReplay {
         }
         val language = TranslationSourceLanguage.valueOf(trace.language)
         val layout = OcrLayout.layOut(
-            trace.lines.map { TextItem(it.text, it.area.toTextBox()) },
+            trace.lines.map { TextItem(it.text, it.area.toTextBox(), it.corners) },
             language,
             trace.selection.toTextBox(),
             trace.ink(),

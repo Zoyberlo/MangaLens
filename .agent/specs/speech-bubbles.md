@@ -28,8 +28,8 @@ In:
 - Detection by flood fill on the page's own pixels: no model, no OpenCV.
 - Grouping: lines in one bubble are one block; lines outside bubbles join box to
   box.
-- Drawing: the bubble painted opaque white, the text in the largest rectangle
-  inside it; outside bubbles an opaque box with a margin.
+- Drawing: the bubble painted opaque, the text laid out to its shape; outside
+  bubbles an opaque box with a margin.
 - The debug view draws each bubble and its inner rectangle.
 
 Out: the hyphen rejoin, crop widening, a second (model) detector, the
@@ -65,10 +65,11 @@ recognizer A/B; text on art still gets a box, not inpainting.
 7. In a bubble the overlay paints the shape (pulled in 2 px) opaque, white or the
    colour of its ground (white text on a dark one, 2026-12-22), and
    lays the text out to the shape row by row, each line as wide as the shape
-   at its height (2026-12-22; before that, in the inner rectangle, which stays
-   the fallback), 1 to 40 sp. Outside bubbles: the text's box, opaque, grown
-   by 0.2 of a line; a clearly vertical column's text turned to run along it,
-   bottom to top like the original.
+   at its height (2026-12-22; before that, in the inner rectangle), up to 1.8×
+   the original's capitals. Outside bubbles: the text's box, opaque, grown
+   by 0.2 of a line, turned along a text that leans; a vertical column's text
+   runs bottom to top like the original. No block covers another's text
+   (`decisions.md`).
 8. Selection (showing the original), hit testing and the ✕/+ buttons work on the
    drawn area.
 9. The fixtures record the detector's output, so CI replays the grouping

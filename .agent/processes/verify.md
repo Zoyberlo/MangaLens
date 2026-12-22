@@ -60,9 +60,15 @@ system `java` is 17, see [`context/pitfalls.md`](../context/pitfalls.md)):
   ```powershell
   .\gradlew.bat --init-script app/src/test/translation-live.init.gradle.kts -PtranslationReread :app:testDebugUnitTest --tests "mihon.feature.translate.RereadPagesTest"
   ```
-- **Pages of other titles** sit in `translation-pages/new/`, `bubbles/` and `words/`,
-  outside git. With them `BubbleSearchPagesTest` compares shapes and blocks on 179
-  pages and `LineCutsTest` the cuts on 202; without them both skip.
+- **Pages of other titles** sit in `translation-pages/new/`, `bubbles/`, `words/`
+  and `fit/`, outside git. With them `BubbleSearchPagesTest` compares shapes and
+  blocks on 179 pages, `LineCutsTest` the cuts on 202, and `TextFitPagesTest` the
+  text sizes of 979 bubbles and 212 boxes; without them they skip.
+- **The overlay's text.** Changed `TextFitter`, `OverlayPlan` or what they draw?
+  Translate the set's pages on a debug build and read the log's `Text fit:` line of
+  each: every block as `ratio|sp|flags|text`, the ratio being its capitals against
+  the original's. `cut`, `out`, `covered` and `none` must not appear; `broken` is a
+  word broken with a hyphen, which is allowed.
 - **Bubble detection.** Changed `BubbleDetector`? `BubblePagesTest` (in the
   second gate command) reports it against the fixtures' `bubble` marks in
   `app/build/reports/translation-bubbles.txt`, when the page images are in

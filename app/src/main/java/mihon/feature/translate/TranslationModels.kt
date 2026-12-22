@@ -122,8 +122,8 @@ data class RecognizedBlock(
     val lettering: Int = 0,
     /** See [TranslatedBlock.ground]. */
     val ground: Int? = null,
-    /** See [TranslatedBlock.vertical]. */
-    val vertical: Boolean = false,
+    /** See [TranslatedBlock.turned]. */
+    val turned: TurnedBox? = null,
 )
 
 /**
@@ -158,10 +158,10 @@ data class TranslatedBlock(
      */
     val ground: Int? = null,
     /**
-     * The original is lettered on its side (`OcrLayout.isVerticalLettering`):
-     * outside a bubble the overlay turns the translation to run along it.
+     * Outside a bubble, when the original leans or is lettered on its side
+     * (`OcrLayout.turnedBox`): the translation runs along it.
      */
-    val vertical: Boolean = false,
+    val turned: TurnedBox? = null,
 ) {
     /** Outside a bubble: how far the drawn box reaches past [bounds], a fifth of a line. */
     val margin: Int get() = if (bubble != null) 0 else (lettering * OUTSIDE_MARGIN).toInt().coerceAtLeast(1)

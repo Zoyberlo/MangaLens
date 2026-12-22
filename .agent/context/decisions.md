@@ -205,7 +205,10 @@ variant tried stayed within 3 blocks and 2 lines.
 - **Ink a box misses** (`MissedInk`): ML Kit cuts ends off ("INVOLVED" →
   "OLVED"), drops a lone "I" and passes over short rows. Letter-sized pieces on an
   even ground beside a line widen it, or make a line of their own, when the
-  reading is at least 85% sure and has no unknown word. It runs before the
+  reading is at least 85% sure and has no unknown word. Letters the crop already
+  reached were read without it: the box takes them in all the same, or the bubble
+  search takes them for ink and draws the shape round them (a line's first "A"
+  stayed visible beside its translation). It runs before the
   bubbles and the grouping, which then see the whole line. Its price: now and
   then a word of the drawing ("LOAD / SAVE" on a charm on *World God* page 9).
 - **The dictionary repair is off for these lines.** After the vote it helped no
@@ -297,33 +300,88 @@ turns, zoom and the menu toggle.
 
 **What:** a block outside a speech bubble is drawn over its OCR bounds plus a
 fifth of a line, never more; a block in a bubble paints the bubble (next
-section). The text takes the largest size up to 40sp at which its lines fit
-the text area's height and its widest word fits a line
-(`OverlayTextFit.unbreakablePieces`, `fitsLine`), down to a 1sp floor that
-only keeps the size above zero. Both are opaque.
+section). The text takes the largest size at which it fits, up to 1.8× the
+original's capitals. Both are opaque.
 **Why:** the owner's rule (2026-12-21): the picture comes first. The fifth of a
 line came with the bubbles (same day, the owner's brief): boxes cut tight to
 the OCR bounds let the original's letter edges show round the translation, and
-at 95% white the letters showed through it too. Until then a
-box too narrow for its widest word at 11sp widened to it (DEF-14's fix), and a
-text that did not fit at 11sp grew its box up to 1.6× wider and as tall as
-needed, kept on its strip page (DEF-17's fix). Both covered the art around the
-bubble. The owner zooms in to read small text instead: in paged mode the box is
-mapped through the zoomed view on every frame, so the text refits larger; in
-the long strip the recycler scales the overlay with the page.
+at 95% white the letters showed through it too. Until then boxes widened and
+grew for their text (DEF-14, DEF-17) and covered the art around the bubble. The
+owner zooms in to read small text instead.
 Growing to fill stays: the first version only shrank text, so large bubbles got
-tiny text floating in the middle. Words stay whole: `StaticLayout` cuts a word
-wider than its line at any letter ("назива / ється", DEF-14), so a size counts
-only when the widest word fits; only at the floor can a word still be cut. The
-pieces come from the platform's line-break rules, not from splitting at spaces:
-Thai and Japanese have no spaces, and a sentence taken for one word would sink
-to the floor.
+tiny text floating in the middle. The cap is 1.8× because a "Hm" filling a big
+bubble shouts.
 **Don't:** widen, grow or move a box past its text's area and margin, or bring
 back a readable-size floor (it was 11sp): either trades the picture for text
-the owner can zoom into. Don't find the pieces by splitting at spaces. A box as big as
-several bubbles comes from the grouping (DEF-15): fix it there, not here.
-Hyphenating Ukrainian is a separate question (`deferred-work.md`); if it lands,
-it lets text stay larger in narrow boxes.
+the owner can zoom into. A box as big as several bubbles comes from the grouping
+(DEF-15): fix it there, not here.
+
+## The text's lines are broken by our own code, at one width of the page
+
+**What** (2026-12-22): `TextFitter` picks the size and breaks the lines itself,
+row by row through the free area (`FitArea`), and the overlay draws the lines
+one by one. Everything is laid out once, with the page as wide as the screen,
+and drawn larger when the reader zooms in.
+**Why not `StaticLayout`:** it cuts a word wider than its line at any letter
+("назива / ється", DEF-14), breaks after a hyphen only sometimes, and needs a
+whole new layout for every try of a width per line. **Why not again at each
+zoom:** the lines broke differently at every step of a pinch, and the text
+jumped.
+**The rules**, each measured on 979 bubbles and 212 boxes of 62 titles with a
+tested Python version (`TextFitPagesTest` holds the Kotlin to it):
+- margin 3.5% of the shorter side in a bubble, 6% in a box (it has a border), at
+  most 3 dp; line height 1.05, not Roboto's 1.17: capitals need no more;
+- centred on the shape's own middle (its centre of mass: a tail pulls the bounds
+  aside), on another row only for a size 10% larger;
+- each line moves towards one axis as far as its row allows: centred each on its
+  own row, the lines of a slanted bubble drifted like steps;
+- **a word is broken with a hyphen** only when the text would be under 10 sp and
+  under 1.3× the original's capitals, only for a size at least 20% larger, and
+  once a word ("темно-синій" counts as one word). `Hyphenation` breaks between
+  syllables, by rules, not a dictionary.
+**How it compares:** 3.6% of the bubble texts come out under 7 sp, 18.7% under
+9 sp, 9.5% have a broken word; the Python has 3.2, 17.7 and 9.4. The sizes are
+the same but for 0.2% (the median); the rest is texts that sit right at 7 or 9 sp.
+**Line ends come from `BreakIterator`, filtered** (`LineBreaks`): only after a
+space, a hyphen or a dash, and between letters of a script without spaces. The
+JVM's own rules also break "...|ТАК?" and "сором’|язливим".
+**Don't:** find the pieces by splitting at spaces: Thai and Japanese have none.
+Don't fit again on zoom.
+
+## Nothing drawn hides another block's text
+
+**What** (2026-12-22): `OverlayPlan` decides who is on top, and the text of a
+block keeps out of whatever is drawn over it. From the bottom: boxes, bubble
+shapes, then boxes with a tenth or more of their text inside a shape.
+**Why:** a shape is known to the pixel and a box is only its text's bounds, so a
+shape goes over a box it touches. But lettering that runs across a bubble's tail
+vanished under the shape (*Kaze* p08, "просто…"), so such a box goes over it, and
+its place, margin included, is cut out of the shape before the shape's own text
+is fitted. Of 212 boxes on the 179 pages seven reach into a shape: six by 13% to
+41%, one by 6%, hence a tenth. The same tenth cuts a shape inside another out of
+it (the "Reply" button in a window on *World God* p06); two halves of one bubble
+share less and don't cut each other. A box cut by a shape also keeps 6 page
+pixels off it, the bubble's drawn outline.
+**Don't:** draw boxes over shapes in general: half of *World God* p25's "Отже,
+сьогодні четвер." was covered that way.
+
+## Text outside bubbles is turned the way the original leans
+
+**What** (2026-12-22): a block outside bubbles whose lines lean 5° to 80° (within
+15° of each other) gets a box along them (`OcrLayout.turnedBox`), its translation
+turned the same way. A vertical column turns 90° counter-clockwise.
+**Why:** an upright box round a slanted sound effect hides twice as much of the
+picture. Ends 0.4 of a line, sides 0.2: with a fifth at the ends the first and
+last letters stuck out. Lines leaning more than 15° apart are not joined at all:
+a number on a sign beside speech. Only with three or more letters each: short
+readings lean by chance. In a bubble the text stays level.
+**Columns run bottom to top:** page 6's side columns are lettered on their side,
+22 px wide, so flat text in them was about 1 sp. A block whose every line stands
+at least 3× taller than wide with three or more letters turns like the original
+(the owner's choice: "the translation runs along the column, like the original").
+One letter or a "!" is that narrow too, which is why letters are counted. The
+direction is one constant (`VERTICAL_TURN`): ML Kit gives a column's corners now
+upright, now along it.
 
 ## Speech bubbles are found by flood fill, before any model
 
@@ -380,34 +438,9 @@ pick of options the coordinator laid out): an oval's bounding box has its
 corners on the outline and the art outside it, and its largest inner rectangle
 gets only about 0.7 of each axis, picked for area, not for the text. On Kaze
 p08 a 112 px wide text got a 73 px rectangle in one arm of an L-shaped fill.
-Each line now gets the shape's width at its own height, so the middle rows are
-used whole. The lines are centred on the inner rectangle's middle, not the
-bounding box's, which a tail pulls aside; the box's middle is tried second, for
-uneven shapes. Once the size is chosen, each line moves towards one common axis
-as far as its row allows (`alignedSpan`): centred each on its own row, the lines
-of a slanted bubble drifted like steps. The inner rectangle stays as the
-fallback when no size fits that way. Not chosen: a rectangle picked to the text's aspect (looks the same, gains
-less, no help in an L), and soft hyphens, queue item 6 (the biggest gain in
-narrow bubbles, where a long Ukrainian word like "хлопець," sets the floor, but
-it shows hyphens).
-**Bubbles are drawn over boxes:** a bubble's shape is known to the pixel, a box
-is only its text's bounds. Without the false "Z" bubble, *World God* page 25's
-narration is one block, and its box covered half of "Отже, сьогодні четвер."
-beside it (the only such overlap among the set's 61 boxes). A box a bubble
-reaches into lays its text out in the rows the bubble leaves (`freeSpan`).
-**Each fitted text keeps its own `TextPaint`:** a `StaticLayout` draws and
-measures with the paint it was built with. Layouts are cached across frames, so
-with one shared paint every bubble would draw at the size fitted last.
-**Vertical columns turn along the column, bottom to top:** page 6's side
-columns are lettered on their side, 22 px wide, so flat text in them was about
-1 sp. A block outside bubbles whose every line stands at least 3× taller than
-wide with three or more letters turns 90° counter-clockwise and reads bottom to
-top, like the original (the owner's choice: "the translation runs along the
-column, like the original", 2026-12-22). One letter or a "!" is that narrow too,
-which is why letters are counted. The direction is one constant
-(`VERTICAL_TURN`), not read per column: the recognizer's line angle (ML Kit's
-`Line.angle`) is not carried past recognition. A page lettered top to bottom
-would need that angle carried through.
+Each line now gets the shape's width at its own height ("The text's lines are
+broken by our own code", above). The inner rectangle is left for one test: text
+taller than it runs across the shape.
 **Cost:** 20–50 ms a page on the JVM, warm. On the phone (debug build): 133–161
 ms a full page warm, about 700 ms on the first call after the app starts; on
 the MI 9 80–110 and 200–300 ms.

@@ -58,7 +58,14 @@ class BubbleSearchPagesTest {
             val luma = Luma.of(
                 Pixels(image.getRGB(0, 0, image.width, image.height, null, 0, image.width), image.width, image.height),
             )
-            val boxes = page.lines.map { it.box.toTextBox() }
+            // As the reader hands them on: with the letters their boxes cut off
+            val given = page.lines.map { it.box.toTextBox() }
+            val widened = MissedInk.find(luma, given).widened
+            val boxes = given.mapIndexed { index, box ->
+                widened[index]?.takeIf {
+                    maxOf(box.left - it.left, it.right - box.right) <= OcrLayout.CROP_SIDE_PADDING * box.height
+                } ?: box
+            }
             val notes = mutableListOf<String>()
             BubbleDetector.debug = { notes += it }
             val started = System.nanoTime()
@@ -99,7 +106,7 @@ class BubbleSearchPagesTest {
             }
 
             val laidOut = OcrLayout.layOut(
-                page.lines.map { TextItem(it.text, it.box.toTextBox()) },
+                page.lines.mapIndexed { index, line -> TextItem(line.text, boxes[index]) },
                 TranslationSourceLanguage.ENGLISH,
                 TextBox(0, 0, image.width, image.height),
                 ink,

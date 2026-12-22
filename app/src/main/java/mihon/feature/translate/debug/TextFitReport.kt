@@ -1,86 +1,85 @@
 package mihon.feature.translate.debug
 
-import android.graphics.Matrix
-import android.graphics.Path
-import android.graphics.Rect
-import android.graphics.RectF
-import android.graphics.Region
-import android.text.StaticLayout
 import logcat.LogPriority
-import mihon.feature.translate.OverlayTextFit
+import mihon.feature.translate.FittedText
+import mihon.feature.translate.LineBreaks
+import mihon.feature.translate.Masks
+import mihon.feature.translate.PlannedBlock
 import tachiyomi.core.common.util.system.logcat
 import kotlin.math.roundToInt
 
 /**
  * Debug builds: how the translations on a page fit, as one log line `Text fit:`
  * once the page has settled. For each block the height of its capitals against
- * the original's (1.0: as large), and what is wrong with it: `cut`, a word
- * broken in the middle; `out`, text past its own box or bubble; `covered`,
- * another block's box over its text. `processes/verify.md` says how to run it
- * over the regression set.
+ * the original's (1.0: as large), the size in sp, and what is wrong with it:
+ * `cut`, a word broken without a hyphen; `out`, text past its own box or bubble;
+ * `covered`, another block over its text; `none`, no text at all. `broken`: a
+ * word broken with one, which is allowed. `processes/verify.md` says how to run
+ * it over the regression set.
  */
 class TextFitReport {
 
-    private class Fit(val text: String, val ratio: Float, val cut: Boolean, val fill: Region, val lines: List<Rect>)
+    /** A translation as drawn, over lettering [lettering] pixels tall. */
+    class Block(val text: String, val place: PlannedBlock, val fitted: FittedText?, val lettering: Float)
 
-    private val fits = mutableListOf<Fit>()
+    private var nanos = 0L
 
-    fun clear() = fits.clear()
+    /** Adds to the time the page's layout took. */
+    fun took(nanos: Long) {
+        this.nanos += nanos
+    }
 
-    /**
-     * [layout], drawn through [toView] in the area [fill], over lettering
-     * [lettering] view pixels tall. Blocks come in the order they are drawn.
-     */
-    fun add(text: String, layout: StaticLayout, toView: Matrix, fill: Path, lettering: Float) {
-        val capitals = Rect().also { layout.paint.getTextBounds("H", 0, 1, it) }.height()
-        val breaks = OverlayTextFit.lineBreaks(text)
-        val bounds = RectF().also { fill.computeBounds(it, true) }
-        val clip = Region(Rect().also { bounds.roundOut(it) })
-        fits += Fit(
-            text = text,
-            ratio = capitals / lettering.coerceAtLeast(1f),
-            cut = (0 until layout.lineCount - 1).any { layout.getLineEnd(it) !in breaks },
-            fill = Region().apply { setPath(fill, clip) },
-            lines = (0 until layout.lineCount).map { line ->
-                val left = layout.getPrimaryHorizontal(layout.getLineStart(line))
-                val baseline = layout.getLineBaseline(line).toFloat()
-                val rect = RectF(left, baseline - capitals, left + layout.getLineMax(line), baseline)
-                toView.mapRect(rect)
-                Rect().also { rect.round(it) }
+    /** [blocks] in the order they are drawn. */
+    fun log(blocks: List<Block>, density: Float) {
+        if (blocks.isEmpty()) return
+        val ratios = blocks.map { (it.fitted?.size ?: 0f) * CAPITALS / it.lettering.coerceAtLeast(1f) }
+        val report = blocks.mapIndexed { index, block ->
+            val above = blocks.drop(index + 1).map { it.place }
+            val sp = ((block.fitted?.size ?: 0f) / density * 10).roundToInt() / 10f
+            "${rounded(ratios[index])}|$sp|${flags(block, above).joinToString(",")}|" +
+                block.text.replace('\n', ' ').take(TEXT_SHOWN)
+        }
+        logcat(LogPriority.DEBUG) {
+            "Text fit: ${blocks.size} blocks, median ${rounded(ratios.sorted()[blocks.size / 2])}, " +
+                "laid out in ${nanos / 1_000_000} ms ;; ${report.joinToString(" ;; ")}"
+        }
+        nanos = 0
+    }
+
+    private fun rounded(ratio: Float) = (ratio * 100).roundToInt() / 100f
+
+    /** Checked on what is drawn, not on what the layout was told. */
+    private fun flags(block: Block, above: List<PlannedBlock>): List<String> {
+        val fitted = block.fitted ?: return listOf("none")
+        val breaks = LineBreaks.of(block.text)
+        val letters = fitted.lines.flatMap { line ->
+            val middle = line.top + fitted.lineHeight / 2
+            val half = fitted.size * CAPITALS / 2
+            listOf(middle - half, middle, middle + half).flatMap { y ->
+                (0..STEPS).map { x ->
+                    block.place.frame.toPage(line.centre + (x / STEPS.toFloat() - 0.5f) * line.width, y)
+                }
+            }
+        }
+        fun PlannedBlock.holds(point: Pair<Float, Float>) =
+            Masks.insideAt(frame.border, point.second).any { point.first in it }
+        return listOfNotNull(
+            "cut".takeIf {
+                fitted.lines.dropLast(1).any { line ->
+                    !line.broken && breaks.none { it >= line.end && block.text.substring(line.end, it).isBlank() }
+                }
             },
+            "broken".takeIf { fitted.broken > 0 },
+            "out".takeIf { letters.any { !block.place.holds(it) } },
+            "covered".takeIf { letters.any { point -> above.any { it.holds(point) } } },
         )
     }
 
-    fun log() {
-        if (fits.isEmpty()) return
-        val report = fits.mapIndexed { index, fit ->
-            val flags = listOfNotNull(
-                "cut".takeIf { fit.cut },
-                "out".takeIf {
-                    fit.lines.any { line -> Region(line).apply { op(fit.fill, Region.Op.DIFFERENCE) }.isThick() }
-                },
-                "covered".takeIf {
-                    fits.drop(index + 1).any { above ->
-                        fit.lines.any { line -> Region(line).apply { op(above.fill, Region.Op.INTERSECT) }.isThick() }
-                    }
-                },
-            )
-            "${(fit.ratio * 100).roundToInt() / 100f}|${flags.joinToString(
-                ",",
-            )}|${fit.text.replace('\n', ' ').take(TEXT_SHOWN)}"
-        }
-        val middle = fits.map { it.ratio }.sorted()[fits.size / 2]
-        logcat(LogPriority.DEBUG) {
-            "Text fit: ${fits.size} blocks, median ${(middle * 100).roundToInt() / 100f} ;; ${report.joinToString(
-                " ;; ",
-            )}"
-        }
-    }
-
-    /** More than the pixel or two rounding makes. */
-    private fun Region.isThick(): Boolean = !isEmpty && minOf(bounds.width(), bounds.height()) > 2
-
     private companion object {
         const val TEXT_SHOWN = 24
+
+        /** The height of Roboto's capitals, in text sizes. */
+        const val CAPITALS = 0.711f
+        const val STEPS = 12
     }
 }
