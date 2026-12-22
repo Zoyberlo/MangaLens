@@ -87,7 +87,9 @@ owner to sign in to a Xiaomi account; that is theirs to do.
 
 **The test phone (since 2026-12-22)** is a Xiaomi MI 9: Android 10, MIUI 12,
 1080×2340 at 440 dpi. The owner lets its screen stay on all the time, so
-stay-awake and minimum brightness don't have to be undone there. It still holds
+stay-awake and minimum brightness don't have to be undone there. Use
+`svc power stayon true`: on a Type-C port it reports AC power, and `stayon usb`
+then lets it sleep. It still holds
 other data: touch only our app and the screen settings. Timings and screenshots
 from the earlier phone don't compare with it, so take both "before" and "after"
 on the same phone. The rest of this section is for the owner's own phone.
