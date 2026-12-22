@@ -53,11 +53,14 @@ until then.
 **Order since 2026-12-22** (the owner): layout has to be right before anything
 is trained.
 
-- **a.** The second reader for doubtful lines (item 5, OpenOCRv2 CTC int8).
+- **a.** Reading. The second reader for doubtful lines is in (`bc2024d50`,
+  item 5). Under way: straightened lines, a word-by-word vote between the two
+  readers, and a search for ink ML Kit's boxes miss.
 - **b.** Layout and bubbles: text fits and isn't tiny, and a rectangle only
   where there is text and no bubble. Known causes: the fixed 3 dp margin eats
-  small boxes; long words need item 6's soft hyphens; 4 of 112 hand-marked
-  bubble blocks get a rectangle and 6 share a shape with another utterance.
+  small boxes; long words need item 6's soft hyphens; about one bubble in six
+  is missed on new pages, and joined bubbles read as one block. The last two
+  have a tested recipe: see "Measured on new pages" below.
 - **c.** A reader bottom-bar button, in debug and, for now, release builds, that
   saves a page the recognizer got wrong: tap saves the page with its trace, a
   second tap removes it, a long press frames text that wasn't found. It counts
@@ -65,6 +68,29 @@ is trained.
   recognizer (item 8). The pages stay in the app's storage folder, never in
   the repo. They are for training; the regression set stays test-only.
 - **d.** The rest of item 4, then a check on 10–12 other titles.
+
+**Measured on new pages** (2026-12-22, on a PC, outside the app). Two samples
+from 40 titles the set doesn't have; pages, texts and scripts stay outside git.
+
+| | Before | With the recipe |
+|---|---|---|
+| Lines read right, 53 pages used for tuning | not measured | 1,366 of 1,373 |
+| Lines read right, 60 control pages | 1,159 of 1,186 with PaddleOCR alone | 1,178 of 1,186 |
+| Bubbles found, all 113 pages (misses marked by eye, close estimates) | about 83%, at `bc2024d50` | about 98% |
+| Regression set: bubbles found | 108 of 112 | 110 of 112 |
+| Regression set: blocks grouped right | 173 of 191 | 177 of 191 |
+
+- The control pages were not used to tune reading. The bubble and grouping
+  thresholds were chosen on all 113 pages, so nothing independent checks them
+  yet; step d does.
+- The regression set hides the bubble problem: it has only 4 misses.
+- Reading both readers' lines costs a second read for 19% of the lines.
+- Bubbles are missed mostly because the outline is dashed, fluffy, open or cut
+  off by the image's edge, so the fill leaks out. The fix is a second search
+  that closes gaps, only for lines left without a bubble.
+- Still unsolved: rings of pale dots, text drawn over its own outline,
+  see-through bubbles, and one sentence outside bubbles whose lines differ in
+  size.
 
 1. **Done (`c85785f61`, 2026-12-21): a regression set and a debug view.**
    23 pages (`specs/translation-regression-set.md`), page images outside git.
