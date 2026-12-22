@@ -194,6 +194,11 @@ from 62 titles the set doesn't have; pages, texts and scripts stay outside git.
    - The detector (15 MB int8, 37 MB fp32; fp32 measured) needs ONNX Runtime
      1.25+ for DeformConv. It found "WHAT", "OUS 3D", "MAIL? IT", "TION!!",
      "IF YOU" and "I'LL". Used alone, without ML Kit's lines, it scored 160.
+     On 179 new pages (4,076 lines) it was looked at again, 2026-12-22: about
+     ten spoken lines there have no ML Kit line at all ("AH...", "UGH!!",
+     "HEY!", "LOOK..."); the rest of what it adds is sound effects and
+     Japanese or Korean lettering. It takes 1.6 s a page on a PC, so it is not
+     worth its time for now.
    - OpenOCRv2 still drops spaces ("BETHE", "BUTI") and misread "IS" as "I5".
 6. **Ukrainian hyphenation with soft hyphens.** Matters more since the owner's
    rule of 2026-12-21: a box never grows past its text area, so a long word
