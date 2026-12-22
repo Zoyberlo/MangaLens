@@ -55,9 +55,9 @@ class WordCosts(
         return found
     }
 
-    /** Whether [token] is no word anybody knows well, but likely frequent ones without their spaces: "GOHOME". */
-    fun isGlued(token: String): Boolean =
-        token.count(Char::isLetter) >= MIN_GLUED && of(token) > 0 && splits(token).isNotEmpty()
+    /** Whether [token] is no word anybody knows well, but likely frequent ones without their spaces: "GOHOME", "IWAS". */
+    fun isGlued(token: String): Boolean = of(token) > 0 &&
+        splits(token).any { split -> token.count(Char::isLetter) >= MIN_GLUED || STARTS_WITH_I.matches(split) }
 
     private fun standsAlone(word: String) = when {
         word.length == 1 -> word == "i" || word == "a"
@@ -94,6 +94,9 @@ class WordCosts(
 
         // Shorter ones fall into words by chance: "HOWE" is "HO WE"
         private const val MIN_GLUED = 6
+
+        // But an "I" stands before a verb: one frequent word, long enough to be no chance
+        private val STARTS_WITH_I = Regex("[^\\p{L}]*I \\p{L}{3,}[^\\p{L}]*", RegexOption.IGNORE_CASE)
 
         private val SPLIT_CONTRACTIONS = setOf(
             "i'm", "i'll", "i've", "i'd", "it's", "don't", "can't", "that's", "you're", "he's", "she's", "what's",
@@ -146,6 +149,11 @@ class WordVote(private val costs: WordCosts) {
             val digits = fromMlKit[index].orEmpty().firstOrNull { readsAsDigits(word.text, it) }
             if (cost > 0 && digits != null) {
                 chosen[index] = digits
+                continue
+            }
+            val contraction = others.firstOrNull { readsAsContraction(word.text, it) }
+            if (contraction != null) {
+                chosen[index] = contraction
                 continue
             }
 
@@ -314,6 +322,12 @@ class WordVote(private val costs: WordCosts) {
             letters.zip(digits).all { (letter, digit) -> letter == digit || LOOK_ALIKES[letter] == digit }
     }
 
+    /** "PM" where another read "I'M": the apostrophe closes the I to a P. */
+    private fun readsAsContraction(word: String, other: String): Boolean {
+        val ending = CONTRACTION_OF_I.matchEntire(other)?.groupValues?.get(1) ?: return false
+        return ReadWords.of(word) == listOf("P" + ending.uppercase())
+    }
+
     internal companion object {
         /** How sure the first recognizer is of a line that the second is not needed for. */
         const val SURE = 0.985f
@@ -336,6 +350,7 @@ class WordVote(private val costs: WordCosts) {
         // How far past a word's first and last letter another may stand, in steps
         const val AROUND_WORD = 4
 
+        val CONTRACTION_OF_I = Regex("[^\\p{L}]*I['’‘](m|ll|ve|d)[^\\p{L}]*", RegexOption.IGNORE_CASE)
         val WHITESPACE = Regex("\\s+")
         val STUCK_MARK = Regex("\\p{L}[.,:;/]\\p{L}")
         val NOT_LETTER = Regex("[^\\p{L}\\p{Nd}_]")

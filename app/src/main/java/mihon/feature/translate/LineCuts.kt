@@ -127,6 +127,7 @@ internal object LineCuts {
             },
             mlKit = part.joinToString(" ") { it.text },
             words = part,
+            cutFrom = this,
         )
     }
 

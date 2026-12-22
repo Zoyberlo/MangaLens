@@ -345,7 +345,8 @@ object OcrLayout {
      * A block's lines in reading order: rows top to bottom, a row right to
      * left for Japanese, whose vertical columns run that way, and left to
      * right otherwise. A line starting less than half a line below the row's
-     * first is on that row.
+     * first is on that row. Text that leans is levelled first: the box of one of
+     * its lines reaches far past the next one's top.
      */
     private fun inReadingOrder(
         group: List<Int>,
@@ -353,10 +354,11 @@ object OcrLayout {
         language: TranslationSourceLanguage,
     ): List<Int> {
         val rows = mutableListOf<MutableList<Int>>()
-        for (line in group.sortedBy { items[it].box.top }) {
+        val boxes = group.zip(levelled(group.map(items::get))).toMap()
+        for (line in group.sortedBy { boxes.getValue(it).top }) {
             val row = rows.lastOrNull()
-            val first = row?.first()?.let { items[it].box }
-            val box = items[line].box
+            val first = row?.first()?.let(boxes::getValue)
+            val box = boxes.getValue(line)
             if (first != null &&
                 kotlin.math.abs(box.top - first.top) < minOf(first.height, box.height).coerceAtLeast(1) / 2
             ) {
@@ -367,10 +369,24 @@ object OcrLayout {
         }
         return rows.flatMap { row ->
             if (language == TranslationSourceLanguage.JAPANESE) {
-                row.sortedByDescending { items[it].box.left }
+                row.sortedByDescending { boxes.getValue(it).left }
             } else {
-                row.sortedBy { items[it].box.left }
+                row.sortedBy { boxes.getValue(it).left }
             }
+        }
+    }
+
+    /** The boxes of a block's [lines], turned back by as much as the block leans. */
+    private fun levelled(lines: List<TextItem>): List<TextBox> {
+        val angle = lines.takeIf { it.size > 1 }?.let(::turnedBox)?.angle?.takeIf { it != VERTICAL_TURN }
+            ?: return lines.map { it.box }
+        val along = cos(Math.toRadians(angle.toDouble()))
+        val down = sin(Math.toRadians(angle.toDouble()))
+        return lines.map { line ->
+            val points = line.outline.chunked(2)
+            val xs = points.map { (x, y) -> (x * along + y * down).roundToInt() }
+            val ys = points.map { (x, y) -> (y * along - x * down).roundToInt() }
+            TextBox(xs.min(), ys.min(), xs.max(), ys.max())
         }
     }
 

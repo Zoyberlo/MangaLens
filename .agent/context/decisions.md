@@ -219,10 +219,14 @@ stayed within 3 blocks and 2 lines.
   for "I" (6 of 75), so don't lower it. A line with an unknown word that falls into
   frequent ones ("GOHOME") is asked about however sure PaddleOCR is: both
   models read it as one word, and only the vote, which needs both, puts the space
-  back. Six letters or more: shorter names fall apart by chance ("HO WE").
+  back. Six letters or more: shorter names fall apart by chance ("HO WE"), but for
+  an "I" and one frequent word ("IWAS").
+- **"PM" gives way to one reader's "I'M"** ("PLL", "PVE" and "PD" likewise): the
+  apostrophe closes the I to a P for two readers of three, and "PM" is a word.
 - **A new row has to prove it is text** (`RowSearch.accepts`): 85% sure, or 60%
   when both models read the same words; no unknown word and a common one. One
-  letter alone counts only between two lines and only as "I" or "A".
+  letter alone counts only between two lines and only as "I" or "a", whether its ink
+  or the second finder brought it.
 - **A scrap of a row is read again as wide as its neighbours** (`RowSearch`).
   ML Kit skips whole rows of small captions, and the ink search brings back
   scraps ("THE", "OF TI") that look like noise. Both models read such a row
@@ -302,8 +306,17 @@ effects for words. The tiny official one adds 15 at half the time.
   few lines selected by hand took 0.9 s, as long as a page, and found nothing more;
   now 0.1 s.
 - **It is not asked about long strips** (`RegionReader.helpsOn`: an image over twice as
-  high as wide). On 15 strips with 462 lines it added none, and on others only two
-  false ones: Korean sound effects read as "of" and "Of". It cost up to 0.4 s a strip.
+  high as wide). Tried twice. Whole, scaled like a page, it adds one line on 36
+  strips, a shout in big outlined letters ("HEY!" on yzh21-p008); cut into pieces it
+  also took two Korean sound effects for "of". A strip has few lines, so their reading
+  is likely over first and waits for it. MI 9, median of 6: small pieces 0.55 → 1.0 s,
+  larger ones 1.0 → 1.5, long strips 3.9 → 4.7 and 3.6 → 5.7. If strips ever need it,
+  ask it only where a bubble or a shout has no line in it.
+- **How much of a leaning region lies under known lines is measured by their shapes,**
+  not their boxes (`RowSearch.shareUnder`): the boxes of the lines above and below a
+  leaning row cover all of it, and it was never read.
+- **Two pieces of a line that was cut between two columns are never joined again**
+  (`FoundLine.cutFrom`): the region runs across the gap just as ML Kit's line did.
 - **Regions are read after the widening** (`MissedInk`), or a word a line was about
   to take in becomes a line of its own.
 - **No old rule is gone yet.** Of the rows the ink search used to add, the detector
@@ -368,6 +381,9 @@ English of 131. The set's score rose from 48.8 to 50.0 (mean of the pages).
   second one that starts a sentence or goes on with it ("he", "but") makes it a dash.
 - **The word list may not be loaded yet:** then nothing counts as a name, or every
   word would.
+- **In text that is not shouted, a capital inside a common word goes** ("sUPport",
+  `withoutStrayCapitals`): "u" and "p" look alike in both cases, and the translator
+  takes the word for a name. A word all in capitals is stressed, and stays.
 **Don't:** give a capital to every unknown word: a misread one would be taken for a
 name and left as it is. Don't join "A- B" without asking the list, nor two pieces
 that are both words ("MAY BE"), nor one that ends a number ("5TH AT").

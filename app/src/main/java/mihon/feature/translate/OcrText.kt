@@ -221,7 +221,8 @@ object OcrText {
      * Comic lettering is typically all-caps and hard-wrapped, both of which
      * badly degrade machine translation. Rejoin hyphenated line breaks,
      * collapse whitespace, and convert shouty text to sentence case, names
-     * with their capitals ([EnglishText]). [isCommon]: is this lower-case word
+     * with their capitals, or in other text lower the capitals inside words
+     * ([EnglishText]). [isCommon]: is this lower-case word
      * an everyday one?
      */
     fun normalizeForTranslation(text: String, isCommon: (String) -> Boolean): String {
@@ -233,7 +234,7 @@ object OcrText {
 
         val letters = joined.filter { it.isLetter() }
         val isShouting = letters.length >= 4 && letters.count { it.isUpperCase() } > letters.length * 0.8
-        if (!isShouting) return joined
+        if (!isShouting) return english.withoutStrayCapitals(joined)
 
         val builder = StringBuilder(joined.lowercase())
         var startOfSentence = true

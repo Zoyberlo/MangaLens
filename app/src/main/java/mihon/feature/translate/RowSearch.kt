@@ -67,10 +67,7 @@ class RowSearch(
     fun linesOfRegions(lines: List<ReadLine>): List<ReadLine> {
         val loose = regions.mapNotNull { region ->
             val box = region.box.within(grey.right, grey.bottom) ?: return@mapNotNull null
-            val letters = region.textBox
-            val covered = lines.sumOf { max(across(it.box, letters), 0).toDouble() * max(along(it.box, letters), 0) }
-            val isMissed = covered <= MAX_COVERED * letters.width * letters.height &&
-                box.height <= MAX_UPRIGHT * box.width
+            val isMissed = shareUnder(lines, region) <= MAX_COVERED && box.height <= MAX_UPRIGHT * box.width
             (region to box).takeIf { isMissed }
         }
         val crops = loose.map { (region, box) -> RowCrop(box, REGION_SIDE_ROOM, REGION_ROOM_ABOVE, region.corners) }
@@ -79,12 +76,36 @@ class RowSearch(
             val (region, box) = place
             val text = when {
                 reading == null -> null
-                accepts(reading) -> reading.text
+                accepts(reading) || (isBetweenLines(region.textBox, lines) && accepts(reading, isSingle = true)) ->
+                    reading.text
                 else -> endOfBrokenWord(box, reading.text, lines)
             }
             val letters = region.textBox.within(grey.right, grey.bottom) ?: return@mapNotNull null
             text?.let { ReadLine(letters, it, found = null, reading!!.first, reading.second, region) }
         }
+    }
+
+    /**
+     * How much of the letters of [region] lies under [lines]. Where they lean, by
+     * the shapes and not the boxes: the boxes of the lines above and below a
+     * leaning row cover all of it.
+     */
+    private fun shareUnder(lines: List<ReadLine>, region: TextRegion): Double {
+        val letters = region.textBox
+        val area = (letters.width * letters.height).coerceAtLeast(1)
+        fun leaning(corners: List<Float>?) = corners?.takeIf { abs(LineReader.angleOf(it)) >= LineReader.MIN_ANGLE }
+        val shape = leaning(region.textCorners)
+            ?: return lines.sumOf { max(across(it.box, letters), 0) * max(along(it.box, letters), 0) }.toDouble() / area
+        fun inside(shapes: List<List<Float>>) = BooleanArray(area).also { mask ->
+            for (corners in shapes) {
+                val moved = FloatArray(corners.size) { corners[it] - if (it % 2 == 0) letters.left else letters.top }
+                Masks.paint(mask, letters.width, letters.height, moved, true)
+            }
+        }
+        val ofRegion = inside(listOf(shape))
+        val ofLines = inside(lines.map { leaning(it.corners) ?: TextItem("", it.box).outline })
+        val under = ofRegion.indices.count { ofRegion[it] && ofLines[it] }
+        return under.toDouble() / ofRegion.count { it }.coerceAtLeast(1)
     }
 
     /** [lines] and the rows found between them, which may take the place of lines that were scraps of them. */
@@ -150,7 +171,7 @@ class RowSearch(
         val scraps = others.filter { other ->
             along(other.box, band) > 0.5 * min(size, other.box.height) && across(other.box, band) > 0
         }
-        if (scraps.any { it.box.width > 0.5 * band.width }) return null
+        if (scraps.any { it.box.width > 0.5 * band.width } || areCutApart(scraps)) return null
 
         val whole = band.asWideAs(scraps.map { it.box })
 
@@ -186,7 +207,10 @@ class RowSearch(
     /** What ML Kit found of a row in [pieces], as one line: nothing of it is lost when a fixture is read again. */
     private fun foundOf(pieces: List<ReadLine>): FoundLine? = pieces.mapNotNull { it.found }
         .sortedBy { it.box.left }
-        .reduceOrNull { row, next -> FoundLine(row.box.union(next.box), corners = null, "${row.mlKit} ${next.mlKit}") }
+        .reduceOrNull { row, next ->
+            val box = row.box.union(next.box)
+            FoundLine(box, corners = null, "${row.mlKit} ${next.mlKit}", cutFrom = row.cutFrom ?: next.cutFrom)
+        }
 
     /**
      * The row over [band] and what its [pieces] reach above and below it: a comma
@@ -196,7 +220,7 @@ class RowSearch(
     private fun CropReading.asRow(band: TextBox, pieces: List<ReadLine>, scrap: FoundLine?) = ReadLine(
         box = pieces.fold(band) { box, piece -> box.union(piece.box) },
         text = text,
-        found = scrap?.let { FoundLine(it.box, corners = null, it.mlKit) },
+        found = scrap?.let { FoundLine(it.box, corners = null, it.mlKit, cutFrom = it.cutFrom) },
         first = first,
         second = second,
     )
@@ -235,7 +259,7 @@ class RowSearch(
         val standsAlone = region == null && beside.any { other ->
             other.box.width > 0.5 * band.width || other.text.split(' ').all { costs.of(it) <= WordCosts.RARE }
         }
-        if (standsAlone || !hasInkBeside(line.box, band)) return null
+        if (standsAlone || areCutApart(beside + line) || !hasInkBeside(line.box, band)) return null
 
         // Names no list knows were read before, on their own piece
         fun isPieces(now: String) = region != null && (beside + line).all { plain(it.text) in plain(now) } &&
@@ -337,6 +361,24 @@ class RowSearch(
 
     private fun lettersOf(text: String) = text.count(Char::isLetterOrDigit)
 
+    /**
+     * Whether two of [pieces] are of one line that was cut between two columns.
+     * The second finder may run across the gap as ML Kit did, but the cut was
+     * made on the lines above and below and on the ink.
+     */
+    private fun areCutApart(pieces: List<ReadLine>): Boolean {
+        val cuts = pieces.mapNotNull { it.found?.cutFrom }
+        return cuts.size > cuts.distinct().size
+    }
+
+    /** Whether there is a line right above [box] and one right below: then it may be a row of one letter. */
+    private fun isBetweenLines(box: TextBox, lines: List<ReadLine>): Boolean {
+        fun isNext(line: TextBox, gap: Int) = gap > -0.5 * line.height && gap < 1.2 * line.height &&
+            across(line, box) > 0.5 * box.width && box.height < 1.8 * line.height
+        return lines.any { isNext(it.box, gap = box.top - it.box.bottom) } &&
+            lines.any { isNext(it.box, gap = it.box.top - box.bottom) }
+    }
+
     private fun plain(text: String) = text.filter(Char::isLetterOrDigit).lowercase()
 
     private fun along(a: TextBox, b: TextBox) = min(a.bottom, b.bottom) - max(a.top, b.top)
@@ -388,7 +430,7 @@ class RowSearch(
         /** Grey levels between two pixels side by side. */
         private const val EDGE = 40
 
-        private val SINGLE_LETTERS = setOf("I", "A")
+        private val SINGLE_LETTERS = setOf("I", "A", "a")
         private val BROKEN_WORD = Regex("([A-Za-z']+)-$")
         private val WORD_START = Regex("^([A-Za-z']+)(.*)$")
     }

@@ -74,6 +74,8 @@ class WordVoteTest {
             vote.needsSecond(LineReading("GO HOWE", 0.99f), "GO HOWE") shouldBe false
             // Sure of it as well, but the space is lost
             vote.needsSecond(LineReading("GOHOME!", 0.99f), "GOHOME!") shouldBe true
+            // So short only after an "I": "HOWE" above falls into "HO WE" too
+            vote.needsSecond(LineReading("IWAS HOME", 0.99f), "IWAS HOME") shouldBe true
             vote.needsSecond(LineReading("AS.WELL?", 0.95f), "AS.WELL?") shouldBe true
             vote.needsSecond(LineReading("AS... WELL?", 0.95f), "AS... WELL?") shouldBe false
         }
@@ -114,6 +116,13 @@ class WordVoteTest {
             vote.decide(scores, scores, mlKit = "OFAJOB") shouldBe "OF A JOB"
             // No chance of a space anywhere: a name
             vote.decide(scores("OFAJOB"), scores("OFAJOB"), mlKit = "OFAJOB") shouldBe "OFAJOB"
+        }
+
+        @Test
+        fun `one reader with an I and its apostrophe wins over two with a P`() {
+            vote.decide(scores("I'M HOME"), scores("PM HOME"), mlKit = "PM HOME") shouldBe "I'M HOME"
+            vote.decide(scores("SO I’LL GO"), scores("SO PLL GO"), mlKit = "SO PLL GO") shouldBe "SO I’LL GO"
+            vote.decide(scores("AT 9 PM"), scores("AT 9 PM"), mlKit = "AT 9 PN") shouldBe "AT 9 PM"
         }
 
         @Test

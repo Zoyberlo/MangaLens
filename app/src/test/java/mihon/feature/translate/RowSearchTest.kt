@@ -116,6 +116,37 @@ class RowSearchTest {
     }
 
     @Test
+    fun `a region with one letter is a row between two lines, not by itself`() {
+        val above = line("IT WAS", 100, 80, 196)
+        val below = line("DREAM, AFTER", 100, 132, 292)
+        val ink = letters(100, 80, 6) + letters(140, 106, 1) + letters(100, 132, 12)
+        fun linesOf(text: String, vararg lines: ReadLine) =
+            search(ink, listOf(region(140, 106, 152))) { reading(text, 0.97f) }.linesOfRegions(lines.toList())
+        linesOf("a", above, below).map { it.text } shouldBe listOf("a")
+        linesOf("I", above, below).map { it.text } shouldBe listOf("I")
+        linesOf("x", above, below).shouldBeEmpty()
+        linesOf("a", above).shouldBeEmpty()
+    }
+
+    @Test
+    fun `a leaning row between two leaning lines is missed, though their boxes cover it`() {
+        // 160 long and 20 tall, falling by a quarter to the right
+        fun shape(top: Float) = listOf(100f, top, 260f, top + 40, 255f, top + 60, 95f, top + 20)
+        fun leaning(text: String, top: Float) = TextBox(95, top.toInt(), 260, top.toInt() + 60).let {
+            ReadLine(it, text, FoundLine(it, shape(top), text), LineReading(text, 0.9f), null)
+        }
+        val lines = listOf(leaning("AND DO THEY", 100f), leaning("STAY AWAKE?", 152f))
+        val row = TextRegion(shape(126f), score = 0.9f)
+        fun linesOf(
+            region: TextRegion,
+        ) = search(letters(100, 80, 3), listOf(region)) { reading("REALLY WANT TO", 0.95f) }
+            .linesOfRegions(lines).map { it.text }
+        linesOf(row) shouldBe listOf("REALLY WANT TO")
+        // One of the lines itself
+        linesOf(TextRegion(shape(102f), score = 0.9f)).shouldBeEmpty()
+    }
+
+    @Test
     fun `a region may be the end of a word broken above it`() {
         val broken = line("PROVOCA-", 100, 80, 224)
         fun after(text: String) =
@@ -175,6 +206,23 @@ class RowSearchTest {
         // Without the region they are two texts side by side; and what neither piece said is made up
         joined(emptyList(), "HIS NAME IS QORVAT") shouldBe pieces + above
         joined(listOf(region(100, 106, 384)), "HIS GAME IS QORVATS") shouldBe pieces + above
+    }
+
+    @Test
+    fun `the pieces of a line cut between two columns stay apart, whatever the second finder has`() {
+        val above = line("THE FIRST ROW IS HERE", 100, 80, 436)
+        val ink = letters(100, 80, 21) + letters(100, 106, 3) + letters(164, 106, 14)
+        fun wholeOf(cutFrom: FoundLine?): List<String> {
+            fun piece(text: String, left: Int, right: Int) = TextBox(left, 106, right, 126).let {
+                ReadLine(it, text, FoundLine(it, null, text, cutFrom = cutFrom), LineReading(text, 0.9f), null)
+            }
+            val lines = listOf(piece("HIS", 100, 144), piece("NAME IS KNOWN", 164, 384), above)
+            return search(ink, listOf(region(100, 106, 384))) { reading("HIS NAME IS KNOWN", 0.95f) }
+                .withWholeRows(lines).map { it.text }
+        }
+        wholeOf(cutFrom = null) shouldBe listOf("HIS NAME IS KNOWN", above.text)
+        val whole = FoundLine(TextBox(100, 106, 384, 126), null, "HIS NAME IS KNOWN")
+        wholeOf(cutFrom = whole) shouldBe listOf("HIS", "NAME IS KNOWN", above.text)
     }
 
     @Test

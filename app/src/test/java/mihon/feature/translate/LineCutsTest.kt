@@ -22,13 +22,16 @@ class LineCutsTest {
     }
 
     private fun cut(lines: List<FoundLine>, ink: List<TextBox> = lines.flatMap { it.words }.map { it.box }) =
+        cutLines(lines, ink).map { it.mlKit }
+
+    private fun cutLines(lines: List<FoundLine>, ink: List<TextBox> = lines.flatMap { it.words }.map { it.box }) =
         LineCuts.cut(lines) {
             val levels = ByteArray(400 * 200) { index ->
                 val inked = ink.any { index % 400 in it.left until it.right && index / 400 in it.top until it.bottom }
                 (if (inked) 0 else 255).toByte()
             }
             Luma(0, 0, 400, 200, levels)
-        }.map { it.mlKit }
+        }
 
     @Test
     fun `a line across two columns is cut where the one above has room`() {
@@ -38,6 +41,15 @@ class LineCutsTest {
         val parts = LineCuts.cut(listOf(above, across)) { Luma(0, 0, 400, 200, ByteArray(400 * 200) { -1 }) }
         // No ink at all: nothing to measure the gap by
         parts shouldHaveSize 2
+        parts.last().cutFrom shouldBe null
+    }
+
+    @Test
+    fun `the pieces know the line they were cut from`() {
+        val across = line(75, "THING" to 20..80, "HAIR?" to 120..180)
+        val pieces = cutLines(listOf(across))
+        pieces.map { it.mlKit } shouldBe listOf("THING", "HAIR?")
+        pieces.forEach { it.cutFrom shouldBe across }
     }
 
     @Test

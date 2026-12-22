@@ -186,7 +186,8 @@ effect `THE'`, and the page got a box with a dot.
   they make a common word (`YESTER DAY`),
 - collapses whitespace,
 - converts SHOUTY ALL-CAPS lettering to sentence case (>80% uppercase letters),
-  with capitals for "I" and for likely names (`EnglishText.withCapitals`).
+  with capitals for "I" and for likely names (`EnglishText.withCapitals`); in other
+  text lowers the capitals inside common words (`withoutStrayCapitals`).
   Lower-case misreadings ("you MIGHT") are put right before this: a letter any
   of the recognizers read as a capital stays one (`OcrText.withCapitalsOf`).
 

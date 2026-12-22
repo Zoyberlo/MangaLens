@@ -7,13 +7,15 @@ import kotlin.math.max
 /**
  * A line as ML Kit found it: its [box], its reading, and its text's [corners]:
  * x, y pairs, clockwise from where the text starts. [words] with their boxes,
- * when known.
+ * when known. [cutFrom]: the line over two columns that this is a piece of
+ * ([LineCuts]); two pieces of one are never joined again.
  */
 class FoundLine(
     val box: TextBox,
     val corners: List<Float>?,
     val mlKit: String,
     val words: List<FoundWord> = emptyList(),
+    val cutFrom: FoundLine? = null,
 )
 
 /**
@@ -255,7 +257,7 @@ class LineReader(
         }
 
         /** A line leaning less than this, in degrees, is cut out as it stands. */
-        private const val MIN_ANGLE = 3f
+        const val MIN_ANGLE = 3f
 
         /** A box that grew by less, in its line's heights, took in no letter. */
         private const val MIN_GROWTH = 0.45

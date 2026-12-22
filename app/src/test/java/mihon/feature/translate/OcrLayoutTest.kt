@@ -414,6 +414,31 @@ class OcrLayoutTest {
         }
 
         @Test
+        fun `orders leaning lines as if they were level`() {
+            // Three lines 20 tall, 24 apart, rising to the right by 14 degrees: the second is the
+            // longest, so by their boxes it starts on the first one's row, and left of it
+            fun leaning(text: String, left: Float, row: Int, length: Float): TextItem {
+                val turn = Math.toRadians(-14.0)
+                fun at(x: Float, y: Float) = listOf(
+                    (300 + x * kotlin.math.cos(turn) - y * kotlin.math.sin(turn)).toFloat(),
+                    (300 + x * kotlin.math.sin(turn) + y * kotlin.math.cos(turn)).toFloat(),
+                )
+                val top = row * 24f
+                val corners = at(left, top) + at(left + length, top) + at(left + length, top + 20) + at(left, top + 20)
+                val (xs, ys) = corners.chunked(2).let { points -> points.map { it[0] } to points.map { it[1] } }
+                val box = TextBox(xs.min().toInt(), ys.min().toInt(), xs.max().toInt(), ys.max().toInt())
+                return TextItem(text, box, corners)
+            }
+            val lines = listOf(
+                leaning("ONLY A FRIEND", 40f, row = 0, length = 200f),
+                leaning("WHO LIVES IN THE SAME", 0f, row = 1, length = 280f),
+                leaning("OLD STREET.", 80f, row = 2, length = 120f),
+            )
+            merge(lines.shuffled(Random(1)), TranslationSourceLanguage.ENGLISH).map { it.text } shouldBe
+                listOf("ONLY A FRIEND WHO LIVES IN THE SAME OLD STREET.")
+        }
+
+        @Test
         fun `returns a single item unchanged`() {
             val only = item("ALONE", 10, 10)
             merge(listOf(only)) shouldBe listOf(only)

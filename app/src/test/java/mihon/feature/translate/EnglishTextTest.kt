@@ -79,6 +79,16 @@ class EnglishTextTest {
     }
 
     @Test
+    fun `a capital inside a common word goes, in text that is not shouted`() {
+        fun tidied(sentence: String) = english.withoutStrayCapitals(sentence)
+        tidied("thank you for your sUPport") shouldBe "thank you for your support"
+        tidied("COuld it be? \"YOu know.\" he sAId") shouldBe "Could it be? \"You know.\" he said"
+        // One stressed word, an abbreviation, a name, and what no list knows
+        tidied("it is MINE, McCoy, not the TVs, DeLuca") shouldBe "it is MINE, McCoy, not the TVs, DeLuca"
+        tidied("so I'Ll go, he said") shouldBe "so I'll go, he said"
+    }
+
+    @Test
     fun `without the word list nothing is taken for a name, and broken words are joined as ever`() {
         val bare = EnglishText { false }
         bare.withCapitals("so i said to mika-san") shouldBe "so I said to Mika-san"

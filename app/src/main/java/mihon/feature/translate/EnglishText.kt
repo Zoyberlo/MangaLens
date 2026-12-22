@@ -64,6 +64,21 @@ class EnglishText(private val isCommon: (String) -> Boolean) {
         }
     }
 
+    /**
+     * [sentence], which is not shouted, without the capitals inside its common
+     * words: "sUPport", "He USes". Some letters look the same in both cases, and
+     * the recognizers then give either; a translator takes such a word for a name.
+     */
+    fun withoutStrayCapitals(sentence: String): String = WORD.replace(sentence) { match ->
+        val word = match.value
+        val small = word.lowercase()
+        val isStray = word.any(Char::isLowerCase) && word.drop(1).any(Char::isUpperCase)
+        if (!isStray || PLURAL_OF_LETTERS.matches(word) || !isWord(plain(small))) return@replace word
+        val before = sentence.take(match.range.first).lastOrNull { it.isLetterOrDigit() || it in SENTENCE_END }
+        val isCapital = before == null || before in SENTENCE_END || isI(small)
+        if (isCapital) small.replaceFirstChar(Char::uppercaseChar) else small
+    }
+
     private fun isI(word: String) = plain(word) in FORMS_OF_I
 
     /**
@@ -121,6 +136,10 @@ class EnglishText(private val isCommon: (String) -> Boolean) {
 
         private val LINE_END = Regex("""([\p{L}'’]+)-\s+([\p{L}'’]+)""")
         private val NEIGHBOURS = Regex("""(?<![\p{L}\p{N}'’-])([\p{L}'’]{2,})\s+([\p{L}'’]{2,})(?![\p{L}\p{N}'’-])""")
+        private const val SENTENCE_END = ".!?…"
+
+        /** "TVs" */
+        private val PLURAL_OF_LETTERS = Regex("\\p{Lu}{2,}s")
         private val WORD = Regex("""\p{L}[\p{L}'’-]*""")
         private val ENDING = Regex("'(s|ll|d|re|ve|m)$")
         private val LONG_SOUND = Regex("""(.)\1\1""")

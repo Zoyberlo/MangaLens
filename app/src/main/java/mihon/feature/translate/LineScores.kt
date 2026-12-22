@@ -114,7 +114,7 @@ class LineScores(val steps: Int, private val logs: FloatArray) {
          * readings under this number and the replay refuses another; read the
          * page images again in the same commit (`processes/verify.md`).
          */
-        const val READINGS_VERSION = 8
+        const val READINGS_VERSION = 9
 
         /** From raw scores of [steps] × [CLASSES] ([value]): a softmax over the alphabet at each step. */
         inline fun fromLogits(steps: Int, value: (step: Int, index: Int) -> Float): LineScores {
