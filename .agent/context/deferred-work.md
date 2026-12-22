@@ -204,6 +204,11 @@ from 62 titles the set doesn't have; pages, texts and scripts stay outside git.
        tight lettering into one box (Kaze p8) and cuts narrow columns into
        words. So it is a candidate to add to ML Kit, not to replace it.
      - It sees "WHAT" on World God p25, which ML Kit does not.
+     - As the only helper of ML Kit's raw lines, without `MissedInk` and
+       `RowSearch`, small gives 182 of 191, against 181 with the first
+       `MissedInk` and 186 with today's rules. It also finds all 14 rows the
+       ink search added on the new pages. So it could take over much of the
+       slow row search; measure that on the phone before dropping any rule.
      - Phone speed unknown. Give it whole pages: cutting a page into tiles
        doubled lines at the seams.
      - `Kellenok/PP-OCRv6_manga` is the same network tuned on manga (Apache-2.0;
