@@ -89,10 +89,12 @@ until then.
    112 hand-marked bubble blocks (misses: three pairs of utterances in one
    shape, four leaks through open, see-through or outline-less bubbles); one
    false positive, the white inside a "Z" sound effect on World God p25;
-   133–161 ms a page warm. Seen on the phone, still to fix: small text in
-   narrow and oval bubbles (Kaze p08, World God p25 strip "ти МОЖЕШ"), tiny
-   text in page 6's side columns. The 9% miss share is what the model A/B
-   below is weighed against.
+   133–161 ms a page warm. Second step `366329cb0` (2026-12-22, awaiting the
+   owner's review too): text laid out to the bubble's shape, side columns
+   turned, the false "Z" bubble gone. Still small there: a long word in a
+   narrow oval (Kaze p08), which item 6's soft hyphens would help. Under way:
+   the second reader of item 5. The 9% miss share is what the model A/B below
+   is weighed against.
    - First teach the set to re-run recognition on the local page images on the
      JVM, so every model below is compared by measurement.
    - Always: merge pairs of the original line boxes (union-find), never the
