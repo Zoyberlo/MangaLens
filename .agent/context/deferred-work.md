@@ -188,6 +188,26 @@ from 62 titles the set doesn't have; pages, texts and scripts stay outside git.
      the text_free regions, PP-OCRv6 det (official ONNX, Apache-2.0; tiny
      1,780,590 bytes, small about 9.9 MB and better on artistic text, Hmean
      65.3 against 60.1). It needs DB post-processing: binarize, then unclip.
+     **Measured on a PC, 2026-12-22**, long side 1280 px, the model's own
+     settings (0.2 / 0.45, tiny 0.4 / unclip 1.4), nothing built in. Of 2,408
+     readable lines on 126 new pages, "misses" are lines the app finds today
+     (ML Kit plus `MissedInk`) and it does not; "extra" the reverse, about half
+     of them speech ("IT!", "SORRY", "UGH!!"), the rest sound effects and signs:
+
+     | Detector | Misses | Extra | Page, PC | Page, ORT 1.20 |
+     |---|---|---|---|---|
+     | small, 9.9 MB | 5 | 17 | 0.23 s | loads and runs |
+     | tiny, 1.8 MB | 5 | 15 | 0.11 s | loads and runs |
+
+     - Alone, instead of ML Kit, small gives 166 of the set's 191 blocks
+       (168 at 2048 px, tiny 171) against 181 with ML Kit: it melts rows of
+       tight lettering into one box (Kaze p8) and cuts narrow columns into
+       words. So it is a candidate to add to ML Kit, not to replace it.
+     - It sees "WHAT" on World God p25, which ML Kit does not.
+     - Phone speed unknown. Give it whole pages: cutting a page into tiles
+       doubled lines at the seams.
+     - `Kellenok/PP-OCRv6_manga` is the same network tuned on manga (Apache-2.0;
+       training data partly web-crawled). Not measured; waits for the owner.
 5. **The recognizer, A/B.** PP-OCRv6 small and medium recognition against our
    `paddle_rec_en.onnx` (PP-OCRv5 English mobile), with the output masked to
    Latin. On the paper's English benchmark: ours 86.0, v6 small 86.3, v6
@@ -297,7 +317,7 @@ Not taken:
     the repo we use is **83 MB**, against the 21.2 MB of ML Kit models it would
     replace. Three times the size for the privilege. (2026-12-21: no longer so. PP-OCRv6
     det is 1.8–9.9 MB, size now ranks last, and a second detector next to ML Kit
-    is queued in the "Translation quality queue", under DEF-15.)
+    is queued and measured in the "Translation quality queue", step 4.)
   - **It reads Japanese.** PaddleOCR ships rec models for English, Chinese,
     Korean, Latin, Arabic, Greek, Hindi, Thai, Tamil, Telugu and East Slavic —
     **no Japanese**. A general PP-OCRv5 model covering zh/en/ja exists at 15 MB,
