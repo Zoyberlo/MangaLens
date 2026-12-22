@@ -183,8 +183,8 @@ per reader that has the same word.
 **Why:** no reader is right everywhere, and none is wrong everywhere in the same
 line. On the regression set's 191 blocks, every word right (2026-12-22, the
 app's own code): PaddleOCR alone 149; OpenOCRv2's whole line in place of the
-doubtful ones 166; this 179. On 53 pages of 20 titles nothing was tuned on:
-1,366 of 1,373 hand-checked lines. The weights hardly matter: on the PC every
+doubtful ones 166; this 179, and 186 with the rows ML Kit misses. On 53 pages of
+20 titles nothing was tuned on: 1,367 of 1,373 hand-checked lines. The weights hardly matter: on the PC every
 variant tried stayed within 3 blocks and 2 lines.
 - **Two word lists.** `english_words.txt` holds "andi", "zo" and "astone", so it
   calls a garble a word. `common_words.txt` (SCOWL to size 60) costs nothing, a
@@ -204,13 +204,27 @@ variant tried stayed within 3 blocks and 2 lines.
   sentence's end.
 - **Ink a box misses** (`MissedInk`): ML Kit cuts ends off ("INVOLVED" →
   "OLVED"), drops a lone "I" and passes over short rows. Letter-sized pieces on an
-  even ground beside a line widen it, or make a line of their own, when the
-  reading is at least 85% sure and has no unknown word. Letters the crop already
+  even ground beside a line widen it, or make a line of their own. Dark ones are
+  looked for twice, the second time on coloured grounds. Letters the crop already
   reached were read without it: the box takes them in all the same, or the bubble
   search takes them for ink and draws the shape round them (a line's first "A"
   stayed visible beside its translation). It runs before the
-  bubbles and the grouping, which then see the whole line. Its price: now and
-  then a word of the drawing ("LOAD / SAVE" on a charm on *World God* page 9).
+  bubbles and the grouping, which then see the whole line.
+- **A new row has to prove it is text** (`RowSearch.accepts`): 85% sure, or 60%
+  when both models read the same words; no unknown word and a common one. One
+  letter alone counts only between two lines and only as "I" or "A".
+- **A scrap of a row is read again as wide as its neighbours** (`RowSearch`).
+  ML Kit skips whole rows of small captions, and the ink search brings back
+  scraps ("THE", "OF TI") that look like noise. Both models read such a row
+  without a mistake once they get all of it, so the wide reading is taken only
+  when they agree. A line of real words on the same row is left alone.
+- **"TION!!" is a word after "PROVOCA-":** a row that ends a word broken in the
+  line above needs no other proof.
+- **Ink of the drawing** still reads as words now and then ("LOAD / SAVE" on a
+  charm on *World God* page 9). A block outside bubbles is dropped when on every
+  one of its lines no two of the three readers have the same letters and neither
+  model is 80% sure (`ReadLine.isDoubtful`). All three conditions are needed: a
+  strange line in a block with better ones is usually real.
 - **The dictionary repair is off for these lines.** After the vote it helped no
   block and would have broken 18 right lines of the new pages, all names and
   sounds ("SAMA" → "SOMA", "EIN" → "EEN"). It stays for the ML Kit engine.
@@ -229,7 +243,8 @@ variant tried stayed within 3 blocks and 2 lines.
 **Cost** on the MI 9, debug build, median page against the build before the
 second model: *World God* p6 2.7 → 4.6 s, p25 2.3 → 3.2 s, *Kaze* p8 1.6 → 2.1
 s, p10 2.0 → 2.8 s. Nearly all of it is the two models; the vote takes 6 ms and
-the ink search 50 to 200. The APK grew by 20 MB.
+the ink search 50 to 200. The APK grew by 20 MB. The rows ML Kit misses add 45 to
+700 ms a page, 1.5 s on the cover (page 2) with its many scraps.
 **ONNX Runtime's memory arena is off** for both models (`lineReaderOptions`):
 every line has another width, and the arena kept the largest buffer of each. Off,
 the app holds about 440 MB after four pages instead of 650, for at most 5% more

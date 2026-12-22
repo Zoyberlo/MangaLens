@@ -85,6 +85,9 @@ object RegressionSet {
             common = wordList(EnglishLexicon.COMMON_ASSET, EnglishLexicon::commonWords)::contains,
             listed = words::contains,
             frequent = wordList(EnglishLexicon.COMMON_ASSET, EnglishLexicon::frequentWords)::contains,
+            startsCommon = { part ->
+                File("src/main/assets/${EnglishLexicon.COMMON_ASSET}").useLines { EnglishLexicon.startsWord(it, part) }
+            },
         )
     }
 

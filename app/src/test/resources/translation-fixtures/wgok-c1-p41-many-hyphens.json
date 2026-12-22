@@ -8,7 +8,7 @@
   "imageWidth": 830,
   "imageHeight": 1300,
   "selection": [0,0,830,1300],
-  "readingsVersion": 5,
+  "readingsVersion": 6,
   "lines": [
     {"box":[52,78,400,108],"mlKit":"THE WORLD GOD ONLY KNOWS 1","paddle":"THE WORLD GOD ONLY KNOWS 1","confidence":0.9828501,"read":"THE WORLD GOD ONLY KNOWS 1"},
     {"box":[110,588,176,600],"mlKit":"SHE WAS","paddle":"SHE WAs","confidence":0.75509393,"read":"SHE WAS"},
@@ -57,7 +57,7 @@
     {"box":[532,846,626,858],"mlKit":"THE NUMBER","paddle":"THE NUMBER","confidence":0.9923994,"read":"THE NUMBER"},
     {"box":[534,860,625,874],"mlKit":"OF ENCOUN-","paddle":"OF ENCOUN-","confidence":0.9950951,"second":"OF ENCOUN-","read":"OF ENCOUN-"},
     {"box":[553,875,604,889],"corners":[553.3,876.7,604.0,875.3,604.0,888.0,553.3,889.3],"mlKit":"TERS!!","paddle":"TERS!!","confidence":0.9723301,"second":"TERS!!","read":"TERS!!"},
-    {"box":[671,522,767,536],"mlKit":"SFX: SQUEEZE","paddle":"SFX: SQUEEZE","confidence":0.95703757,"read":"SFX: SQUEEZE"},
+    {"box":[671,522,767,536],"mlKit":"SFX: SQUEEZE","paddle":"SFX: SQUEEZE","confidence":0.95703757,"read":"SFX: SQUEEZE","wide":[665,522,767,536]},
     {"box":[682,586,736,600],"mlKit":"K-KAMI-","paddle":"K-KAMI-","confidence":0.94394773,"second":"K-KAMI-","read":"K-KAMI-"},
     {"box":[676,602,736,614],"mlKit":"SAMA...","paddle":"SAMA...","confidence":0.8952201,"read":"SAMA..."},
     {"box":[647,782,677,796],"corners":[647.3,783.3,677.3,782.7,677.3,795.3,647.3,796.0],"mlKit":"IT'S","paddle":"IT'S","confidence":0.9858227,"read":"IT'S","wide":[647,782,679,796]},

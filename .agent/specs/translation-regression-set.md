@@ -104,7 +104,7 @@ data class TranslationTrace(
     val repair: Boolean, val imageWidth: Int, val imageHeight: Int,
     val selection: List<Int>,          // [left, top, right, bottom], full-image px
     val readingsVersion: Int? = null,  // added 2026-12-22: LineScores.READINGS_VERSION that read the lines
-    val lines: List<TraceLine>,        // box, mlKit, paddle; added 2026-12-22: corners, confidence, second, read, wide
+    val lines: List<TraceLine>,        // box, mlKit, paddle; added 2026-12-22: corners, confidence, second, read, wide, doubtful
     val deduped: List<Int>,
     val clusters: List<TraceCluster>,  // lines (indices into lines), box, text, repaired, confident, translation, dropped
     val bubbleVersion: Int? = null,               // added 2026-12-21: BubbleDetector.VERSION that wrote the next three

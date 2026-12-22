@@ -31,7 +31,16 @@ class EnglishLexicon(private val context: Context) {
         common = { common?.contains(it) == true },
         listed = ::contains,
         frequent = { frequent?.contains(it) == true },
+        startsCommon = ::startsCommonWord,
     )
+
+    /** Reads the list through: a filter can't tell, and it is asked about one row in many pages. */
+    private fun startsCommonWord(part: String): Boolean = try {
+        context.assets.open(COMMON_ASSET).bufferedReader().useLines { startsWord(it, part) }
+    } catch (e: Exception) {
+        logcat(LogPriority.WARN, e) { "Word list $COMMON_ASSET unavailable" }
+        false
+    }
 
     /** True when [word] is (probably) an English word; false is certain. */
     fun contains(word: String): Boolean = filter?.contains(word) == true
@@ -72,5 +81,8 @@ class EnglishLexicon(private val context: Context) {
 
         internal fun frequentWords(lines: Sequence<String>) =
             lines.filter { it.endsWith('+') }.map { it.removeSuffix("+") }
+
+        internal fun startsWord(lines: Sequence<String>, part: String) =
+            commonWords(lines).any { it.length >= part.length + 2 && it.startsWith(part) }
     }
 }

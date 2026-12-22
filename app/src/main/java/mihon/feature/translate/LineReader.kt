@@ -28,7 +28,24 @@ class ReadLine(
     val found: FoundLine?,
     val first: LineReading?,
     val second: LineReading?,
-)
+) {
+    /**
+     * Whether this may be no text but the drawing: no two of the three readers
+     * have the same letters, and neither recognizer is sure of its own.
+     */
+    val isDoubtful: Boolean
+        get() {
+            if (first == null || second == null || max(first.confidence, second.confidence) >= SURE) return false
+            val readings = listOf(found?.mlKit.orEmpty(), first.text, second.text)
+                .map { it.filter(Char::isLetterOrDigit).lowercase() }
+                .filter { it.isNotEmpty() }
+            return readings.distinct().size == readings.size
+        }
+
+    private companion object {
+        const val SURE = 0.8f
+    }
+}
 
 /**
  * Reads the English lines of a page: where ML Kit found them, with two line
@@ -37,9 +54,9 @@ class ReadLine(
  * 1. Each line is cut out, laid flat if it leans, and read by [first].
  * 2. Where that differs from ML Kit's reading or holds an uncommon word,
  *    [second] reads the line too and [WordVote] decides.
- * 3. Letters beside a line that its box misses ([MissedInk]) are read with it,
- *    and rows of them as lines of their own, when both the reading and its words
- *    are good.
+ * 3. Letters beside a line that its box misses ([MissedInk]) are read with it.
+ * 4. Rows of letters without a line, and rows of which ML Kit found a scrap, are
+ *    read too ([RowSearch]).
  *
  * Android-free: `RereadPagesTest` runs it on the regression set's images.
  */
@@ -87,17 +104,24 @@ class LineReader(
                 )
             }
         }
-        val ink = timed("ink") { MissedInk.find(grey, lines.map { it.box }) }
+        val ink = MissedInk(grey)
+        val widened = timed("ink") { ink.find(lines.map { it.box }).widened }
         // Letters the box cuts off but the crop reached were read already: the box takes them in,
         // or the bubble search takes them for ink and draws the shape round them
         val whole = read.mapIndexed { index, line ->
-            ink.widened[index]
+            widened[index]
                 ?.takeIf { leans[index] == null && growthOf(line.box, it) <= OcrLayout.CROP_SIDE_PADDING }
                 ?.let { ReadLine(it, line.text, line.found, line.first, line.second) }
                 ?: line
         }
-        val (all, again) = timed("its reading") { readMissedInk(page, lines, whole, leans.map { it != null }, ink) }
-        return Result(all, doubtful.size + again, times.removeSuffix(", ").toString())
+        val (wider, again) = timed("its reading") { readWider(page, whole, leans.map { it != null }, widened) }
+        var tried = 0
+        val rows = RowSearch(grey, ink, costs) { boxes, sideRoom ->
+            tried += boxes.size
+            readCrops(page, boxes, sideRoom)
+        }
+        val all = timed("rows") { rows.withMissedRows(rows.withWholeRows(wider)) }
+        return Result(all, doubtful.size + again + tried, times.removeSuffix(", ").toString())
     }
 
     private fun choose(first: LineScores?, second: LineScores?, line: FoundLine): String {
@@ -114,49 +138,48 @@ class LineReader(
         }
     }
 
-    private fun readMissedInk(
+    /** [read] with the lines read again whose boxes grew past what was read, and how many those are. */
+    private fun readWider(
         page: Pixels,
-        lines: List<FoundLine>,
         read: List<ReadLine>,
         leans: List<Boolean>,
-        ink: MissedInk.Found,
+        widened: Map<Int, TextBox>,
     ): Pair<List<ReadLine>, Int> {
-        val wider = ink.widened.filter { (index, box) ->
-            !leans[index] && growthOf(lines[index].box, box) > MIN_GROWTH
+        val wider = widened.filter { (index, box) ->
+            !leans[index] && growthOf(read[index].found!!.box, box) > MIN_GROWTH
         }.toList()
-        val boxes = wider.map { it.second } + ink.rows
-        if (boxes.isEmpty()) return read to 0
+        val readings =
+            readCrops(page, wider.map { it.second }, RowSearch.SIDE_ROOM, wider.map { read[it.first].found!!.mlKit })
+        val result = read.toMutableList()
+        for ((line, reading) in wider.zip(readings)) {
+            val (index, box) = line
+            if (reading == null || reading.second.confidence < RowSearch.MIN_CONFIDENCE) continue
+            val before = read[index]
+            val moreLetters = reading.text.count(Char::isLetterOrDigit) > before.text.count(Char::isLetterOrDigit)
+            if (moreLetters && dearest(reading.text) <= max(WordCosts.RARE, dearest(before.text))) {
+                result[index] = ReadLine(box, reading.text, before.found, reading.first, reading.second)
+            }
+        }
+        return result to wider.size
+    }
 
+    /** [boxes] of [page] read by both recognizers; null where the second gave nothing. */
+    private fun readCrops(
+        page: Pixels,
+        boxes: List<TextBox>,
+        sideRoom: Float,
+        mlKit: List<String> = boxes.map { "" },
+    ): List<CropReading?> {
+        if (boxes.isEmpty()) return emptyList()
         val crops = boxes.map { box ->
-            // Less room at the ends than a line gets: these reach to their last letter
-            OcrLayout.lineCrop(box, page.width, page.height, side = INK_SIDE_ROOM)!!.let(page::crop)
+            OcrLayout.lineCrop(box, page.width, page.height, side = sideRoom)!!.let(page::crop)
         }
         val firsts = crops.map(first)
-        val seconds = second(crops)
-        fun readingOf(at: Int, mlKit: String): Pair<String, LineReading>? {
-            val sure = seconds[at] ?: return null
-            val text = firsts[at]?.let { vote.decide(it, sure, mlKit) } ?: sure.best.text
-            return (text to sure.best).takeIf { sure.best.confidence >= MIN_INK_CONFIDENCE }
+        return second(crops).mapIndexed { index, sure ->
+            sure ?: return@mapIndexed null
+            val text = firsts[index]?.let { vote.decide(it, sure, mlKit[index]) } ?: sure.best.text
+            CropReading(text, firsts[index]?.best, sure.best)
         }
-
-        val result = read.toMutableList()
-        wider.forEachIndexed { at, (index, box) ->
-            val before = read[index]
-            val (text, sure) = readingOf(at, lines[index].mlKit) ?: return@forEachIndexed
-            val moreLetters = text.count(Char::isLetterOrDigit) > before.text.count(Char::isLetterOrDigit)
-            if (moreLetters && dearest(text) <= max(WordCosts.RARE, dearest(before.text))) {
-                result[index] = ReadLine(box, text, lines[index], firsts[at]?.best, sure)
-            }
-        }
-        ink.rows.forEachIndexed { row, box ->
-            val at = wider.size + row
-            val (text, sure) = readingOf(at, mlKit = "") ?: return@forEachIndexed
-            val words = text.split(' ').filter { word -> word.any(Char::isLetter) }
-            if (text.count(Char::isLetter) >= 2 && words.all { costs.of(it) <= WordCosts.RARE }) {
-                result += ReadLine(box, text, found = null, firsts[at]?.best, sure)
-            }
-        }
-        return result to boxes.size
     }
 
     /** How much further [wider] reaches than [box] at one end, in the box's heights. */
@@ -204,11 +227,9 @@ class LineReader(
 
         /** A line leaning less than this, in degrees, is cut out as it stands. */
         private const val MIN_ANGLE = 3f
-        private const val INK_SIDE_ROOM = 0.35f
 
         /** A box that grew by less, in its line's heights, took in no letter. */
         private const val MIN_GROWTH = 0.45
-        private const val MIN_INK_CONFIDENCE = 0.85f
 
         /** Which way a line's text runs, in degrees clockwise from left to right. */
         fun angleOf(corners: List<Float>): Float = Math.toDegrees(

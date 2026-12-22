@@ -44,4 +44,18 @@ class LineReaderTest {
         // From the foot of a column up
         LineReader.angleOf(listOf(5f, 1280f, 5f, 514f, 27f, 514f, 27f, 1280f)) shouldBe -90f
     }
+
+    @Test
+    fun `a line is doubtful when no two readers agree and neither recognizer is sure`() {
+        fun isDoubtful(mlKit: String, first: LineReading?, second: LineReading?) =
+            ReadLine(TextBox(0, 0, 80, 20), "", line(TextBox(0, 0, 80, 20), mlKit), first, second).isDoubtful
+
+        isDoubtful("OLDA", LineReading("OLD AT", 0.6f), LineReading("OLDATO", 0.7f)) shouldBe true
+        isDoubtful("OLDA", LineReading("OLD AT", 0.6f), LineReading("OLDATO", 0.8f)) shouldBe false
+        isDoubtful("OLDA", LineReading("OLD AT", 0.6f), LineReading("old-at!", 0.7f)) shouldBe false
+        // Nothing read agrees with nothing
+        isDoubtful("", LineReading("", 0f), LineReading("OLDATO", 0.7f)) shouldBe true
+        // Read once: PaddleOCR and ML Kit agreed
+        isDoubtful("OLDA", LineReading("OLDA", 0.6f), null) shouldBe false
+    }
 }

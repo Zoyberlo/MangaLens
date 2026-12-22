@@ -47,7 +47,7 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 
 | Since | Who | Task | Files |
 |---|---|---|---|
-| 2026-12-22 | side session of `local_6030509f` ("WebGPU translation") | The rest of the reading rules: missed ink on coloured grounds, rows ML Kit found only in part, noise in the art | `mihon/feature/translate/` (`MissedInk.kt`, `LineReader.kt`, `LineScores.kt`, `WordVote.kt`, `Pixels.kt`), their tests and the fixtures, the docs that name them |
+| 2026-12-22 | side session of `local_6030509f` ("WebGPU translation") | Drawings inside a painted shape, no box on a plain ground, a floor for the text's upper limit | `mihon/feature/translate/` (`BubbleDetector.kt`, `BubbleSearch.kt`, `BubbleParts.kt`, `Masks.kt`, `OverlayPlan.kt`, `TextFitter.kt`, `TranslationOverlayView.kt`, `PageTranslator.kt`, `TranslationModels.kt`, `debug/`), their tests and the fixtures, the docs that name them |
 
 ## Known defects
 
@@ -396,15 +396,15 @@ translation. The page came from the app's `cache/chapter_cache/images`.
     are in a shape and grouped right; 102 before. Left: *Kaze* p01 #3, a
     see-through bubble over art, whose ring is dark. Painting it would hide the
     drawing, so it stays a box. On 85 bubble blocks of other titles that the fill
-    alone misses it finds 73.
-    - Eight blocks marked as outside bubbles are in a shape too: caption boxes,
+    alone misses it finds 74.
+    - Nine blocks marked as outside bubbles are in a shape too: caption boxes,
       plates, a message window. As it should be.
     - The white of the "Z" sound effect on *World God* p25, once taken for a
       bubble, stays rejected.
-  - **Grouped right:** 180 of 191 blocks (173 before). The other 11, marked
+  - **Grouped right:** 182 of 191 blocks (173 before). The other nine, marked
     `knownFailure: "DEF-15"`, are text on art or over colour, outside bubbles:
-    Kaze p01 #2 and #4 (title, credits), *World God* p02 #5, #9, #10 (cover
-    blurbs), p09 #2, #3 (slanted spread), p25 #13, p29 #1, #2 and p34 #15
+    Kaze p01 #2 and #4 (title, credits), *World God* p02 #10 (a cover
+    blurb), p09 #2, #3 (slanted spread), p25 #13, p29 #1, #2 and p34 #15
     (title and sound effects).
   - **On the phone** (debug build, before/after screenshots of p25 paged,
     zoomed and long strip, p6, Kaze p8, a Hero strip): bubbles keep their
@@ -426,8 +426,9 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   - **Reading** (2026-12-22, `decisions.md`, "English lines: three readers"):
     "INVOLVED." now reads whole, and on the MI 9 so does "A MAN OF WISDOM AVOIDS
     DANGEROUS 3D GIRLS.": its ML Kit finds "OUS 3D", which the earlier phone's
-    never did. Still unread: "WHAT THE" (outlined letters over the hair),
-    "TION!!" on page 20, tiny text over the drawing on page 2.
+    never did. Rows ML Kit skips or finds a scrap of are read too (`RowSearch`):
+    "TION!!" on page 20, "OUS 3D" in the fixture, both small captions on page 2.
+    Still unread: "WHAT THE" (outlined letters over the hair).
 - **Status:** partly addressed (the bubble grouping), awaiting owner review.
   Open: the parts listed under "Not done here".
 
@@ -530,9 +531,14 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   God* page 9 the charms' "LOAD / SAVE" became "OAD DAY" and a box "Поганий
   день"; on the cover (page 2) "WHAT", "OF TI", "THE" and "FA" of a tiny blurb.
 - **Evidence:** the MI 9 (page 9) and the regression set (page 2).
-- **Where:** `LineReader.readMissedInk` takes a new row at 85% confidence with
-  no unknown word, and short words are easily known.
-- **Status:** open.
+- **Where:** a new row was taken at 85% confidence with no unknown word, and
+  short words are easily known.
+- **Fix** (2026-12-22): a block outside bubbles is dropped when no two of the
+  three readers agree on any of its lines and neither model is 80% sure
+  (`ReadLine.isDoubtful`, `OcrLayout.layOut`). The words on page 2 were no noise
+  but scraps of two captions, which are read whole now (`RowSearch`). Seen on the
+  MI 9: no "Поганий день", both captions translated.
+- **Status:** fixed, awaiting owner review.
 
 ### DEF-21 — Sentence case takes the capital off names (2026-12-22)
 

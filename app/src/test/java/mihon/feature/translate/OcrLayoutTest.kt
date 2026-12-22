@@ -638,6 +638,16 @@ class OcrLayoutTest {
         }
 
         @Test
+        fun `skips a block no reader is sure of, unless it is in a bubble or has a better line`() {
+            val noise = item("OLDATO", 0, 0).copy(isDoubtful = true)
+            fun skipped(items: List<TextItem>, ink: PageInk = PageInk.NONE) =
+                OcrLayout.layOut(items, TranslationSourceLanguage.ENGLISH, everywhere, ink).skipped
+            skipped(listOf(noise)) shouldBe listOf("ink of the drawing")
+            skipped(listOf(noise, item("A LINE", 0, 25))) shouldBe listOf(null)
+            skipped(listOf(noise), PageInk(emptyList(), listOf(0), emptySet())) shouldBe listOf(null)
+        }
+
+        @Test
         fun `skips the blocks past the cap`() {
             val items = (0 until OcrLayout.MAX_BLOCKS_PER_SELECTION + 2).map { item("BLOCK", 0, it * 100) }
             val layout = OcrLayout.layOut(items, TranslationSourceLanguage.ENGLISH, everywhere)

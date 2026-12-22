@@ -8,7 +8,7 @@
   "imageWidth": 830,
   "imageHeight": 1300,
   "selection": [0,0,830,1300],
-  "readingsVersion": 5,
+  "readingsVersion": 6,
   "lines": [
     {"box":[56,218,178,277],"mlKit":"GOb","paddle":"GOD","confidence":0.9389197,"second":"GOD","read":"GOD"},
     {"box":[26,282,226,343],"mlKit":"OETHE","paddle":"OFTHE","confidence":0.99566215,"second":"OF THE","read":"OF THE"},
@@ -33,10 +33,10 @@
     {"box":[284,1086,316,1098],"mlKit":"MAIL","paddle":"MAIL","confidence":0.715286,"read":"MAIL"},
     {"box":[282,1103,317,1115],"corners":[282.0,1104.7,317.3,1103.3,317.3,1114.0,282.0,1115.3],"mlKit":"SENT","paddle":"SENT","confidence":0.99543023,"read":"SENT","wide":[282,1103,320,1115]},
     {"box":[339,906,352,913],"mlKit":"HE","paddle":"HE","confidence":0.90281326,"read":"HE"},
-    {"box":[379,750,429,760],"mlKit":"25C)r","paddle":"27r","confidence":0.51027155,"second":"2c","read":"2"},
+    {"box":[379,750,429,760],"mlKit":"25C)r","paddle":"27r","confidence":0.51027155,"second":"2c","read":"2","doubtful":true},
     {"box":[618,143,748,204],"mlKit":"IAM","paddle":"IAM","confidence":0.9813515,"second":"IAM","read":"I AM"},
     {"box":[576,1099,617,1111],"mlKit":"WHEW","paddle":"WHEW","confidence":0.99478376,"read":"WHEW"},
-    {"box":[694,794,774,810],"mlKit":"SPX: PRESS","paddle":"SFX: PRESS","confidence":0.9972912,"second":"SFX: PRESS","read":"SFX: PRESS"},
+    {"box":[694,794,774,810],"mlKit":"SPX: PRESS","paddle":"SFX: PRESS","confidence":0.9972912,"second":"SFX: PRESS","read":"SFX: PRESS","wide":[687,794,774,810]},
     {"box":[628,849,688,862],"corners":[628.7,850.7,688.7,849.3,688.7,861.3,628.7,862.7],"mlKit":"NICE TO","paddle":"NICE TO","confidence":0.99956554,"read":"NICE TO","wide":[628,849,690,862]},
     {"box":[616,866,701,878],"mlKit":"MEET YOU!!","paddle":"MEET YOU!!","confidence":0.99963444,"read":"MEET YOU!!"},
     {"box":[592,879,722,895],"mlKit":"THIS IS THE GOD","paddle":"THIS IS THE GOD","confidence":0.99854684,"read":"THIS IS THE GOD","wide":[592,879,725,895]},
@@ -45,7 +45,8 @@
     {"box":[596,926,721,940],"mlKit":"PANIC\" RIGHT?!","paddle":"PANIC\" RIGHT?!","confidence":0.92007315,"read":"PANIC\" RIGHT?!"},
     {"box":[592,944,725,956],"mlKit":"EVERYONE SEEMS","paddle":"EVERYONE SEEMS","confidence":0.9777224,"read":"EVERYONE SEEMS"},
     {"box":[590,960,726,972],"mlKit":"TO HAVE TROUBLE","paddle":"TO HAVE TROUBLE","confidence":0.98702174,"read":"TO HAVE TROUBLE"},
-    {"box":[614,976,703,988],"mlKit":"WITH THAT!!","paddle":"WITH THAT!!","confidence":0.99954325,"read":"WITH THAT!!"}
+    {"box":[614,976,703,988],"mlKit":"WITH THAT!!","paddle":"WITH THAT!!","confidence":0.99954325,"read":"WITH THAT!!"},
+    {"box":[340,897,351,904],"paddle":"HE","confidence":0.8767733,"second":"HE","read":"HE"}
   ],
   "deduped": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35],
   "clusters": [
@@ -72,7 +73,7 @@
     {"outline":[596,1053,614,1056,623,1061,628,1066,632,1076,633,1088,639,1094,644,1109,643,1125,638,1137,627,1147,602,1156,586,1155,572,1149,558,1132,560,1129,555,1124,553,1119,553,1111,557,1106,554,1092,558,1082,569,1071,571,1065,577,1059,584,1055],"inner":[571,1065,628,1148]},
     {"outline":[663,823,692,825,726,852,747,874,749,905,749,956,719,997,703,1016,695,1018,629,1020,590,985,588,984,575,990,583,981,564,959,564,924,569,862,594,842,620,824],"inner":[583,852,727,985]}
   ],
-  "bubbleOf": [null,null,null,null,0,0,0,0,0,0,0,0,1,1,1,null,2,2,2,2,3,3,4,null,5,6,null,7,7,7,7,7,7,7,7,7],
+  "bubbleOf": [null,null,null,null,0,0,0,0,0,0,0,0,1,1,1,null,2,2,2,2,3,3,4,null,5,6,null,7,7,7,7,7,7,7,7,7,4],
   "inkBetween": [],
   "expected": [
     {"lines":[24],"text":"I AM","bubble":true},

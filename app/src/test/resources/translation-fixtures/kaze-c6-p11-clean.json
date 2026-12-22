@@ -8,7 +8,7 @@
   "imageWidth": 840,
   "imageHeight": 1200,
   "selection": [0,0,840,1200],
-  "readingsVersion": 5,
+  "readingsVersion": 6,
   "lines": [
     {"box":[106,148,188,176],"corners":[106.0,150.7,188.0,148.7,188.0,174.0,106.0,176.0],"mlKit":"DIDNTHE","paddle":"DIDN'THE","confidence":0.9224728,"second":"DIDN'T HE","read":"DIDN'T HE"},
     {"box":[118,174,179,198],"mlKit":"PICK/ME","paddle":"PICK ME","confidence":0.91580087,"read":"PICK ME","wide":[113,174,179,198]},
@@ -21,7 +21,7 @@
     {"box":[123,546,430,590],"mlKit":"THAT'S A FACT.","paddle":"THAT'S A FACT.","confidence":0.96437854,"read":"THAT'S A FACT."},
     {"box":[96,668,172,686],"mlKit":"HE'S JUST","paddle":"I he's juSt","confidence":0.8635403,"second":"HE'S JUST","read":"HE'S JUST","wide":[96,668,174,686]},
     {"box":[96,691,172,712],"mlKit":"THE SAME","paddle":"THE SAME","confidence":0.97591937,"read":"THE SAME"},
-    {"box":[114,711,170,734],"mlKit":"AS THEF","paddle":"AS THE","confidence":0.99010086,"second":"AS THE","read":"AS THE","wide":[108,711,170,734]},
+    {"box":[114,711,170,734],"mlKit":"AS THEF","paddle":"AS THE","confidence":0.99010086,"second":"AS THE","read":"AS THE","wide":[108,711,171,734]},
     {"box":[89,736,176,757],"mlKit":"OTHERS.H","paddle":"OTHERS.","confidence":0.9801925,"second":"OTHERS.","read":"OTHERS."},
     {"box":[403,644,435,668],"mlKit":"-$0,","paddle":"SO,","confidence":0.9610808,"second":"so,","read":"SO,"},
     {"box":[438,1030,482,1041],"mlKit":"RIGHT","paddle":"RIGHT","confidence":0.9982582,"read":"RIGHT"},
@@ -31,11 +31,11 @@
     {"box":[428,1082,492,1093],"mlKit":"CORNER.","paddle":"CORNER.","confidence":0.99629307,"read":"CORNER."},
     {"box":[502,966,548,979],"corners":[502.0,968.0,548.0,966.7,548.0,978.0,502.0,979.3],"mlKit":"SHAKE","paddle":"SHAKE","confidence":0.7528071,"read":"SHAKE"},
     {"box":[495,980,553,992],"corners":[495.3,981.3,553.3,980.0,553.3,991.3,495.3,992.7],"mlKit":"HIM OFF,","paddle":"HIM OFF,","confidence":0.92550284,"read":"HIM OFF,"},
-    {"box":[616,525,760,589],"corners":[618.0,525.3,760.7,528.7,758.7,589.3,616.0,586.0],"mlKit":"BUT","paddle":"BUT","confidence":0.99572945,"read":"BUT","wide":[616,525,785,589]},
-    {"box":[584,586,746,643],"mlKit":"I DON'T","paddle":"I DON'T","confidence":0.9840034,"read":"I DON'T","wide":[584,586,749,643]},
+    {"box":[616,525,760,589],"corners":[618.0,525.3,760.7,528.7,758.7,589.3,616.0,586.0],"mlKit":"BUT","paddle":"BUT","confidence":0.99572945,"read":"BUT"},
+    {"box":[584,586,746,643],"mlKit":"I DON'T","paddle":"I DON'T","confidence":0.9840034,"read":"I DON'T"},
     {"box":[605,645,753,702],"mlKit":"BELIEVE","paddle":"BELIEVE","confidence":0.99813545,"read":"BELIEVE"},
     {"box":[551,703,747,768],"corners":[553.3,703.3,747.3,708.7,745.3,768.0,551.3,762.7],"mlKit":"VIN YOU","paddle":"IN YOU","confidence":0.9020647,"second":"IN YOU.","read":"IN YOU."},
-    {"box":[513,956,538,966],"paddle":"I'LL","confidence":0.9124739,"second":"I'LL","read":"I'LL"}
+    {"box":[513,955,538,966],"paddle":"I'LL","confidence":0.96570116,"second":"I'LL","read":"I'LL"}
   ],
   "deduped": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24],
   "clusters": [

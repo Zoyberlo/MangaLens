@@ -22,6 +22,7 @@ Terms that mean something specific in this repo. Ambiguous ones are marked.
 | **Word vote** | Choosing a line's text word by word between the three readings, by both models' probability of the whole line, the words' cost and who agrees (`WordVote`). |
 | **Word cost** | 0 for a common word (`common_words.txt`) or a number, 2 for one only the big list has, 6 for an unknown one (`WordCosts`). |
 | **Missed ink** | Letters beside a line that ML Kit's box leaves out, found by their pixels (`MissedInk`). They widen the line or make a new one. |
+| **Scrap** | A piece of a row of text, all that ML Kit or the ink search found of it. `RowSearch` reads the row again as wide as the lines around it. |
 | **Read right** | The recognition score: an expected block whose lines, joined, have every word right, punctuation and case aside (`ReadingScore`). Says nothing about grouping. |
 | **Second search** | `BubbleSearch`: finds the bubbles whose outline the flood fill leaks through, by closing its gaps with a growing ball. Its shapes carry `second`. |
 | **Part** (of a shape) | What one utterance gets of a shape it shares: the pixels nearest to its text (`BubbleParts`). |

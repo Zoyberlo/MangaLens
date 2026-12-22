@@ -48,13 +48,14 @@ class RereadPagesTest {
 
     /**
      * Of these, the line that was found in [box]: itself, or, when it was half a
-     * line, the whole one, whose box is none of those [found].
+     * line or a scrap of one, the whole one, whose box lies over it the most.
      */
-    private fun List<ReadLine>.holding(box: TextBox, found: List<List<Int>>): ReadLine =
-        firstOrNull { it.found?.box == box }
-            ?: first { now ->
-                now.found?.box?.let { it.union(box) == it && it.toTrace() !in found } == true
-            }
+    private fun List<ReadLine>.holding(box: TextBox): ReadLine =
+        firstOrNull { it.found?.box == box } ?: maxBy { now ->
+            val width = minOf(now.box.right, box.right) - maxOf(now.box.left, box.left)
+            val height = minOf(now.box.bottom, box.bottom) - maxOf(now.box.top, box.top)
+            width.coerceAtLeast(0) * height.coerceAtLeast(0)
+        }
 
     /** Rewrites the regression set's readings from its page images. */
     @Test
@@ -71,9 +72,7 @@ class RereadPagesTest {
             )
 
             // A line ML Kit cut in two is one now: every number of a line moves
-            fun numberNow(
-                line: Int,
-            ) = read.lines.indexOf(read.lines.holding(found[line].box.toTextBox(), found.map { it.box }))
+            fun numberNow(line: Int) = read.lines.indexOf(read.lines.holding(found[line].box.toTextBox()))
             fun List<Int>.renumbered() = filter { trace.lines[it].mlKit != null }
                 .map { numberNow(found.indexOf(trace.lines[it])) }.distinct()
             name to trace.copy(
@@ -120,7 +119,7 @@ class RereadPagesTest {
                 val result = reader.read(imageOf(image), found)
                 twice += result.readTwice
                 fun readingOf(line: CheckedLine) =
-                    result.lines.holding(line.box.toTextBox(), page.lines.map { it.box }).text
+                    result.lines.holding(line.box.toTextBox()).text
                 page.lines.forEachIndexed { index, line ->
                     val read = readingOf(line)
                     lineCount++
@@ -176,7 +175,7 @@ class RereadPagesTest {
 
     private companion object {
         // Of 191 and of 1,373, 2026-12-22: a change to the reading may not fall below
-        const val MIN_BLOCKS_RIGHT = 178
-        const val MIN_LINES_RIGHT = 1360
+        const val MIN_BLOCKS_RIGHT = 183
+        const val MIN_LINES_RIGHT = 1364
     }
 }

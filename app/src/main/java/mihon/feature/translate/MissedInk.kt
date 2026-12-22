@@ -10,27 +10,33 @@ import kotlin.math.min
  * tall as a letter, with an even ground right around it. That holds in a bubble
  * and for outlined lettering over a drawing, and seldom for the drawing.
  *
- * Android-free. Covered by `MissedInkTest` on drawn pages, and on real ones by
- * `RereadPagesTest`.
+ * Looks in the region [luma] covers. Android-free. Covered by `MissedInkTest` on
+ * drawn pages, and on real ones by `RereadPagesTest`.
  */
-object MissedInk {
+class MissedInk(private val luma: Luma) {
+
+    /** Letters in a row right above or below a line; [isSingle]: one letter between two, an "I" or an "A". */
+    class Row(val box: TextBox, val isSingle: Boolean)
 
     /** [widened]: lines, by index, with the box that takes in their missed letters. [rows]: lines not found at all. */
-    class Found(val widened: Map<Int, TextBox>, val rows: List<TextBox>)
+    class Found(val widened: Map<Int, TextBox>, val rows: List<Row>)
 
-    /** Letters missing beside [lines], in the region [luma] covers. */
-    fun find(luma: Luma, lines: List<TextBox>): Found {
+    /** The page's letters, dark ones and light ones; the lines of the first search set what size they are. */
+    private val letters = HashMap<Boolean, List<TextBox>>()
+
+    /** Letters missing beside [lines]. To be called again with the lines found since: the pixels are gone over once. */
+    fun find(lines: List<TextBox>): Found {
         // Text up and down the page has its letters on their sides
         val flat = lines.indices.filter { lines[it].height < 1.8 * lines[it].width || lines[it].height < SMALL_LINE_PX }
         if (flat.isEmpty()) return Found(emptyMap(), emptyList())
         val sizes = flat.map { lines[it].height }
-        val darkText = flat.associateWith { isDarkOnLight(luma, lines[it]) }
+        val darkText = flat.associateWith { isDarkOnLight(lines[it]) }
         val widened = mutableMapOf<Int, TextBox>()
-        val rows = mutableListOf<TextBox>()
+        val rows = mutableListOf<Row>()
         for (dark in listOf(true, false)) {
             val alike = flat.filter { darkText[it] == dark }
             if (alike.isEmpty()) continue
-            val letters = letters(luma, dark, sizes.min(), sizes.max())
+            val letters = letters.getOrPut(dark) { lettersOf(dark, sizes.min(), sizes.max()) }
             val loose = takeCutLetters(letters, lines, alike, widened)
             val left = takeNextWords(loose, lines, flat, alike, widened)
             rows += rowsOf(left, lines, alike, widened)
@@ -41,7 +47,7 @@ object MissedInk {
         return Found(grown, rows)
     }
 
-    private fun isDarkOnLight(luma: Luma, line: TextBox): Boolean {
+    private fun isDarkOnLight(line: TextBox): Boolean {
         val box = luma.clip(line) ?: return false
         val counts = IntArray(256)
         for (y in box.top until box.bottom) for (x in box.left until box.right) counts[luma.at(x, y)]++
@@ -97,7 +103,7 @@ object MissedInk {
         alike: List<Int>,
         widened: MutableMap<Int, TextBox>,
     ): List<TextBox> {
-        val words = chain(letters, 0.35)
+        val words = chain(letters)
         while (true) {
             var closest: Triple<Double, Int, Chain>? = null
             for (word in words) {
@@ -124,36 +130,79 @@ object MissedInk {
         return words.flatMap { it.letters }
     }
 
-    /** Two or more letters in a row right above or below a line are a line ML Kit missed. */
+    /** Letters in a row right above or below a line are a line ML Kit missed; one alone only between two lines. */
     private fun rowsOf(
         letters: List<TextBox>,
         lines: List<TextBox>,
         alike: List<Int>,
         widened: Map<Int, TextBox>,
-    ): List<TextBox> = chain(letters, 0.8, ofRow = true)
-        .filter { it.letters.size >= 2 }
-        .map { it.box }
-        .filter { row ->
-            alike.any { index ->
+    ): List<Row> {
+        val rows = mutableListOf<LetterRow>()
+        for (letter in letters.sortedWith(READING_ORDER)) {
+            rows.firstOrNull { it.goesOnWith(letter) }?.add(letter) ?: rows.add(LetterRow(letter))
+        }
+        return rows.mapNotNull { row ->
+            val box = row.box
+            var isUnderLine = false
+            var isOverLine = false
+            for (index in alike) {
                 val size = lines[index].height
                 val line = widened[index] ?: lines[index]
-                val gap = max(line.top - row.bottom, row.top - line.bottom)
-                row.height > 0.55 * size && row.height < 1.5 * size && gap < 1.1 * size &&
-                    across(line, row) > 0.3 * min(row.width, line.width)
+                val gap = max(line.top - box.bottom, box.top - line.bottom)
+                if (box.height <= 0.55 * size || box.height >= 1.5 * size || gap >= 1.1 * size) continue
+                if (across(line, box) <= 0.3 * min(box.width, line.width)) continue
+                if (line.bottom - box.top < 0.5 * box.height) isUnderLine = true
+                if (box.bottom - line.top < 0.5 * box.height) isOverLine = true
+            }
+            when {
+                row.letters.size >= 2 -> Row(box, isSingle = false).takeIf { isUnderLine || isOverLine }
+                box.width < 0.8 * box.height -> Row(box, isSingle = true).takeIf { isUnderLine && isOverLine }
+                else -> null
             }
         }
+    }
+
+    /** Letters of one row, compared by where most of them sit: a "p" may have grown together with the row below. */
+    private class LetterRow(first: TextBox) {
+        val letters = mutableListOf(first)
+        private var whole = first
+
+        fun add(letter: TextBox) {
+            letters += letter
+            whole = whole.union(letter)
+        }
+
+        fun goesOnWith(letter: TextBox): Boolean {
+            val top = letters.map { it.top }.sorted()[letters.size / 2]
+            val bottom = letters.map { it.bottom }.sorted()[(letters.size - 1) / 2]
+            val size = max(min(whole.height, letter.height).toDouble(), middleHeight())
+            return min(letter.bottom, bottom) - max(letter.top, top) > 0.5 * min(letter.height, bottom - top) &&
+                letter.left - whole.right < 0.8 * size
+        }
+
+        /** The row's box, letters grown into another row left out of its height. */
+        val box: TextBox
+            get() {
+                val own = middleHeight().let { middle -> letters.filter { it.height <= 1.5 * middle } }
+                return TextBox(whole.left, own.minOf { it.top }, whole.right, own.maxOf { it.bottom })
+            }
+
+        private fun middleHeight(): Double {
+            val heights = letters.map { it.height }.sorted()
+            return (heights[heights.size / 2] + heights[(heights.size - 1) / 2]) / 2.0
+        }
+    }
 
     /** Letters following one another at one height. */
     private class Chain(var box: TextBox, val letters: MutableList<TextBox>)
 
-    /** Chains of [letters] left to right, no gap over [reach] of the taller one's height ([ofRow]: of the chain's). */
-    private fun chain(letters: List<TextBox>, reach: Double, ofRow: Boolean = false): MutableList<Chain> {
+    /** Chains of [letters] left to right, no gap over [WORD_REACH] of the taller one's height. */
+    private fun chain(letters: List<TextBox>): MutableList<Chain> {
         val chains = mutableListOf<Chain>()
-        for (letter in letters.sortedWith(compareBy({ it.left }, { it.top }, { it.right }, { it.bottom }))) {
+        for (letter in letters.sortedWith(READING_ORDER)) {
             val chain = chains.firstOrNull {
-                val size = if (ofRow) max(it.box.height, 1) else max(letter.height, it.box.height)
                 along(letter, it.box) > 0.5 * min(letter.height, it.box.height) &&
-                    letter.left - it.box.right < reach * size
+                    letter.left - it.box.right < WORD_REACH * max(letter.height, it.box.height)
             }
             if (chain == null) {
                 chains += Chain(letter, mutableListOf(letter))
@@ -168,21 +217,32 @@ object MissedInk {
     private fun isLetterOf(letter: TextBox, size: Int) =
         letter.height > 0.5 * size && letter.height < 1.35 * size && letter.width < 1.6 * size
 
+    /** The letters of [dark] (or light) text; dark ones on a coloured ground too, which is too dark for the first look. */
+    private fun lettersOf(dark: Boolean, smallest: Int, largest: Int): List<TextBox> {
+        if (!dark) return pieces(smallest, largest, { it > LIGHT_INK }, { it < DARK_GROUND })
+        val onLight = pieces(smallest, largest, { it < DARK_INK }, { it > LIGHT_GROUND })
+        val onColour = pieces(smallest, largest, { it < BLACK_INK }, { it > COLOURED_GROUND })
+        return onLight + onColour.filter { piece -> onLight.none { across(piece, it) > 0 && along(piece, it) > 0 } }
+    }
+
     /**
-     * The connected pieces of [dark] (or light) pixels of about a letter's
-     * size, for lines [smallest] to [largest] tall, whose ground right around
-     * them is even: light all round a dark letter, dark round a light one.
+     * The connected pieces of [isInk] levels of about a letter's size, for lines
+     * [smallest] to [largest] tall, with [isGround] levels right around them.
      */
-    private fun letters(luma: Luma, dark: Boolean, smallest: Int, largest: Int): List<TextBox> {
+    private inline fun pieces(
+        smallest: Int,
+        largest: Int,
+        isInk: (Int) -> Boolean,
+        isGround: (Int) -> Boolean,
+    ): List<TextBox> {
         val width = luma.width
         val height = luma.height
         val piece = IntArray(width * height)
         val queue = IntArray(width * height)
         val letters = mutableListOf<TextBox>()
-        fun isInk(index: Int) = if (dark) luma.atIndex(index) < DARK_INK else luma.atIndex(index) > LIGHT_INK
         var id = 0
         for (start in piece.indices) {
-            if (piece[start] != 0 || !isInk(start)) continue
+            if (piece[start] != 0 || !isInk(luma.atIndex(start))) continue
             id++
             var head = 0
             var tail = 0
@@ -203,7 +263,7 @@ object MissedInk {
                 for (ny in max(y - 1, 0)..min(y + 1, height - 1)) {
                     for (nx in max(x - 1, 0)..min(x + 1, width - 1)) {
                         val next = ny * width + nx
-                        if (piece[next] == 0 && isInk(next)) {
+                        if (piece[next] == 0 && isInk(luma.atIndex(next))) {
                             piece[next] = id
                             queue[tail++] = next
                         }
@@ -213,7 +273,7 @@ object MissedInk {
             val box = TextBox(left, top, right + 1, bottom + 1)
             val letterSized = box.height >= 0.3 * smallest && box.height <= 1.6 * largest &&
                 box.width <= 5 * largest && tail >= MIN_INK_PX
-            if (letterSized && hasEvenGround(luma, piece, id, box, dark)) {
+            if (letterSized && hasEvenGround(piece, id, box, isGround)) {
                 letters += TextBox(
                     luma.left + box.left,
                     luma.top + box.top,
@@ -226,7 +286,7 @@ object MissedInk {
     }
 
     /** Whether over 80% of the pixels two away from the [id] piece, in region pixels [box], are its ground's. */
-    private fun hasEvenGround(luma: Luma, piece: IntArray, id: Int, box: TextBox, dark: Boolean): Boolean {
+    private inline fun hasEvenGround(piece: IntArray, id: Int, box: TextBox, isGround: (Int) -> Boolean): Boolean {
         val width = luma.width
         val left = max(box.left - 2, 0)
         val right = min(box.right + 2, width)
@@ -260,8 +320,7 @@ object MissedInk {
                 }
                 if (closest != 2) continue
                 ring++
-                val level = luma.atIndex((top + y) * width + left + x)
-                if (if (dark) level > LIGHT_GROUND else level < DARK_GROUND) ground++
+                if (isGround(luma.atIndex((top + y) * width + left + x))) ground++
             }
         }
         return ring > 0 && ground > 0.8 * ring
@@ -276,11 +335,20 @@ object MissedInk {
         other: TextBox,
     ) = TextBox(min(left, other.left), top, max(right, other.right), bottom)
 
-    private const val DARK_INK = 140
-    private const val LIGHT_INK = 170
-    private const val LIGHT_GROUND = 175
-    private const val DARK_GROUND = 110
-    private const val MIDDLE_GREY = 110
-    private const val MIN_INK_PX = 6
-    private const val SMALL_LINE_PX = 60
+    private companion object {
+        // Grey levels
+        const val DARK_INK = 140
+        const val LIGHT_GROUND = 175
+        const val BLACK_INK = 90
+        const val COLOURED_GROUND = 120
+        const val LIGHT_INK = 170
+        const val DARK_GROUND = 110
+        const val MIDDLE_GREY = 110
+
+        const val MIN_INK_PX = 6
+        const val SMALL_LINE_PX = 60
+        const val WORD_REACH = 0.35
+
+        val READING_ORDER = compareBy<TextBox>({ it.left }, { it.top }, { it.right }, { it.bottom })
+    }
 }

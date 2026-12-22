@@ -8,7 +8,7 @@
   "imageWidth": 830,
   "imageHeight": 1300,
   "selection": [0,0,830,1300],
-  "readingsVersion": 5,
+  "readingsVersion": 6,
   "lines": [
     {"box":[78,410,428,433],"mlKit":"TO THE GOD OF CONQUEST","paddle":"TO THE GOD OF CONQUEST","confidence":0.9953634,"read":"TO THE GOD OF CONQUEST"},
     {"box":[116,476,656,496],"mlKit":"I HAVE HEARD RUMORS THAT YOU CAN CONQUER ANY","paddle":"I HAVE HEARD RUMORS THAT YOU CAN CONQUER ANY","confidence":0.99771017,"read":"I HAVE HEARD RUMORS THAT YOU CAN CONQUER ANY","wide":[107,476,656,496]},
@@ -25,7 +25,7 @@
     {"box":[174,692,742,709],"mlKit":"PS: IF IT IS IMPOSSIBLE, DON'T EVER PRESS THE BUTTON!!","paddle":"PS: IF IT IS IMPOSSIBLE, DON'T EVER PRESS THE BUTTON!!","confidence":0.99572563,"second":"PS: IF IT IS IMPOSSIBLE, DON'T EVER PRESS THE BUTTON!!","read":"PS: IF IT IS IMPOSSIBLE, DON'T EVER PRESS THE BUTTON!!"},
     {"box":[334,934,375,948],"mlKit":"GOD","paddle":"GOD","confidence":0.9996765,"read":"GOD"},
     {"box":[332,1192,404,1203],"mlKit":"SFX: BEEP","paddle":"SFX: BEEP","confidence":0.9971432,"read":"SFX: BEEP"},
-    {"box":[414,783,591,803],"mlKit":"DOKUROU SKULL","paddle":"DOKUROU SKULL","confidence":0.9974353,"second":"DOKUROU SKULL","read":"DOKUROU SKULL"},
+    {"box":[414,783,591,803],"mlKit":"DOKUROU SKULL","paddle":"DOKUROU SKULL","confidence":0.9974353,"second":"DOKUROU SKULL","read":"DOKUROU SKULL","wide":[414,783,596,803]},
     {"box":[680,199,728,218],"mlKit":"HM?","paddle":"HM?","confidence":0.9981748,"second":"hM?","read":"HM?"},
     {"box":[467,890,492,913],"mlKit":"HO","paddle":"WHO","confidence":0.9991603,"second":"WHO","read":"WHO","wide":[443,890,492,913]},
     {"box":[430,914,516,936],"mlKit":"DOES HB","paddle":"DOESHE","confidence":0.99594676,"second":"DOESHE","read":"DOES HE","wide":[420,914,516,936]},
@@ -37,7 +37,8 @@
     {"box":[663,920,746,944],"corners":[663.3,922.0,746.7,920.0,746.7,942.0,663.3,944.0],"mlKit":"AS THE","paddle":"HAS THE","confidence":0.9957267,"second":"HAS THE","read":"HAS THE","wide":[663,920,748,944]},
     {"box":[662,940,755,964],"corners":[662.0,943.3,755.3,940.7,755.3,962.0,662.0,964.7],"mlKit":"SCENTOF","paddle":"SCENT OF","confidence":0.9379311,"second":"SCENT OF","read":"SCENT OF","wide":[662,940,758,964]},
     {"box":[670,961,759,984],"mlKit":"PROUOCA-","paddle":"PROVOCA-","confidence":0.9901757,"second":"PROVOCA-","read":"PROVOCA-","wide":[664,961,759,984]},
-    {"box":[669,904,754,919],"paddle":"MAIL?IT","confidence":0.9791462,"second":"MAIL?IT","read":"MAIL?IT"}
+    {"box":[669,904,754,919],"paddle":"MAIL?IT","confidence":0.9791462,"second":"MAIL?IT","read":"MAIL?IT"},
+    {"box":[680,986,743,1001],"paddle":"TION!!","confidence":0.9854179,"second":"TION!!","read":"TION!!"}
   ],
   "deduped": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26],
   "clusters": [
@@ -62,7 +63,7 @@
     {"outline":[326,872,385,872,385,1010,325,1010],"inner":[326,872,386,1011]},
     {"outline":[699,134,723,136,740,142,748,147,755,155,764,171,768,182,771,199,771,218,768,235,765,243,762,246,756,258,745,268,733,275,712,281,696,281,687,279,668,272,656,264,652,264,653,262,644,252,637,239,633,219,633,195,635,185,638,176,649,156,655,149,669,141,688,135],"inner":[653,151,753,263]}
   ],
-  "bubbleOf": [0,0,0,0,0,0,1,1,1,1,2,null,0,3,null,null,4,null,null,null,null,null,null,null,null,null,null,null],
+  "bubbleOf": [0,0,0,0,0,0,1,1,1,1,2,null,0,3,null,null,4,null,null,null,null,null,null,null,null,null,null,null,null],
   "inkBetween": [],
   "expected": [
     {"lines":[16],"text":"HM?","bubble":true},

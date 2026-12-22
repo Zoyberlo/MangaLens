@@ -8,7 +8,7 @@
   "imageWidth": 830,
   "imageHeight": 1300,
   "selection": [0,0,830,1300],
-  "readingsVersion": 5,
+  "readingsVersion": 6,
   "lines": [
     {"box":[74,243,165,259],"mlKit":"I'MA DDEVIL","paddle":"I'M A DEVIL","confidence":0.9930252,"second":"I'M A DEVIL","read":"I'M A DEVIL","wide":[68,243,166,259]},
     {"box":[48,259,182,275],"mlKit":"SENT FROM HELL","paddle":"SENT FROM HELL","confidence":0.9908414,"read":"SENT FROM HELL","wide":[48,259,186,275]},
@@ -54,7 +54,8 @@
     {"box":[648,1051,760,1076],"mlKit":"WISDO","paddle":"WISDOM","confidence":0.9987428,"second":"WISDOM","read":"WISDOM"},
     {"box":[660,1073,762,1106],"mlKit":"AVOD3","paddle":"AVOIDS","confidence":0.95317256,"second":"AVOIDS","read":"AVOIDS","wide":[651,1073,762,1106]},
     {"box":[624,1100,758,1136],"mlKit":"SDANGER","paddle":"DANGER","confidence":0.99067044,"second":"DANGER-","read":"DANGER-"},
-    {"box":[650,1162,744,1190],"mlKit":"GIRLS.","paddle":"GIRLS.","confidence":0.96046233,"read":"GIRLS."}
+    {"box":[650,1162,744,1190],"mlKit":"GIRLS.","paddle":"GIRLS.","confidence":0.96046233,"read":"GIRLS."},
+    {"box":[654,1138,751,1158],"paddle":"OU33D","confidence":0.8198482,"second":"OUS3D","read":"OUS 3D"}
   ],
   "deduped": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44],
   "clusters": [
@@ -80,7 +81,7 @@
     {"outline":[649,103,670,103,684,105,704,112,715,119,730,134,738,147,746,167,746,173,749,184,748,214,745,227,738,242,716,267,693,280,679,285,638,285,612,276,606,273,595,264,590,264,592,262,592,259,585,251,578,239,572,218,572,186,578,164,588,143,596,132,614,116,637,105],"inner":[598,130,726,259]},
     {"outline":[599,949,620,951,629,954,640,962,647,970,650,979,651,1001,649,1013,644,1028,637,1041,629,1051,615,1059,587,1063,571,1059,561,1052,561,1038,555,1027,556,1007,549,995,549,987,557,996,561,992,563,977,569,964,577,956,585,952],"inner":[569,964,634,1048]}
   ],
-  "bubbleOf": [0,0,0,0,0,null,1,1,2,2,null,null,null,null,null,3,3,3,3,3,null,null,null,null,null,null,null,4,4,4,5,5,5,5,5,6,6,6,null,null,null,null,null,null,null],
+  "bubbleOf": [0,0,0,0,0,null,1,1,2,2,null,null,null,null,null,3,3,3,3,3,null,null,null,null,null,null,null,4,4,4,5,5,5,5,5,6,6,6,null,null,null,null,null,null,null,null],
   "inkBetween": [],
   "expected": [
     {"lines":[0,1,2,3,4],"text":"I'M A DEVIL SENT FROM HELL AS PART OF THE \"RUNAWAY SPIRIT SQUAD\"","bubble":true},

@@ -592,16 +592,22 @@ The default engine, *On-device (PaddleOCR)*, reads each line up to three times:
 3. Where that differs from ML Kit's reading, or a word is not common, OpenOCRv2
    reads the line too and `WordVote` decides word by word.
 4. `MissedInk` looks for letters beside each line that its box misses. A box that
-   grew past what was read is read again; a row of letters above or below becomes a new line.
+   grew past what was read is read again.
+5. `RowSearch` reads rows of letters above and below the lines, up to six rounds
+   until nothing new turns up. A row, or a line ML Kit found a scrap of, is read
+   as wide as the lines around it when both models then agree.
+
+A block outside bubbles that no reader is sure of is dropped later, in
+`OcrLayout.layOut`, as "ink of the drawing".
 
 The log gives the count and the time of each part: `Read 45 lines, 13 of them
 twice, in 2742 ms (crops 1, first reader 1514, second 992, vote 6, ink 47, its
-reading 171); 1 boxes widened, 0 lines added, 0 halves joined`. Why it is done this way and what
+reading 171, rows 90); 1 boxes widened, 0 lines added, 0 halves joined`. Why it is done this way and what
 it costs: `decisions.md` ("English lines: three readers"). If the second model
 does not load, PaddleOCR's reading stands, or ML Kit's when it is over twice as
 long. The dictionary repair does not run on these lines.
 
-All of it is free of Android (`Pixels`, `LineScores`, `WordVote`, `MissedInk`,
+All of it is free of Android (`Pixels`, `LineScores`, `WordVote`, `MissedInk`, `RowSearch`,
 `PaddleReader`, `OpenOcrReader`), so `RereadPagesTest` runs it on page images.
 
 ### PaddleOCR (`PaddleTextRecognizer`)

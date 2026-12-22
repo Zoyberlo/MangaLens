@@ -8,7 +8,7 @@
   "imageWidth": 830,
   "imageHeight": 1300,
   "selection": [0,0,830,1300],
-  "readingsVersion": 5,
+  "readingsVersion": 6,
   "lines": [
     {"box":[65,453,106,466],"mlKit":"INACCU-","paddle":"INACCU-","confidence":0.9978575,"second":"INACCU-","read":"INACCU-","wide":[60,453,106,466]},
     {"box":[66,468,104,478],"mlKit":"RATE?","paddle":"RATE?","confidence":0.8498981,"read":"RATE?"},
@@ -21,7 +21,7 @@
     {"box":[228,152,322,166],"mlKit":"CONCERNED,","paddle":"CONCERNED,","confidence":0.95474374,"read":"CONCERNED,"},
     {"box":[228,165,322,180],"mlKit":"THAT IS WAY","paddle":"THAT IS WAY","confidence":0.99569476,"read":"THAT IS WAY","wide":[228,165,325,180]},
     {"box":[226,181,327,196],"mlKit":"TOO INACCU-","paddle":"TOO INACCU-","confidence":0.99340725,"second":"TOO INACCU-","read":"TOO INACCU-"},
-    {"box":[232,197,317,211],"mlKit":"RATE TO BE","paddle":"RATE TO BE","confidence":0.9983307,"read":"RATE TO BE","wide":[232,197,320,211]},
+    {"box":[232,197,317,211],"mlKit":"RATE TO BE","paddle":"RATE TO BE","confidence":0.9983307,"read":"RATE TO BE"},
     {"box":[246,212,308,226],"corners":[246.0,214.0,308.0,212.7,308.0,225.3,246.0,226.7],"mlKit":"A TRACK","paddle":"A TRACK","confidence":0.9972521,"read":"A TRACK","wide":[243,212,309,226]},
     {"box":[249,230,302,242],"mlKit":"TEAM!!","paddle":"TEAM!!","confidence":0.9998929,"read":"TEAM!!"},
     {"box":[106,794,205,814],"mlKit":"6IRLS ON","paddle":"GIRLS ON","confidence":0.97123086,"second":"GIRLS ON","read":"GIRLS ON"},

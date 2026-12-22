@@ -239,7 +239,9 @@ class PageTranslator(
         // Dedupe, group by bubble, then filter by the selection: the order
         // matters, see OcrLayout.layOut
         val selection = clamped.asTextBox()
-        val items = recognized.map { TextItem(it.text, it.bounds.asTextBox(), it.corners) }
+        val items = recognized.map {
+            TextItem(it.text, it.bounds.asTextBox(), it.corners, isDoubtful = it.trace?.doubtful == true)
+        }
         val layout = OcrLayout.layOut(
             items,
             recognizedLanguage,

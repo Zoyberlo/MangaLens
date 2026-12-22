@@ -60,7 +60,7 @@ class BubbleSearchPagesTest {
             )
             // As the reader hands them on: with the letters their boxes cut off
             val given = page.lines.map { it.box.toTextBox() }
-            val widened = MissedInk.find(luma, given).widened
+            val widened = MissedInk(luma).find(given).widened
             val boxes = given.mapIndexed { index, box ->
                 widened[index]?.takeIf {
                     maxOf(box.left - it.left, it.right - box.right) <= OcrLayout.CROP_SIDE_PADDING * box.height

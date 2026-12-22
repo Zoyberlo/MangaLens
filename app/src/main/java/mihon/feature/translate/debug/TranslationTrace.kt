@@ -104,8 +104,8 @@ data class TranslationTrace(
  * read from ink beside another ([MissedInk]). [corners] are its text's, for a
  * line that leans ([FoundLine.corners]). [paddle] with its [confidence] and
  * [second] are the recognizers' own readings, [second] null when it was not
- * asked. [read] is what [LineReader] made of them, and [wide] the box it took
- * when that missed letters.
+ * asked. [read] is what [LineReader] made of them, [wide] the box it took when
+ * that missed letters, and [doubtful] is true for [ReadLine.isDoubtful].
  */
 @Serializable
 data class TraceLine(
@@ -117,6 +117,7 @@ data class TraceLine(
     val second: String? = null,
     val read: String? = null,
     val wide: List<Int>? = null,
+    val doubtful: Boolean? = null,
 ) {
     /** What the pipeline goes on with. */
     val text: String get() = read ?: mlKit.orEmpty()
@@ -145,6 +146,7 @@ data class TraceLine(
             second = line.second?.text,
             read = line.text,
             wide = line.box.toTrace().takeIf { line.found != null && it != line.found.box.toTrace() },
+            doubtful = true.takeIf { line.isDoubtful },
         )
     }
 }

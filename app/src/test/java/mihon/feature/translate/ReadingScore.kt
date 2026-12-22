@@ -32,17 +32,25 @@ object ReadingScore {
         }
     }
 
-    /** The lines ML Kit did not find, by the found line each stands closest to. */
-    private fun missedRows(lines: List<TraceLine>): Map<Int, List<TraceLine>> =
-        lines.filter { it.mlKit == null }.sortedBy { it.middle }.groupBy { row ->
-            val box = row.area.toTextBox()
-            lines.indices.filter { lines[it].mlKit != null }.minBy { index ->
-                val line = lines[index].area.toTextBox()
-                val above = maxOf(line.top - box.bottom, box.top - line.bottom, 0)
-                val beside = maxOf(line.left - box.right, box.left - line.right, 0)
-                above + beside
-            }
+    /**
+     * The lines ML Kit did not find, by the found line each belongs to: the
+     * closest one, or that of a missed line which is closer.
+     */
+    private fun missedRows(lines: List<TraceLine>): Map<Int, List<TraceLine>> {
+        val owners = lines.indices.filter { lines[it].mlKit != null }.associateWithTo(mutableMapOf()) { it }
+        val missed = lines.indices.filter { lines[it].mlKit == null }.toMutableList()
+        val rows = missed.toList()
+        while (missed.isNotEmpty() && owners.isNotEmpty()) {
+            val (row, line) = missed.flatMap { row -> owners.keys.map { row to it } }
+                .minBy { (row, line) -> distance(lines[row].area.toTextBox(), lines[line].area.toTextBox()) }
+            owners[row] = owners.getValue(line)
+            missed -= row
         }
+        return rows.sortedBy { lines[it].middle }.groupBy({ owners[it] ?: it }, lines::get)
+    }
+
+    private fun distance(a: TextBox, b: TextBox): Int =
+        maxOf(a.top - b.bottom, b.top - a.bottom, 0) + maxOf(a.left - b.right, b.left - a.right, 0)
 
     private val TraceLine.middle get() = area[1] + area[3]
 

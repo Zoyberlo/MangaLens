@@ -8,7 +8,7 @@
   "imageWidth": 899,
   "imageHeight": 1300,
   "selection": [0,0,899,1300],
-  "readingsVersion": 5,
+  "readingsVersion": 6,
   "lines": [
     {"box":[18,399,71,408],"mlKit":"PR NOTE:","paddle":"PR NOTE:","confidence":0.99804384,"second":"PR NOTE:","read":"PR NOTE:"},
     {"box":[16,410,74,420],"corners":[16.7,410.0,74.0,411.3,73.3,420.7,16.0,419.3],"mlKit":"THE WORD","paddle":"THE WORD","confidence":0.9956964,"read":"THE WORD"},
@@ -57,7 +57,7 @@
     {"box":[244,890,300,908],"mlKit":"BROOM-","paddle":"BROOM-","confidence":0.9966644,"read":"BROOM-","wide":[238,890,300,908]},
     {"box":[238,910,300,926],"mlKit":"STICK?!","paddle":"STICK?!","confidence":0.99953705,"read":"STICK?!","wide":[238,910,302,926]},
     {"box":[404,443,442,460],"mlKit":"BEEP","paddle":"BEEP","confidence":0.9958233,"read":"BEEP"},
-    {"box":[341,772,414,786],"mlKit":"SFX: BOOM","paddle":"SFX: BOOM","confidence":0.99390286,"read":"SFX: BOOM"},
+    {"box":[341,772,414,786],"mlKit":"SFX: BOOM","paddle":"SFX: BOOM","confidence":0.99390286,"read":"SFX: BOOM","wide":[336,772,414,786]},
     {"box":[450,467,480,480],"mlKit":"BEEP","paddle":"BEEP","confidence":0.9953473,"read":"BEEP","wide":[450,467,482,480]},
     {"box":[746,400,777,416],"mlKit":"THE","paddle":"THE","confidence":0.90664124,"read":"THE"},
     {"box":[723,420,798,438],"corners":[723.3,421.3,798.7,420.0,798.7,437.3,723.3,438.7],"mlKit":"CAPTURE","paddle":"CAPTURE","confidence":0.9994645,"read":"CAPTURE","wide":[723,420,800,438]},

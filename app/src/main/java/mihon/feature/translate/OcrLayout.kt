@@ -31,8 +31,17 @@ data class TextBox(val left: Int, val top: Int, val right: Int, val bottom: Int)
         left < other.right && other.left < right && top < other.bottom && other.top < bottom
 }
 
-/** A recognized string and where it sat on the page; [corners] as `RecognizedBlock.corners`, when they are known. */
-data class TextItem(val text: String, val box: TextBox, val corners: List<Float>? = null) {
+/**
+ * A recognized string and where it sat on the page; [corners] as
+ * `RecognizedBlock.corners`, when they are known, and [isDoubtful] as
+ * [ReadLine.isDoubtful].
+ */
+data class TextItem(
+    val text: String,
+    val box: TextBox,
+    val corners: List<Float>? = null,
+    val isDoubtful: Boolean = false,
+) {
 
     /** Which way it runs, in degrees clockwise from level. */
     val angle: Float get() = corners?.let(LineReader::angleOf) ?: 0f
@@ -438,8 +447,9 @@ object OcrLayout {
      * The whole pure step between recognition and translation: drop band
      * repeats, group the lines into blocks ([ink], by line index: the bubbles
      * `BubbleDetector` found), then skip the blocks outside
-     * [selection] or without letters, and those past the cap. `PageTranslator`
-     * runs this, and the regression fixtures replay it.
+     * [selection] or without letters, those no reader is sure of outside a
+     * bubble, and those past the cap. `PageTranslator` runs this, and the
+     * regression fixtures replay it.
      *
      * Merge first, filter second. The other way round drops a bubble's first
      * line whenever the selection starts just below it — the line is discarded
@@ -472,6 +482,9 @@ object OcrLayout {
             val spoken = ink.bubble(block.members.first())?.let(ink.bubbles::getOrNull)?.second == false
             skipReason(TextItem(block.text, block.box), selection)
                 ?: "a site's address".takeIf { !spoken && OcrText.holdsSiteAddress(block.text) }
+                ?: "ink of the drawing".takeIf {
+                    ink.bubble(block.members.first()) == null && block.members.all { lines[it].isDoubtful }
+                }
                 ?: "over the block limit".takeIf { ++translated > MAX_BLOCKS_PER_SELECTION }
         }
         return SelectionLayout(deduped, blocks, skipped)
