@@ -400,10 +400,10 @@ translation. The page came from the app's `cache/chapter_cache/images`.
       plates, a message window. As it should be.
     - The white of the "Z" sound effect on *World God* p25, once taken for a
       bubble, stays rejected.
-  - **Grouped right:** 185 of 191 blocks (173 before). The other six, marked
+  - **Grouped right:** 186 of 191 blocks (173 before). The other five, marked
     `knownFailure: "DEF-15"`, are text on art or over colour, outside bubbles:
     Kaze p01 #2 and #4 (title, credits), *World God* p09 #2, #3 (slanted
-    spread), p25 #13 and p34 #15 (sound effects). Since 2026-12-22 a line that
+    spread) and p34 #15 (a sound effect). Since 2026-12-22 a line that
     starts with "SFX:" goes on with no line above it (`OcrLayout.startsNote`):
     p29's page title and the note under it were one block.
   - **On the phone** (debug build, before/after screenshots of p25 paged,
@@ -606,10 +606,15 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 
 ### DEF-29 — Separate texts are read as one (2026-12-23)
 
-- **What:** *Kagurabachi* p1: three columns of light text on dark are read across,
-  line by line. *Kagurabachi* p9 and *Put Your Hands* p5: two utterances joined.
-- **Files a fix would touch:** `LineCuts.kt`, `OcrLayout.kt`, `BubbleParts.kt`.
-- **Status:** open, first in line.
+- **What:** *Kagurabachi* p1: three columns of light text on dark were read across,
+  line by line. *Kagurabachi* p9 and *Put Your Hands* p5: two utterances joined. And
+  the reverse, *Mieruko-chan* p8: one caption cut into four blocks.
+- **Cause:** ML Kit runs one line across texts 9 to 14 pixels apart, and its boxes of
+  one lettering differ in height by up to 1.7 times.
+- **Fix** (2026-12-23): such a line is cut by the axes of the lines round it, and rows
+  evenly spaced are joined (`decisions.md`, "One bubble, one block" and the reading
+  rules).
+- **Status:** fixed, awaiting owner review.
 
 ### DEF-30 — A white box on dark or coloured ground (2026-12-23)
 
@@ -625,8 +630,10 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   Hands* p3); look-alike letters make capitals of "So" and "If" (3 titles, 5 blocks:
   *Witch* p2 and p7, *Baker* p3); a dash alone on a line (*Put Your Hands* p3,
   *Inkya Joshi* p2).
-- **Files a fix would touch:** `WordVote.kt`, `RowSearch.kt`, `OcrText.kt`, `EnglishText.kt`.
-- **Status:** open, third; the coordinating session takes it.
+- **Fix** (2026-12-23): rules for the dots, for "SO", "IF" and four like them, and for
+  the dash, which now ends the line before (`LineBreaks`). The first "I" has no safe
+  rule: `deferred-work.md`.
+- **Status:** fixed but for the first "I", awaiting owner review.
 
 ### DEF-32 — Bits of letters stay, and paint runs out of a bubble (2026-12-23)
 

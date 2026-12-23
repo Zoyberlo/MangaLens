@@ -68,6 +68,41 @@ class LineCutsTest {
         cut(listOf(above, across), drawn) shouldBe listOf("SOME-", "THING HAIR?")
     }
 
+    /** Two pixels of every six, and each word's last two: the ground shows between them. */
+    private fun strokes(lines: List<FoundLine>) = lines.flatMap { it.words }.map { it.box }.flatMap { box ->
+        ((box.left until box.right - 2 step 6) + (box.right - 2)).map { TextBox(it, box.top, it + 2, box.bottom) }
+    }
+
+    @Test
+    fun `columns close together are cut where each word has its own line above or below`() {
+        val above = listOf(line(50, "NOW" to 35..75), line(50, "OLD" to 125..165), line(50, "SEA" to 215..255))
+        val across = line(75, "THESE" to 20..90, "THREE" to 100..190, "WORDS" to 200..270)
+        cut(above + across, strokes(above + across)) shouldBe listOf("NOW", "OLD", "SEA", "THESE", "THREE", "WORDS")
+        // A line of one text has its neighbours in its middle, or at its edge
+        fun isWhole(vararg near: FoundLine) =
+            cut(near.toList() + across, strokes(near.toList() + across)).last() shouldBe
+                "THESE THREE WORDS"
+        isWhole(line(50, "NOW" to 105..185))
+        isWhole(line(50, "NOW" to 20..60), line(100, "OLD" to 20..80))
+        // One that crosses the seam speaks for neither side
+        isWhole(line(50, "A LONG ONE" to 0..130), line(100, "OLD" to 215..255))
+    }
+
+    @Test
+    fun `two texts at different heights are cut however close they stand`() {
+        val above = line(50, "RIGHT" to 110..170)
+        val below = line(112, "LEFT" to 30..70)
+        val across = FoundLine(
+            TextBox(10, 72, 186, 106),
+            null,
+            "LOW HIGH",
+            listOf(FoundWord("LOW", TextBox(10, 84, 92, 106)), FoundWord("HIGH", TextBox(94, 72, 186, 94))),
+        )
+        val pieces = cutLines(listOf(above, below, across), strokes(listOf(above, below, across))).takeLast(2)
+        pieces.map { it.mlKit } shouldBe listOf("LOW", "HIGH")
+        pieces.map { it.box } shouldBe listOf(TextBox(10, 83, 92, 106), TextBox(94, 72, 186, 95))
+    }
+
     @Serializable
     private class Page(val lines: List<Line>)
 
@@ -75,15 +110,15 @@ class LineCutsTest {
     @Serializable
     private class Line(val box: List<Int>, val mlKit: String, val el: List<JsonArray> = emptyList())
 
-    /** ML Kit's lines and words on 202 pages, in `translation-pages/words/` (outside git); skipped without them. */
+    /** ML Kit's lines and words on 205 pages, in `translation-pages/words/` (outside git); skipped without them. */
     @Test
-    fun `cuts three lines on the pages it was made for`() {
+    fun `cuts six lines on the pages it was made for`() {
         val files = File(RegressionSet.pageFolder, "words").listFiles { file -> file.extension == "json" }.orEmpty()
         assumeTrue(files.isNotEmpty(), "no pages")
         var pages = 0
         val cuts = files.sortedBy { it.name }.flatMap { file ->
             val name = file.name.removePrefix("T-").substringBeforeLast(".json").substringBeforeLast('.')
-            val image = sequenceOf("", "new/", "bubbles/")
+            val image = sequenceOf("", "new/", "bubbles/", "words/")
                 .flatMap { folder -> sequenceOf("png", "jpg", "jpeg").map { "$folder$name.$it" } }
                 .map { File(RegressionSet.pageFolder, it) }
                 .firstOrNull { it.exists() } ?: return@flatMap emptyList()
@@ -107,6 +142,6 @@ class LineCutsTest {
             LineCuts.cut(lines) { luma }.filter { it !in lines }.map { "$name: ${it.mlKit}" }
         }
         println("$pages pages: $cuts")
-        withClue(cuts) { cuts shouldHaveSize 6 }
+        withClue(cuts) { cuts shouldHaveSize 13 }
     }
 }

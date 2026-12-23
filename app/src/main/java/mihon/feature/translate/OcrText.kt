@@ -195,6 +195,11 @@ object OcrText {
     /** Whether [text] names a web site: a scanlator's mark on the page, not something to read. */
     fun holdsSiteAddress(text: String): Boolean = SITE_ADDRESS.containsMatchIn(text)
 
+    /** [text] with "..." where two dots were read: the recognizers run close dots together. */
+    fun withWholeEllipses(text: String): String = TWO_DOTS.replace(text, "...")
+
+    private val TWO_DOTS = Regex("""(?<!\.)\.\.(?!\.)""")
+
     /** A line at least this many times taller than wide is set on its side. */
     const val VERTICAL_LINE_ASPECT = 3
 

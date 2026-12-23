@@ -397,6 +397,12 @@ Two fixes shipped for this:
 
 ## Known rough edges
 
+- **A block's first "I" is sometimes not read** (2026-12-23). On *The Hero ... Retires as
+  a Baker* p3 it is an outlined letter on the drawing, which neither finder nor the
+  search for missed ink sees; a rule for a lone "I" over a first line only brought in
+  a scrap of a cut bubble. On p5 PaddleOCR reads "HAD", and is sure, where OpenOCRv2
+  reads "I HAD". **Unblock:** a finder that sees such a letter, or more examples of
+  the second kind to weigh the two readers by.
 - **Upstream logs every non-extension app install as an error.**
   `E/ExtensionLoader: Extension package is not found (<pkg>)` appears whenever
   any app on the phone is installed or updated: `ExtensionInstallReceiver`

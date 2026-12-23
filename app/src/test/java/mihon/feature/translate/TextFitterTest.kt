@@ -49,6 +49,12 @@ class TextFitterTest {
         }
 
         @Test
+        fun `not before a dash that stands alone`() {
+            LineBreaks.of("Так - ні") shouldContainExactly listOf(6, 8)
+            LineBreaks.of("Так -ні") shouldContainExactly listOf(4, 5, 7)
+        }
+
+        @Test
         fun `between ideographs, which have no spaces`() {
             LineBreaks.of("日本語") shouldContainExactly listOf(1, 2, 3)
         }

@@ -1,5 +1,6 @@
 package mihon.feature.translate
 
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -661,6 +662,34 @@ class OcrLayoutTest {
             val layout = OcrLayout.layOut(items, TranslationSourceLanguage.ENGLISH, everywhere)
             layout.deduped shouldBe listOf(0, 2)
             layout.blocks.map { it.members } shouldBe listOf(listOf(0, 2))
+        }
+
+        @Test
+        fun `rows evenly spaced are one text however tall their boxes`() {
+            // 24 apart, 12 and 20 tall
+            fun row(text: String, middle: Int, height: Int, left: Int = 50) = TextItem(
+                text,
+                TextBox(left, middle - height / 2, left + 100, middle + height / 2),
+            )
+            val rows = listOf(row("ONE", 100, 20), row("TWO", 124, 12), row("THREE", 148, 12), row("FOUR", 172, 12))
+            OcrLayout.cluster(rows, TranslationSourceLanguage.ENGLISH).map { it.text } shouldBe
+                listOf("ONE TWO THREE FOUR")
+            // Two alone say nothing, nor do three at uneven distances, or on another axis
+            OcrLayout.cluster(rows.takeLast(2), TranslationSourceLanguage.ENGLISH) shouldHaveSize 2
+            val uneven = listOf(row("ONE", 100, 12), row("TWO", 124, 12), row("THREE", 143 + 11, 12))
+            OcrLayout.cluster(uneven, TranslationSourceLanguage.ENGLISH) shouldHaveSize 3
+            val askew = listOf(row("ONE", 100, 12), row("TWO", 124, 12), row("THREE", 148, 12, left = 90))
+            OcrLayout.cluster(askew, TranslationSourceLanguage.ENGLISH) shouldHaveSize 3
+        }
+
+        @Test
+        fun `columns close together stay apart, the pieces of a row do not`() {
+            val left = listOf(item("A", 0, 0), item("B", 0, 25))
+            val right = listOf(item("C", 113, 0), item("D", 113, 25))
+            OcrLayout.cluster(left + right, TranslationSourceLanguage.ENGLISH).map { it.text } shouldBe
+                listOf("A B", "C D")
+            OcrLayout.cluster(left + right.take(1), TranslationSourceLanguage.ENGLISH).map { it.text } shouldBe
+                listOf("A C B")
         }
 
         @Test

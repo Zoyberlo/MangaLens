@@ -101,6 +101,14 @@ with a tolerance from the block's height (`shouldMerge`). A block two lines
 tall then reached a column 38 px away, and one box swallowed eleven bubbles
 on page 6 (DEF-15). Pairs of lines can't snowball: a block is only as wide as
 its lines' own reach.
+**Three rows evenly spaced** on one axis are one text whatever their gaps
+(2026-12-23, `evenRows`): ML Kit's boxes of one lettering may be 12 px tall and 20,
+which cut a caption of eight rows, 24 px from each to the next, into four blocks
+(*Mieruko-chan* p8). The rows' middles are not misled.
+**On one row, half a line or more apart,** two pieces are joined only when one of them
+has no rows of its own above or below; else they are two columns. Of 74 recorded
+pages of other titles the two rules change that caption only, on the 179 they join
+one sentence that was in two blocks, and the set gains one block (186 of 191).
 **Don't:** compare a grown union box again. Don't assume block order equals
 reading order: a block's lines are put in reading order by row, and Japanese
 columns run right to left.
@@ -721,6 +729,20 @@ askew.
   the gap is measured on the pixels, because its word boxes are often shifted, and
   the lines above and below have to agree. On 202 pages it cuts three lines, all
   rightly; `LineCutsTest` holds it to that.
+- **Where the gap is as narrow as a word's, the axes decide** (2026-12-23,
+  `LineCuts.ownAxes`): a line is cut when each part is centred, to a third of a
+  letter, over or under a line of its own, and none is centred on the whole. The gap
+  must still be a third of a letter wide, or the parts at two heights: *Put Your
+  Hands* p5 has two pixels between "WHAT'S" and the "IS" of another speaker. It cuts
+  three columns on *Kagurabachi* p1, two joined bubbles on p9 and that line, and
+  nothing more on the 202 pages. **Don't** loosen the gap alone instead: spaces
+  between ordinary words are as wide.
+- **Two dots are three** (`OcrText.withWholeEllipses`, on a block's text): the
+  recognizers run close dots together, in about one ellipsis of four. Nothing else
+  on these pages is written with two.
+- **"SO", "IF", "IS", "OF", "OR" and "AS" get small letters in text that isn't
+  shouted** (`EnglishText.withoutStrayCapitals`): their letters look alike in both
+  cases. Longer words stay, as they may be stressed ("it is MINE").
 - **A word nobody knows is taken apart into frequent words** when both models mind
   the spaces little (`WordVote.withSpaces`): "OFAJOB". "Frequent" is the "+" in
   `common_words.txt` (SCOWL to size 35): with all common words "ANDI" and the like

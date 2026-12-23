@@ -336,12 +336,17 @@ object LineBreaks {
         val breaks = BreakIterator.getLineInstance()
         breaks.setText(text)
         return generateSequence { breaks.next().takeIf { it != BreakIterator.DONE } }
+            .filter { at -> !text.hasLoneDashAt(at) }
             .filter { at ->
                 at == text.length || text[at - 1].let { it.isWhitespace() || it in DASHES || it.isSpaceless() } ||
                     text[at].isSpaceless()
             }
             .toList()
     }
+
+    /** A dash between spaces ends the line before it: at the start of the next it looks like a list's mark. */
+    private fun String.hasLoneDashAt(at: Int) = at in 1..<length && this[at - 1].isWhitespace() && this[at] in DASHES &&
+        getOrNull(at + 1)?.isWhitespace() != false
 
     private fun Char.isSpaceless() = Character.UnicodeScript.of(code) in SPACELESS
 

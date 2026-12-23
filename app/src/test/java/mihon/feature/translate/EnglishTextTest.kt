@@ -86,6 +86,8 @@ class EnglishTextTest {
         // One stressed word, an abbreviation, a name, and what no list knows
         tidied("it is MINE, McCoy, not the TVs, DeLuca") shouldBe "it is MINE, McCoy, not the TVs, DeLuca"
         tidied("so I'Ll go, he said") shouldBe "so I'll go, he said"
+        // Letters that look the same in both cases
+        tidied("it is SO late. IF you say") shouldBe "it is so late. If you say"
     }
 
     @Test

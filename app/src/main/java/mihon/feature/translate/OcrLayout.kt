@@ -113,6 +113,10 @@ object OcrLayout {
         }
         val gaps = items.indices.filter { ink.bubble(it) != null }.groupBy { ink.bubble(it) }
             .mapValues { (_, lines) -> usualGap(lines.map { items[it].box }) }
+
+        /** Outside bubbles: whatever their boxes say. */
+        fun mayJoin(i: Int, j: Int) =
+            !leanApart(items[i], items[j]) && !startsNote(items[i], items[j]) && !ink.hasInkBetween(i, j)
         val parent = IntArray(items.size) { it }
         fun root(i: Int): Int = if (parent[i] == i) i else root(parent[i]).also { parent[i] = it }
         for (i in items.indices) {
@@ -122,19 +126,26 @@ object OcrLayout {
                 val joins = if (bubbleI != null || bubbleJ != null) {
                     bubbleI == bubbleJ && sameColumn(items[i].box, items[j].box, gaps.getValue(bubbleI))
                 } else {
-                    canJoin(items[i].box, items[j].box) && !leanApart(items[i], items[j]) &&
-                        !startsNote(items[i], items[j]) && !ink.hasInkBetween(i, j)
+                    canJoin(items[i].box, items[j].box) && mayJoin(i, j) && !areColumnsApart(items[i].box, items[j].box)
                 }
                 if (joins) parent[root(i)] = root(j)
             }
         }
-        // A row's pieces in one bubble, unless both sides are columns of their own
+        for ((i, j) in evenRows(items.indices.filter { ink.bubble(it) == null }, items, ::mayJoin)) {
+            parent[root(i)] = root(j)
+        }
+        // A row's pieces, unless both sides are columns of their own
         val held = items.indices.groupingBy(::root).eachCount()
         val alone = items.indices.map { held.getValue(root(it)) == 1 }
         for (i in items.indices) {
             for (j in i + 1 until items.size) {
-                if (ink.bubble(i) == null || ink.bubble(i) != ink.bubble(j) || root(i) == root(j)) continue
-                if ((alone[i] || alone[j]) && onOneRow(items[i].box, items[j].box)) parent[root(i)] = root(j)
+                if (ink.bubble(i) != ink.bubble(j) || root(i) == root(j) || !(alone[i] || alone[j])) continue
+                val joins = if (ink.bubble(i) != null) {
+                    onOneRow(items[i].box, items[j].box)
+                } else {
+                    canJoin(items[i].box, items[j].box) && mayJoin(i, j)
+                }
+                if (joins) parent[root(i)] = root(j)
             }
         }
         return items.indices.groupBy(::root).values
@@ -143,7 +154,7 @@ object OcrLayout {
             .map { members ->
                 Cluster(
                     members = members,
-                    text = members.joinToString(separator) { items[it].text },
+                    text = OcrText.withWholeEllipses(members.joinToString(separator) { items[it].text }),
                     box = members.map { items[it].box }.reduce(TextBox::union),
                 )
             }
@@ -298,6 +309,44 @@ object OcrLayout {
         return kotlin.math.abs(x.left - y.left) <= tolerance ||
             kotlin.math.abs(x.right - y.right) <= tolerance ||
             kotlin.math.abs((x.left + x.right) - (y.left + y.right)) <= tolerance * 2
+    }
+
+    /** On one row, further apart than words are: outside bubbles these may be two columns. */
+    private fun areColumnsApart(a: TextBox, b: TextBox): Boolean {
+        val size = minOf(a.height, b.height)
+        return !(a.isColumn() && b.isColumn()) &&
+            minOf(a.bottom, b.bottom) - maxOf(a.top, b.top) >= size * SAME_ROW_OVERLAP &&
+            maxOf(a.left, b.left) - minOf(a.right, b.right) >= size * WORD_GAP_RATIO
+    }
+
+    /**
+     * Pairs of rows, one under the other among [rows], in runs of three and more
+     * evenly spaced on one axis. ML Kit's boxes of one lettering may be 12 pixels
+     * tall and 20, so that by the gaps between them such rows look apart; their
+     * middles are not misled.
+     */
+    private fun evenRows(
+        rows: List<Int>,
+        items: List<TextItem>,
+        mayJoin: (Int, Int) -> Boolean,
+    ): List<Pair<Int, Int>> {
+        fun middle(row: Int) = items[row].box.let { it.top + it.bottom } / 2f
+        fun followers(row: Int): List<Int> = rows.filter { next ->
+            val a = items[row].box
+            val b = items[next].box
+            val size = minOf(a.height, b.height)
+            middle(next) - middle(row) in size * SAME_ROW_OVERLAP..size * EVEN_PITCH_RATIO &&
+                !a.isColumn() && !b.isColumn() && maxOf(a.height, b.height) <= size * EVEN_HEIGHT_RATIO &&
+                kotlin.math.abs(a.left + a.right - b.left - b.right) <= size * AXIS_TOLERANCE * 2 && mayJoin(row, next)
+        }
+        return rows.flatMap { first ->
+            followers(first).flatMap { second ->
+                val pitch = middle(second) - middle(first)
+                followers(second).filter {
+                    kotlin.math.abs(middle(it) - middle(second) - pitch) <= pitch * EVEN_PITCH_TOLERANCE
+                }.flatMap { third -> listOf(first to second, second to third) }
+            }
+        }
     }
 
     /**
@@ -582,6 +631,14 @@ object OcrLayout {
 
     /** Pieces of one row further apart than this many lines are two blocks. */
     const val ROW_GAP_RATIO = 1f
+
+    /** Between two words of a row there is less. */
+    private const val WORD_GAP_RATIO = 0.5f
+
+    // Rows of one text: how far apart their middles are at most, in the lower box's heights
+    private const val EVEN_PITCH_RATIO = 2.2f
+    private const val EVEN_PITCH_TOLERANCE = 0.12f
+    private const val EVEN_HEIGHT_RATIO = 2f
 
     /** Edges or centres within this many lines of each other share an axis. */
     const val AXIS_TOLERANCE = 1f

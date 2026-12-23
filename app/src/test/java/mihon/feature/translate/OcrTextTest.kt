@@ -430,6 +430,12 @@ class OcrTextTest {
         }
 
         @Test
+        fun `two dots are an ellipsis read short`() {
+            OcrText.withWholeEllipses("..BUT WHY.. WAIT.") shouldBe "...BUT WHY... WAIT."
+            OcrText.withWholeEllipses("WELL... NO.... ") shouldBe "WELL... NO.... "
+        }
+
+        @Test
         fun `a misread case no longer keeps a bubble shouting`() {
             val read = OcrText.withCapitalsOf(other = "YOU", text = "you") + " MIGHT"
             RegressionSet.asSent(read) shouldBe "You might"
