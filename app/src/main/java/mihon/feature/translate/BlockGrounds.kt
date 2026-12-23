@@ -13,13 +13,18 @@ internal object BlockGrounds {
         fun read(box: TextBox): Pixels
     }
 
-    /** A block shown, [index] into the layout's. [bubble]: its part of the shape it is in, [drawings][BubbleShape.drawings] known. */
+    /**
+     * A block shown, [index] into the layout's. [bubble]: its part of the shape it
+     * is in, [drawings][BubbleShape.drawings] known. [boxColour]: outside one, as
+     * [BoxGround] has it.
+     */
     class Block(
         val index: Int,
         val lettering: Int,
         val bubble: BubbleShape?,
         val turned: TurnedBox?,
         val plain: PlainGround?,
+        val boxColour: Int? = null,
     )
 
     /** For the blocks [layout] keeps of [lines], in order. Without a [page] no drawing and no plain ground is known. */
@@ -78,7 +83,18 @@ internal object BlockGrounds {
             debug = debug,
             read = page::read,
         )
-        val plain = outside.zip(grounds).toMap()
-        return blocks.map { Block(it.index, it.lettering, it.bubble, it.turned, plain[it]) }
+        val region = with(page.luma) { TextBox(left, top, right, bottom) }
+        val coloured = outside.zip(grounds) { block, plain ->
+            val own = layout.blocks[block.index].members
+            val colour = BoxGround.of(
+                lines = own.map { lines[it].box },
+                others = texts.filterIndexed { index, _ -> index !in own }.filterNotNull(),
+                lettering = block.lettering,
+                region = region,
+                read = page::read,
+            )
+            block to Block(block.index, block.lettering, null, block.turned, plain, colour)
+        }.toMap()
+        return blocks.map { coloured[it] ?: it }
     }
 }

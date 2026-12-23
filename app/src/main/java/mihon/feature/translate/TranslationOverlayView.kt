@@ -668,7 +668,7 @@ class TranslationOverlayView(context: Context) : View(context) {
         val block = shown.block
         val frame = shown.place.frame
         val isSelected = block === selectedBlock
-        val ground = block.ground?.takeIf { !isSelected && shown.place.inBubble }
+        val ground = block.ground?.takeIf { !isSelected }
         val fill = when {
             isSelected -> selectedBoxPaint
             ground != null -> groundPaint.apply { color = ground }

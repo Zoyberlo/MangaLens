@@ -156,7 +156,8 @@ data class TranslatedBlock(
     val lettering: Int = 0,
     /**
      * The colour the bubble's inside is, to paint it in: a pink bubble stays
-     * pink, a black caption black. Null: white.
+     * pink, a black caption black. Outside bubbles the colour of the box, dark
+     * where the lettering is light on dark (`BoxGround`). Null: white.
      */
     val ground: Int? = null,
     /**

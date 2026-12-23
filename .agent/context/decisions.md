@@ -558,6 +558,21 @@ missing one is not even noticed. **Don't** bring the limit back.
 **Don't:** inpaint art to get rid of more boxes: that is the owner's call. Don't
 judge plainness by the box's average colour: thin hatching passes.
 
+## A dark box where the lettering is light on dark
+
+**What** (2026-12-23): a block outside bubbles that needs a box gets it in the colour
+of the ground close round its letters, with white text, when that ground is dark (grey
+level under 115) and the letters are lighter by 80 or more. All other boxes are white.
+**Why:** a white box in a night scene is the brightest thing on the page. 7 of 12
+titles had such boxes.
+**Dark letters with a white rim** on a dark ground look the same by the amount of
+light. They keep the white box: their rim shuts in at least half as much dark as
+there is light, the counters of light letters at most a third.
+**Measured close to the letters** (0.1 to 0.35 of a letter): captions stand on narrow
+black strips, and further off is the white page.
+**Checked** by eye on every block outside bubbles of 55 pages of 12 titles and of the
+179 pages: 19 of the latter's 212 get a dark box, none with dark lettering.
+
 ## Drawings in a bubble stay
 
 **What** (2026-12-22): painting a shape leaves out what is drawn in it: a small

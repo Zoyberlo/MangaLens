@@ -262,7 +262,8 @@ class PageTranslator(
                 bounds = layout.blocks[block.index].box.toRect(),
                 bubble = block.bubble,
                 lettering = block.lettering,
-                ground = ink.bubble(layout.blocks[block.index].members.first())?.let { seen?.grounds?.get(it) },
+                ground = block.boxColour
+                    ?: ink.bubble(layout.blocks[block.index].members.first())?.let { seen?.grounds?.get(it) },
                 turned = block.turned,
                 plain = block.plain,
             )
