@@ -94,6 +94,9 @@ class PlainGroundTest {
         val ground = grounds(page(letters + after + dot(136))).single().shouldNotBeNull()
         after.forEach { ground.letters.at(it.left + 1, it.top + 1).shouldBeTrue() }
         ground.letters.at(137, 108).shouldBeFalse()
+        // Two run together
+        grounds(page(letters + TextBox(250, 106, 258, 110))).single().shouldNotBeNull()
+            .letters.at(256, 107).shouldBeTrue()
         // Nor what stands over the line's foot
         val over = listOf(dot(250, 92), dot(258, 92))
         grounds(page(letters + over)).single().shouldNotBeNull().letters.at(251, 93).shouldBeFalse()

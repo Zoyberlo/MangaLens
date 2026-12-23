@@ -584,7 +584,8 @@ black strips, and further off is the white page.
   letters on a plain light or dark ground, for reading.
 - **Dots at a line's ends on plain ground** (`PlainGrounds.dotsAtEnds`): ML Kit boxes
   "CONTENT." and leaves the other two dots. Two or more alike on the line's foot, each
-  within 0.6 of a letter of the last. One alone is a speck of the scan.
+  within 0.6 of a letter of the last; small ones run together into one piece
+  (*Kagurabachi* p1). One alone is a speck of the scan.
 **Left as they are:** dots with a rim on a tone or a drawing ("CLATTER..." on *SPY x
 FAMILY* p5): they can't be told from the drawing.
 

@@ -204,13 +204,14 @@ internal object PlainGrounds {
         /**
          * Of [pieces], boxes in the window, the dots before and after a level line that
          * its box leaves out: two or more alike on its foot, each close to the line or to
-         * the one before.
+         * the one before. Small ones run together into one piece.
          */
         private fun dotsAtEnds(pieces: List<TextBox>): Set<Int> {
             if (block.isVertical || block.leaning.isNotEmpty()) return emptySet()
             val least = max(2.0, LEAST_DOT * size)
+            val most = LARGEST_DOT * size + SOFT_EDGES_PX
             val small = pieces.indices.filter { index ->
-                pieces[index].run { min(width, height) >= least && max(width, height) <= LARGEST_DOT * size }
+                pieces[index].run { min(width, height) >= least && height <= most && width <= MOST_DOTS * height }
             }
             val dots = mutableSetOf<Int>()
             for (line in own) {
@@ -229,7 +230,7 @@ internal object PlainGrounds {
                         run += dot
                         end = if (isBefore) box.left else box.right
                     }
-                    if (run.size >= 2) dots += run
+                    if (run.sumOf { (pieces[it].width.toDouble() / pieces[it].height).roundToInt() } >= 2) dots += run
                 }
             }
             return dots
@@ -331,6 +332,8 @@ internal object PlainGrounds {
     private const val DOT_FOOT = 0.45
     private const val DOT_REACH = 0.6
     private const val DOTS_ALIKE = 1.6
+    private const val SOFT_EDGES_PX = 2
+    private const val MOST_DOTS = 3
 
     // The two rings round the letters, in letter heights, and how plain they are
     private const val CLOSE_BY = 0.12
