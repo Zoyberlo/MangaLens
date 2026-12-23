@@ -105,16 +105,23 @@ class MissedInk(private val luma: Luma) {
         widened: MutableMap<Int, TextBox>,
     ): List<TextBox> {
         val words = chain(letters)
+        // A line grows only sideways: which words stand in its row is settled once, and few of a tone's specks do
+        val inRow = words.associateWith { word ->
+            alike.filter { index ->
+                val size = lines[index].height
+                word.box.height > 0.5 * size && word.box.height < 1.35 * size &&
+                    along(word.box, lines[index]) > 0.75 * word.box.height
+            }
+        }.filterValues { it.isNotEmpty() }.toMutableMap()
         while (true) {
             var closest: Triple<Double, Int, Chain>? = null
-            for (word in words) {
+            for ((word, near) in inRow) {
                 val box = word.box
-                for (index in alike) {
+                for (index in near) {
                     val size = lines[index].height
                     val line = widened[index] ?: lines[index]
                     val gap = max(line.left - box.right, box.left - line.right).toDouble()
-                    if (box.height <= 0.5 * size || box.height >= 1.35 * size) continue
-                    if (along(box, line) <= 0.75 * box.height || gap <= -0.2 * size || gap >= 0.75 * size) continue
+                    if (gap <= -0.2 * size || gap >= 0.75 * size) continue
                     if (closest != null && gap >= closest.first) continue
                     val joined = line.union(box)
                     val crosses = flat.any { other ->
@@ -127,6 +134,7 @@ class MissedInk(private val luma: Luma) {
             val (_, index, word) = closest ?: break
             widened[index] = (widened[index] ?: lines[index]).reachingTo(word.box)
             words -= word
+            inRow -= word
         }
         return words.flatMap { it.letters }
     }
@@ -168,15 +176,22 @@ class MissedInk(private val luma: Luma) {
         val letters = mutableListOf(first)
         private var whole = first
 
+        // The middle ones of its letters, asked for with every letter of the page
+        private var top = first.top
+        private var bottom = first.bottom
+        private var middleHeight = first.height.toDouble()
+
         fun add(letter: TextBox) {
             letters += letter
             whole = whole.union(letter)
+            top = letters.map { it.top }.sorted()[letters.size / 2]
+            bottom = letters.map { it.bottom }.sorted()[(letters.size - 1) / 2]
+            val heights = letters.map { it.height }.sorted()
+            middleHeight = (heights[heights.size / 2] + heights[(heights.size - 1) / 2]) / 2.0
         }
 
         fun goesOnWith(letter: TextBox): Boolean {
-            val top = letters.map { it.top }.sorted()[letters.size / 2]
-            val bottom = letters.map { it.bottom }.sorted()[(letters.size - 1) / 2]
-            val size = max(min(whole.height, letter.height).toDouble(), middleHeight())
+            val size = max(min(whole.height, letter.height).toDouble(), middleHeight)
             return min(letter.bottom, bottom) - max(letter.top, top) > 0.5 * min(letter.height, bottom - top) &&
                 letter.left - whole.right < 0.8 * size
         }
@@ -184,14 +199,9 @@ class MissedInk(private val luma: Luma) {
         /** The row's box, letters grown into another row left out of its height. */
         val box: TextBox
             get() {
-                val own = middleHeight().let { middle -> letters.filter { it.height <= 1.5 * middle } }
+                val own = letters.filter { it.height <= 1.5 * middleHeight }
                 return TextBox(whole.left, own.minOf { it.top }, whole.right, own.maxOf { it.bottom })
             }
-
-        private fun middleHeight(): Double {
-            val heights = letters.map { it.height }.sorted()
-            return (heights[heights.size / 2] + heights[(heights.size - 1) / 2]) / 2.0
-        }
     }
 
     /** Letters following one another at one height. */

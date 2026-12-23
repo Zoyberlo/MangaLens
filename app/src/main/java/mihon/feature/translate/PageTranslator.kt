@@ -256,7 +256,12 @@ class PageTranslator(
             ink,
         )
         val keptClusters = layout.kept
-        val merged = seen.use { BlockGrounds.of(items, layout, ink, it) }.map { block ->
+        val started = System.nanoTime()
+        val grounds = seen.use { BlockGrounds.of(items, layout, ink, it) }
+        logcat(LogPriority.DEBUG) {
+            "Grounds of ${grounds.size} blocks: ${(System.nanoTime() - started) / 1_000_000} ms"
+        }
+        val merged = grounds.map { block ->
             RecognizedBlock(
                 text = layout.blocks[block.index].text,
                 bounds = block.box.toRect(),

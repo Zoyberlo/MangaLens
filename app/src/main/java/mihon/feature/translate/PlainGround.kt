@@ -62,7 +62,7 @@ internal object PlainGrounds {
         debug: ((String) -> Unit)? = null,
         read: (TextBox) -> Pixels,
     ): List<PlainGround?> {
-        val found = blocks.map { block ->
+        val found = SideBySide.map(blocks) { block ->
             val near = lines.filterIndexed { index, _ -> index !in block.lines }.filterNotNull()
             val boxes = blocks.filter { it !== block }.map { it.box }
             Window(block, block.lines.mapNotNull(lines::get), region, read).look(near, boxes, shapes, debug)

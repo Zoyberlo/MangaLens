@@ -11,7 +11,7 @@ import java.util.concurrent.TimeUnit
  * Work on a page done several pieces at once, one thread to each: the lines
  * PaddleOCR reads (four on a thread each take half the time of four threads on
  * one after the other, `decisions.md`), the search for bubbles, the looks for
- * missed ink. Android-free; covered by `SideBySideTest`.
+ * missed ink, what each block stands on. Android-free; covered by `SideBySideTest`.
  */
 internal object SideBySide {
 

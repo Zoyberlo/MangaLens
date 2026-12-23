@@ -42,16 +42,17 @@ internal object BlockGrounds {
         fun linesOf(block: Int) = layout.blocks[block].members.map(lines::get)
 
         // Several utterances in one shape: a part of it for each
-        val bubbles = layout.blocks.indices.groupBy { ink.bubble(layout.blocks[it].members.first()) }
-            .flatMap { (bubble, held) ->
-                val shape = bubble?.let(ink.bubbles::getOrNull) ?: return@flatMap emptyList()
-                val boxes = held.map { layout.blocks[it].box }
-                val drawings = page?.let {
-                    val lettering = held.map { OcrLayout.lettering(linesOf(it), turned = null) }.sorted()[held.size / 2]
-                    Drawings.of(it.luma, shape.outline, texts.filterNotNull(), boxes, lettering)
-                }
-                held.zip(BubbleParts.split(shape.copy(drawings = drawings), boxes))
-            }.toMap()
+        val bubbles = SideBySide.map(
+            layout.blocks.indices.groupBy { ink.bubble(layout.blocks[it].members.first()) }.toList(),
+        ) { (bubble, held) ->
+            val shape = bubble?.let(ink.bubbles::getOrNull) ?: return@map emptyList()
+            val boxes = held.map { layout.blocks[it].box }
+            val drawings = page?.let {
+                val lettering = held.map { OcrLayout.lettering(linesOf(it), turned = null) }.sorted()[held.size / 2]
+                Drawings.of(it.luma, shape.outline, texts.filterNotNull(), boxes, lettering)
+            }
+            held.zip(BubbleParts.split(shape.copy(drawings = drawings), boxes))
+        }.flatten().toMap()
         val blocks = layout.kept.map { index ->
             val bubble = bubbles[index]
             val turned = if (bubble == null) OcrLayout.turnedBox(linesOf(index)) else null
@@ -93,7 +94,7 @@ internal object BlockGrounds {
             read = page::read,
         )
         val region = with(page.luma) { TextBox(left, top, right, bottom) }
-        val coloured = outside.zip(grounds) { block, plain ->
+        val coloured = SideBySide.map(outside.zip(grounds)) { (block, plain) ->
             val own = layout.blocks[block.index].members
             val boxes = own.map { lines[it].box }
             val others = texts.filterIndexed { index, _ -> index !in own }.filterNotNull()
