@@ -777,6 +777,12 @@ askew.
   three columns on *Kagurabachi* p1, two joined bubbles on p9 and that line, and
   nothing more on the 202 pages. **Don't** loosen the gap alone instead: spaces
   between ordinary words are as wide.
+- **A number only one reader has gives way to a common word** (2026-12-23,
+  `WordVote.wordForNumber`): numbers cost nothing in the vote, so "MY INTEREST 15...
+  GIRLS." on *World God* p14 stood against "IS" and "I5". Where the other two have
+  letters there, and one of them is a common word that looks like the number, the word
+  is taken. A number that a second reader has as well stays. 188 of the set's 191
+  blocks are read right with it (187 before), and no other line changes.
 - **Two dots are three** (`OcrText.withWholeEllipses`, on a block's text): the
   recognizers run close dots together, in about one ellipsis of four. Nothing else
   on these pages is written with two.

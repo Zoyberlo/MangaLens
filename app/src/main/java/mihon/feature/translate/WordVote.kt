@@ -157,6 +157,11 @@ class WordVote(private val costs: WordCosts) {
                 continue
             }
 
+            wordForNumber(word.text, others)?.let {
+                chosen[index] = it
+                continue
+            }
+
             val candidates = LinkedHashSet<String>()
             candidates += word.text
             if (cost > 0) candidates += variants(word, second)
@@ -183,6 +188,22 @@ class WordVote(private val costs: WordCosts) {
             }
         }
         return chosen.joinToString(" ")
+    }
+
+    /**
+     * The common word among [others] that [word], a number no other reader has,
+     * was read for: "IS" for "15".
+     */
+    private fun wordForNumber(word: String, others: List<String>): String? {
+        fun digitsOf(text: String) = text.uppercase().filter(Char::isLetterOrDigit)
+        val number = digitsOf(word)
+        if (number.length < 2 || !number.all(Char::isDigit) || others.size < 2) return null
+        if (others.any { digitsOf(it).all(Char::isDigit) }) return null
+        return others.firstOrNull { other ->
+            val letters = digitsOf(other)
+            letters.all(Char::isLetter) && costs.of(other) == 0.0 &&
+                letters.map { LOOK_ALIKES[it] ?: it }.joinToString("") == number
+        }
     }
 
     /**

@@ -8,7 +8,7 @@
   "imageWidth": 900,
   "imageHeight": 16000,
   "selection": [0,7280,900,9290],
-  "readingsVersion": 9,
+  "readingsVersion": 10,
   "lines": [
     {"box":[134,6577,380,6605],"mlKit":"ULLAU Urrt","paddle":"Ohau Ofp?","confidence":0.6923664,"second":"THAT OFF?","read":"THAT OFF?"},
     {"box":[381,8079,767,8143],"mlKit":"FUCK FI KNOW.","paddle":"FUCK IF I KNOW.","confidence":0.9496084,"second":"FUCK IF I KNOW.","read":"FUCK IF I KNOW."},

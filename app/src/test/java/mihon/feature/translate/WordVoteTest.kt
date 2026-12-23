@@ -137,6 +137,18 @@ class WordVoteTest {
         }
 
         @Test
+        fun `a number only one reader has gives way to the common word it looks like`() {
+            vote.decide(scores("IS IT"), scores("15 IT"), mlKit = "I5 IT") shouldBe "IS IT"
+        }
+
+        @Test
+        fun `a number stays when another reader has it, or it looks like no word`() {
+            vote.decide(scores("15 MEN"), scores("15 MEN"), mlKit = "IS MEN") shouldBe "15 MEN"
+            vote.decide(scores("IS MEN"), scores("15 MEN"), mlKit = "15 MEN") shouldBe "15 MEN"
+            vote.decide(scores("IS MEN"), scores("47 MEN"), mlKit = "I5 MEN") shouldBe "47 MEN"
+        }
+
+        @Test
         fun `nothing from the second reader leaves the first`() {
             vote.decide(scores("RUN"), scores(""), mlKit = "RUNI") shouldBe "RUN"
         }

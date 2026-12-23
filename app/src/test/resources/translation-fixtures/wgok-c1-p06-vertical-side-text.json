@@ -8,7 +8,7 @@
   "imageWidth": 899,
   "imageHeight": 1300,
   "selection": [0,0,899,1300],
-  "readingsVersion": 9,
+  "readingsVersion": 10,
   "lines": [
     {"box":[18,399,71,408],"mlKit":"PR NOTE:","paddle":"PR NOTE:","confidence":0.99804384,"read":"PR NOTE:"},
     {"box":[16,410,74,420],"corners":[16.7,410.0,74.0,411.3,73.3,420.7,16.0,419.3],"mlKit":"THE WORD","paddle":"THE WORD","confidence":0.9956964,"read":"THE WORD"},

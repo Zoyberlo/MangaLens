@@ -8,7 +8,7 @@
   "imageWidth": 830,
   "imageHeight": 1300,
   "selection": [0,0,830,1300],
-  "readingsVersion": 9,
+  "readingsVersion": 10,
   "lines": [
     {"box":[74,243,165,259],"mlKit":"I'MA DDEVIL","paddle":"I'M A DEVIL","confidence":0.9930252,"second":"I'M A DEVIL","read":"I'M A DEVIL","wide":[68,243,166,259]},
     {"box":[48,259,182,275],"mlKit":"SENT FROM HELL","paddle":"SENT FROM HELL","confidence":0.9908414,"read":"SENT FROM HELL","wide":[48,259,186,275]},
@@ -33,7 +33,7 @@
     {"box":[332,968,386,999],"corners":[332.0,972.7,384.0,968.0,386.0,994.7,334.0,999.3],"mlKit":"ITS","paddle":"IT'S","confidence":0.8870003,"read":"IT'S"},
     {"box":[326,996,393,1032],"mlKit":"BEST","paddle":"BEST","confidence":0.9889915,"read":"BEST"},
     {"box":[332,1024,386,1057],"corners":[332.7,1027.3,384.7,1024.0,386.0,1054.0,334.0,1057.3],"mlKit":"NOT","paddle":"NOT","confidence":0.9987585,"read":"NOT"},
-    {"box":[313,1052,408,1082],"mlKit":"TO GET","paddle":"TO GET","confidence":0.96221626,"second":"TO GET","read":"TO GET","wide":[312,1052,409,1082]},
+    {"box":[313,1052,408,1082],"mlKit":"TO GET","paddle":"TO GET","confidence":0.96455437,"read":"TO GET","wide":[313,1052,410,1082]},
     {"box":[331,1083,432,1116],"mlKit":"WOLWED.","paddle":"INVOLVED.","confidence":0.9791037,"second":"INVOLVED.","read":"INVOLVED.","wide":[290,1083,432,1116]},
     {"box":[496,915,574,928],"mlKit":"SFX: SLIDE","paddle":"SFX: SLIDE","confidence":0.99708134,"read":"SFX: SLIDE","wide":[496,915,576,928]},
     {"box":[476,1012,545,1024],"mlKit":"I SHOULD","paddle":"I SHOULD","confidence":0.9744782,"read":"I SHOULD","wide":[470,1012,545,1024]},

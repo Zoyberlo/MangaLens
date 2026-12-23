@@ -8,7 +8,7 @@
   "imageWidth": 2560,
   "imageHeight": 1210,
   "selection": [0,0,2560,1210],
-  "readingsVersion": 9,
+  "readingsVersion": 10,
   "lines": [
     {"box":[232,716,319,732],"corners":[232.0,718.0,319.0,716.0,319.0,730.0,232.0,732.0],"mlKit":"Tamiki Wakaki","paddle":"Tamiki Wakaki","confidence":0.9993627,"read":"Tamiki Wakaki"},
     {"box":[175,1167,372,1178],"mlKit":"COVER ILLUSTRATION*R","paddle":"COVER ILLUSTRATION","confidence":0.98812383,"second":"COVER ILLUSTRATION/","read":"COVER ILLUSTRATION/"},
@@ -33,7 +33,7 @@
     {"box":[1853,742,1985,756],"mlKit":"pOES THIS DUDE AND","paddle":"DOES THIS RUDE AND","confidence":0.7620723,"second":"DOES THIS RUDE AND","read":"DOES THIS RUDE AND"},
     {"box":[1860,757,1980,771],"mlKit":"HAUGHTY GIRL HIDE?","paddle":"HAUGHTY GIRL HIDE?","confidence":0.966412,"read":"HAUGHTY GIRL HIDE?","wide":[1855,757,1980,771]},
     {"box":[1422,1057,2045,1071],"mlKit":"IN DATING SIMULATION GAMES IS NOW CONQUERING GIRLS IN REALITY!!","paddle":"IN DATING SIMULATION GAMES IS NOW CONQUERING GIRLS IN REALITY!!","confidence":0.99218905,"read":"IN DATING SIMULATION GAMES IS NOW CONQUERING GIRLS IN REALITY!!"},
-    {"box":[1471,1074,1769,1090],"mlKit":"HIS URAGI, HIS","paddle":"HIS NAME IS KEIMA KATSURAGI, HIS LEGEND STARTS HERE!!","confidence":0.9850692,"second":"HIS NAME IS KEIMA KATSURAGI, HIS LEGEND STARTS HERE!!","read":"HIS NAME IS KEIMA KATSURAGI, HIS LEGEND STARTS HERE!!","wide":[1469,1074,1996,1090]},
+    {"box":[1471,1074,1769,1090],"mlKit":"HIS URAGI, HIS","paddle":"HIS NAME IS KEIMA KATSURAGI, HIS LEGEND STARTS HERE!!","confidence":0.98475456,"second":"HIS NAME IS KEIMA KATSURAGI, HIS LEGEND STARTS HERE!!","read":"HIS NAME IS KEIMA KATSURAGI, HIS LEGEND STARTS HERE!!","wide":[1471,1074,1996,1090]},
     {"box":[1843,710,1991,722],"paddle":"OF THE PRESIDENT OF A","confidence":0.67938656,"second":"OF THE PRESIDENT OF A","read":"OF THE PRESIDENT OF A","detector":true},
     {"box":[1847,698,1986,708],"paddle":"SHE IS THE DAUGHTER","confidence":0.9754683,"second":"SHE IS THE DAUGHTER","read":"SHE IS THE DAUGHTER","detector":true},
     {"box":[1975,738,1995,748],"mlKit":"CRE","paddle":"WHAT UNEXPECTED SECRET","confidence":0.89476687,"second":"WHAT UNEXPECTED SECRET","read":"WHAT UNEXPECTED SECRET","wide":[1834,734,1999,748]}
