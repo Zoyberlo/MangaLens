@@ -2,21 +2,20 @@ package mihon.feature.translate
 
 import kotlin.math.ceil
 import kotlin.math.floor
-import kotlin.math.max
 import kotlin.math.min
 
 /**
  * A text laid out for its block: [fitted] in [frame], null when it does not fit
  * at all. [onGround]: straight on the page, without the block's box.
- * [overDrawings]: in a bubble, across what is drawn there. [room] is the shorter
- * side of the place the text may take.
+ * [overDrawings]: in a bubble, over what is drawn behind the original's letters.
+ * [isHidden]: other blocks take all of its place, and it is written under them.
  */
 class WrittenText(
     val frame: BlockFrame,
     val fitted: FittedText?,
-    val room: Float,
     val onGround: Boolean = false,
     val overDrawings: Boolean = false,
+    val isHidden: Boolean = false,
 ) {
     /** Round the written lines in [frame]: left, top, right, bottom. Null when there are none. */
     val textBounds: FloatArray? by lazy {
@@ -39,7 +38,9 @@ class WrittenText(
 
 /**
  * Lays a block's text out where its [PlannedBlock] lets it go: in a bubble
- * beside what is drawn in it, in a box, or without one on plain ground. [unit]
+ * beside what is drawn in it, in a box, or without one on plain ground. The
+ * picture comes before the size: over a drawing it goes only where the
+ * original's letters were. [unit]
  * is a dp, the plan being [scale] times the page's pixels. Pure; covered by
  * `BlockWriterTest`.
  */
@@ -48,17 +49,29 @@ class BlockWriter(private val unit: Float, private val scale: Float, private val
     /** [text] over lettering [lettering] page pixels tall. [plain]: the block's ground, when it may do without a box. */
     fun write(text: String, place: PlannedBlock, lettering: Int, plain: PlainGround? = null): WrittenText {
         val size = lettering * scale
-        val room = min(place.frame.width, place.frame.height)
-        if (place.inBubble) {
-            val beside = place.areaBesideDrawings(DRAWING_DP * unit)
-                ?: return WrittenText(place.frame, fitter.inBubble(text, place.area, size), room)
-            val clear = fitter.inBubble(text, beside, size)
-            val across = fitter.inBubble(text, place.area, size)
-            // See-through bubbles: beside all that shows in one there is no room
-            val isAcross = (clear?.size ?: 0f) < WORTH_CLEARING * (across?.size ?: 0f)
-            return WrittenText(place.frame, if (isAcross) across else clear, room, overDrawings = isAcross)
+        val written = if (place.inBubble) inBubble(text, place, size) else outside(text, place, size, plain)
+        if (written.fitted != null) return written
+        val whole = if (place.inBubble) {
+            fitter.inBubble(text, place.wholeArea, size)
+        } else {
+            fitter.inBox(text, place.wholeArea, size)
         }
-        val boxed = WrittenText(place.frame, fitter.inBox(text, place.area, size), room)
+        return WrittenText(place.frame, whole, isHidden = true)
+    }
+
+    private fun inBubble(text: String, place: PlannedBlock, size: Float): WrittenText {
+        val distance = DRAWING_DP * unit
+        val beside = place.areaBesideDrawings(distance)
+            ?: return WrittenText(place.frame, fitter.inBubble(text, place.area, size))
+        val clear = fitter.inBubble(text, beside, size)
+        // See-through bubbles: beside all that shows in one there is no room
+        val onLetters = place.areaOnLetters(distance)?.let { fitter.inBubble(text, it, size) }
+        val isOver = (clear?.size ?: 0f) < WORTH_CLEARING * (onLetters?.size ?: 0f)
+        return WrittenText(place.frame, if (isOver) onLetters else clear, overDrawings = isOver)
+    }
+
+    private fun outside(text: String, place: PlannedBlock, size: Float, plain: PlainGround?): WrittenText {
+        val boxed = WrittenText(place.frame, fitter.inBox(text, place.area, size))
         val free = plain?.let { onGround(text, place.frame, it, size) } ?: return boxed
         return if ((free.fitted?.size ?: 0f) >= WORTH_NO_BOX * (boxed.fitted?.size ?: 0f)) free else boxed
     }
@@ -115,7 +128,7 @@ class BlockWriter(private val unit: Float, private val scale: Float, private val
             val fitted =
                 fitter.onGround(text, FitArea(width, height, area, centre to frame.height / 2), size) ?: continue
             if (fitted.size <= (best?.fitted?.size ?: 0f) * WORTH_SHIFTING) continue
-            best = WrittenText(frame, fitted, roomOf(area, width, height, middle), onGround = true)
+            best = WrittenText(frame, fitted, onGround = true)
         }
         return best
     }
@@ -134,20 +147,6 @@ class BlockWriter(private val unit: Float, private val scale: Float, private val
             }
         }
         return area
-    }
-
-    /** The shorter side of what [area] holds round its [middle] column and row. */
-    private fun roomOf(area: BooleanArray, width: Int, height: Int, middle: Int): Float {
-        var top = height / 2
-        var bottom = top
-        while (top > 0 && area[(top - 1) * width + middle]) top--
-        while (bottom < height && area[bottom * width + middle]) bottom++
-        val widest = (top until bottom).maxOfOrNull { y ->
-            var reach = 0
-            while (middle + reach < width && area[y * width + middle + reach]) reach++
-            2 * reach - 1
-        } ?: 0
-        return min(bottom - top, max(widest, 0)).toFloat()
     }
 
     private companion object {

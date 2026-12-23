@@ -358,8 +358,11 @@ the search to 179 pages of other titles (outside git).
   the shape **row by row**: each line is as wide as the bubble is there. The
   bubble's own outline frames it; only an uncertain reading gets the amber border.
 - **What is drawn in a bubble stays** (`Drawings`): a small head, a heart, a
-  button's frame. The text keeps 2 dp off it, or goes across when it would be under
-  85% of its size otherwise; then only the rows under its lines are painted.
+  button's frame. The text keeps 2 dp off it. Where that makes it much
+  smaller than the original's letters' own place does, it goes there, and only the
+  rows under its lines are painted.
+- **Every translated block is drawn**, however low its place is. One that other
+  blocks cover whole is written under them, and the log says so.
 - **On a plain ground there is no box** (`PlainGrounds`): the original's letters are
   painted out in the ground's colour and the text stands on the page, black or
   white, whichever shows better. It may use the free ground round the block, up to

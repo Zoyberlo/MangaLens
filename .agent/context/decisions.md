@@ -539,17 +539,30 @@ size in the box, or it would meet a block of another selection. An unsure readin
 loses its box as well but keeps the thin orange outline.
 **Two such blocks side by side** each get the half of the ground nearer to them;
 otherwise both would write in the same gap.
-**Too small to show** (under 8 dp) is judged by the room on the ground, not by the
-original's box: a caption 4 px tall on white is readable once it has grown.
+**Never written on:** a drawn line of a pixel or two as well. Such gaps in the ground
+are closed, for the specks of a scan, but not a piece 0.4 of a letter long.
+**Nothing is too small to show** (2026-12-23): blocks under 8 dp of room used to be
+left out, and with them every single low line: on *Mieruko-chan* p8 two lines of a
+sentence were missing. The rule came with the first overlay (`ec76a1c70`), whose
+text was never under 9 sp and would have been cut off in such a box; the fitter has
+no such floor. It never had to do with neighbours. Small text can be zoomed, a
+missing one is not even noticed. **Don't** bring the limit back.
 **Don't:** inpaint art to get rid of more boxes: that is the owner's call. Don't
 judge plainness by the box's average colour: thin hatching passes.
 
 ## Drawings in a bubble stay
 
 **What** (2026-12-22): painting a shape leaves out what is drawn in it: a small
-head, a heart, a button's frame (`Drawings`). The text keeps 2 dp off it, unless it
-would then be under 85% of its size: it goes across, and only the rows under its
-lines are painted.
+head, a heart, a button's frame (`Drawings`). The text keeps 2 dp off it.
+**Where that leaves little room** (2026-12-23), as in a see-through bubble, the text
+goes where the original's letters were, which hid the picture already, and no
+further; only the rows under its lines are painted. It does so when beside the
+drawing it would be under 85% of its size there. Until then it went across the
+whole bubble, up to three times the original's size: *Mieruko-chan* p8 lost half
+an eye, *Inkya Joshi* p7 a small figure. The owner's rule: the picture comes
+first. The price, of 38 bubbles with a drawing and one text: four go from full size
+to 70-84% of it, the smallest to 7.8 sp. **Don't** bring back "never under 85% of its
+full size": that rule is what sent the text over the drawing.
 **What is a drawing:** a piece of ink at least 0.6 of a letter long that is not
 lettering, that is, neither half in the room of any line of the page nor inside its
 own block and letter-sized. Lines dropped as "ink of the drawing" are not counted as

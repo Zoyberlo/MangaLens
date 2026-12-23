@@ -20,9 +20,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import logcat.LogPriority
 import mihon.feature.translate.debug.TextFitReport
 import mihon.feature.translate.debug.TraceOverlayPainter
 import mihon.feature.translate.debug.TranslationTrace
+import tachiyomi.core.common.util.system.logcat
 import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.hypot
@@ -595,6 +597,12 @@ class TranslationOverlayView(context: Context) : View(context) {
         val needing = writer.needingBoxes(shown.map { write(it, onGround = true) }, shown.map { it.place })
             .map(shown::get)
         needing.forEach { write(it, onGround = false) }
+        val hidden = shown.count { write(it, onGround = it !in needing).isHidden }
+        if (hidden >
+            0
+        ) {
+            logcat(LogPriority.DEBUG) { "Overlay: no room of their own for $hidden of ${shown.size} blocks" }
+        }
         return Plan(blocks, pageWidth, shown, needing.toSet())
     }
 
@@ -608,7 +616,6 @@ class TranslationOverlayView(context: Context) : View(context) {
 
     private fun isOnScreen(shown: Shown): Boolean {
         val written = shown.writtenText()
-        if (written.room * pageZoom < 8 * density) return false
         val bounds = RectF().also { shown.outline.computeBounds(it, true) }
         if (written.onGround) {
             val corners = written.frame.corners

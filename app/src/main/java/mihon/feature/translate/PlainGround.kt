@@ -171,7 +171,15 @@ internal object PlainGrounds {
             )
             if (!isPlain) return null
 
+            // A thin line is a gap like a speck of the scan is, but longer
+            val drawn = max(LEAST_DRAWN_PX, (LEAST_DRAWN * size).toInt())
+            val isDrawn = BooleanArray(whole.size) {
+                pieces.boxes[it].run { max(width, height) } >= drawn && inZone[it] < MIN_IN_ZONE * whole[it]
+            }
             val free = closed(BooleanArray(ground.size) { ground[it] || letters[it] })
+            for (index in free.indices) {
+                if (pieces.of[index].let { it >= 0 && isDrawn[it] }) free[index] = false
+            }
             for (line in lines) {
                 val room = OTHER_LINE * min(line.width, line.height)
                 free.mark(line, room, room, false)
@@ -289,6 +297,10 @@ internal object PlainGrounds {
 
     /** Of the lines' room: what is neither ground nor letters. */
     private const val MAX_ART = 0.07
+
+    /** The longer side of a piece of ink that is drawn and no speck, in letter heights. */
+    private const val LEAST_DRAWN = 0.4
+    private const val LEAST_DRAWN_PX = 4
 
     // What the text keeps off: another line, in its sizes, and a bubble's drawn outline
     private const val OTHER_LINE = 0.4

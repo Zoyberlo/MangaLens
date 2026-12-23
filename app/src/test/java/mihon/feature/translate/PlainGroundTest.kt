@@ -79,6 +79,15 @@ class PlainGroundTest {
     }
 
     @Test
+    fun `the text keeps off a line one pixel thin, but not off a speck of the scan`() {
+        val thin = TextBox(180, 126, 230, 127)
+        val speck = TextBox(160, 126, 162, 128)
+        val ground = grounds(page(letters + thin + speck)).single().shouldNotBeNull()
+        ground.free.at(200, 126).shouldBeFalse()
+        ground.free.at(160, 126).shouldBeTrue()
+    }
+
+    @Test
     fun `of a leaning line only what lies along it is lettering`() {
         // 200 long and 20 tall, 20 degrees down to the right; its box holds the picture over it too
         val (along, down) = cos(PI / 9) to sin(PI / 9)

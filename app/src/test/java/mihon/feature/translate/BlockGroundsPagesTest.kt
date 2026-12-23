@@ -3,6 +3,7 @@ package mihon.feature.translate
 import io.kotest.assertions.withClue
 import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.ints.shouldBeInRange
+import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import mihon.feature.translate.debug.FixtureJson
@@ -166,7 +167,13 @@ class BlockGroundsPagesTest {
                 val alone = writer.write(case.uk, placeOf(case, scale, inBubble = true), lettering)
                 val beside = writer.write(case.uk, placeOf(case, scale, drawings, inBubble = true), lettering)
                 val share = (beside.fitted?.size ?: 0f) / (alone.fitted?.size ?: 1f).toDouble()
-                shares += share to "$name ${"%.2f".format(share)}${if (beside.overDrawings) " across" else ""}"
+                shares +=
+                    share to
+                    "$name ${"%.2f".format(
+                        share,
+                    )} ${"%.1f".format(
+                        (beside.fitted?.size ?: 0f) / DENSITY,
+                    )}sp${if (beside.overDrawings) " across" else ""}"
                 cell.write(beside, scale, Color.BLACK)
             }
         }
@@ -179,7 +186,9 @@ class BlockGroundsPagesTest {
         )
         println(shares.sortedBy { it.first }.joinToString { it.second })
         withClue("shapes with a drawing") { drawn shouldBeInRange 45..55 }
-        withClue("no text smaller than 0.85") { shares.minOf { it.first } shouldBeGreaterThanOrEqual 0.85 }
+        // Smaller only for the drawing's sake: over one the text stays where the original's letters were
+        withClue("the smallest text") { shares.minOf { it.first } shouldBeGreaterThanOrEqual 0.69 }
+        withClue("texts under 0.85") { shares.count { it.first < 0.85 } shouldBeLessThanOrEqual 4 }
     }
 
     /** Pictures of single blocks, as they were and as they are drawn. */

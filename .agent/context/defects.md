@@ -585,6 +585,71 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   back"). The set's score: 48.8 → 50.0.
 - **Status:** fixed, awaiting owner review.
 
+### DEF-27 — A translated block is not drawn (2026-12-23)
+
+- **What:** the overlay left out every block with less than 8 dp of room, meant for
+  specks. A single low line has less: on *Mieruko-chan* p8 "ARE ALWAYS" and "GONE
+  WHEN" were translated and never shown; also one block each on *Inkya Joshi* p6 and
+  *Kagurabachi* p1.
+- **Fix** (2026-12-23): no such limit; a block without room of its own is written
+  under the ones that cover it, and logged (`BlockWriter.write`).
+- **Status:** fixed, awaiting owner review.
+
+### DEF-28 — A translation covers a drawing in its bubble (2026-12-23)
+
+- **What:** in a see-through bubble the text went across the whole of it, larger than
+  the original: half an eye on *Mieruko-chan* p8, a small figure on *Inkya Joshi* p7.
+- **Fix** (2026-12-23): over a drawing only where the original's letters were
+  (`decisions.md`, "Drawings in a bubble stay"); on plain ground the text keeps off
+  thin drawn lines too.
+- **Status:** fixed, awaiting owner review.
+
+### DEF-29 — Separate texts are read as one (2026-12-23)
+
+- **What:** *Kagurabachi* p1: three columns of light text on dark are read across,
+  line by line. *Kagurabachi* p9 and *Put Your Hands* p5: two utterances joined.
+- **Files a fix would touch:** `LineCuts.kt`, `OcrLayout.kt`, `BubbleParts.kt`.
+- **Status:** open, first in line.
+
+### DEF-30 — A white box on dark or coloured ground (2026-12-23)
+
+- **What:** light lettering on a dark ground that is not plain gets a white box with
+  black text. 7 of 12 titles, about 20 blocks.
+- **Files a fix would touch:** `BlockGrounds.kt`, `TranslationOverlayView.kt`.
+- **Status:** open, second.
+
+### DEF-31 — Slips in reading single words (2026-12-23)
+
+- **What:** "..." is read as ".." (8 of 12 titles, 18 blocks); a block's first "I" or
+  "THE" is not read (3 titles, 4 blocks: *Baker* p3 and p5, *Mieruko-chan* p8, *Put Your
+  Hands* p3); look-alike letters make capitals of "So" and "If" (3 titles, 5 blocks:
+  *Witch* p2 and p7, *Baker* p3); a dash alone on a line (*Put Your Hands* p3,
+  *Inkya Joshi* p2).
+- **Files a fix would touch:** `WordVote.kt`, `RowSearch.kt`, `OcrText.kt`, `EnglishText.kt`.
+- **Status:** open, third; the coordinating session takes it.
+
+### DEF-32 — Bits of letters stay, and paint runs out of a bubble (2026-12-23)
+
+- **What:** bits of the original's letters beside the translation (6 of 12 titles, 8
+  blocks); on *SPY x FAMILY* p1 the paint of a see-through box ran out of it, over the
+  drawing.
+- **Files a fix would touch:** `PlainGround.kt`, `BubbleDetector.kt`, `BubbleSearch.kt`.
+- **Status:** open, fourth.
+
+### DEF-33 — Slow large pages, and very small text (2026-12-23)
+
+- **What:** pages of 9 s and more (*Put Your Hands* p3 and p5, up to 3688x2623; *Baker*
+  p1; *Inkya Joshi* p5, once 17 s, a text Google handed back going on to Lingva and
+  MyMemory). Text under 7 sp in 35 blocks of 5 titles, partly the original's own size;
+  some have room to spare (*Witch* p10).
+- **Status:** open, fifth.
+
+### DEF-34 — A WEBTOON chapter opens as pages (2026-12-23)
+
+- **What:** the site cuts its strips into slices of 800x665 to 800x1280, and none
+  reaches `WebtoonDetection.TALL_RATIO` (2.5), so the long strip mode is not chosen.
+- **Status:** open; it changes the reader, so the owner decides.
+
 ### DEF-16 — One junk block shows "." and holds up the whole page for ~10 s (2026-12-20)
 
 - **What:** the outlined SFX "WHAT THE" was read as `THE'`. The dictionary knows

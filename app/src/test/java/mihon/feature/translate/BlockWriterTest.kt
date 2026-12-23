@@ -55,13 +55,20 @@ class BlockWriterTest {
     }
 
     @Test
-    fun `it crosses the drawings when beside them it would be much smaller`() {
+    fun `without room beside a drawing the text goes where the original's letters were, no further`() {
         // A grid seen through the bubble
         val grid = mask(TextBox(0, 0, 200, 100)) { x, y -> x % 40 == 0 || y % 40 == 0 }
         val written = writer.write("ОДИН ДВА ТРИ", bubble(grid), lettering = 14)
         written.overDrawings.shouldBeTrue()
-        written.fitted.shouldNotBeNull().size shouldBe
-            writer.write("ОДИН ДВА ТРИ", bubble(null), lettering = 14).fitted.shouldNotBeNull().size
+        written.corners().forEach { (x, y) ->
+            x shouldBeGreaterThan 39f
+            x shouldBeLessThan 161f
+            y shouldBeGreaterThan 39f
+            y shouldBeLessThan 61f
+        }
+        // Without the grid it takes more of the bubble
+        writer.write("ОДИН ДВА ТРИ", bubble(null), lettering = 14).fitted.shouldNotBeNull().size shouldBeGreaterThan
+            written.fitted.shouldNotBeNull().size
     }
 
     @Test
@@ -111,11 +118,16 @@ class BlockWriterTest {
     }
 
     @Test
-    fun `the room on plain ground is what the text may take, not its box`() {
-        // A caption four pixels tall would be hidden as too small for one
-        val place = boxAt(150, 148, 250, 152)
-        writer.write("НАПИС", place, lettering = 6).room shouldBe 4f
-        writer.write("НАПИС", place, lettering = 6, ground { _, _ -> true }).room shouldBeGreaterThan 10f
+    fun `a block is written however little room there is`() {
+        // One low line
+        writer.write("НАПИС", boxAt(150, 148, 250, 152), lettering = 6).fitted.shouldNotBeNull()
+        // Of two boxes the smaller is on top, and leaves the other a rim of two pixels
+        val written = OverlayPlan.of(
+            listOf(BlockPlace(TextBox(100, 100, 160, 120), 0), BlockPlace(TextBox(98, 98, 162, 121), 0)),
+            1f,
+        ).blocks.map { writer.write("НАПИС", it, lettering = 14) }
+        written.forEach { it.fitted.shouldNotBeNull() }
+        written.map { it.isHidden } shouldBe listOf(false, true)
     }
 
     @Test

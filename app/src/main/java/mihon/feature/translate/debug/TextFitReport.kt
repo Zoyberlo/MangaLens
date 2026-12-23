@@ -15,7 +15,8 @@ import kotlin.math.roundToInt
  * `cut`, a word broken without a hyphen; `out`, text past its own box or bubble;
  * `covered`, another block over its text; `none`, no text at all. Not wrong:
  * `broken`, a word broken with one; `ground`, written without a box; `across`,
- * over what is drawn in its bubble. `processes/verify.md` says how to run it
+ * in its bubble where the original's letters were, over what is drawn there. `under`,
+ * beneath the blocks that take all of its place. `processes/verify.md` says how to run it
  * over the regression set.
  */
 class TextFitReport {
@@ -91,6 +92,7 @@ class TextFitReport {
             "broken".takeIf { fitted.broken > 0 },
             "ground".takeIf { block.written.onGround },
             "across".takeIf { block.written.overDrawings },
+            "under".takeIf { block.written.isHidden },
             "out".takeIf {
                 letters.any { (x, y) -> if (block.written.onGround) !block.mayWrite(x, y) else !block.covers(x, y) }
             },
