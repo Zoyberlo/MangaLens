@@ -62,6 +62,28 @@ class BitmapRegionPageImage(private val bytes: ByteArray) : PageImage {
 }
 
 /**
+ * [page] at half its size: a very large one reads as well so, at a quarter of the
+ * pixels (`OcrLayout.shrinkOf`, `decisions.md`). All that is found on it is in
+ * these pixels, up to the [PageTranslation], whose size says so to the overlay.
+ */
+internal class HalfPageImage(private val page: PageImage) : PageImage by page {
+
+    override val width: Int get() = page.width / 2
+    override val height: Int get() = page.height / 2
+
+    /** Decoded whole and then averaged, as it was measured; not the decoder's own `inSampleSize`. */
+    override fun decodeRegion(region: Rect): Bitmap? {
+        val whole = page.decodeRegion(Rect(region.left * 2, region.top * 2, region.right * 2, region.bottom * 2))
+            ?: return null
+        return try {
+            Bitmap.createScaledBitmap(whole, region.width(), region.height(), true)
+        } finally {
+            whole.recycle()
+        }
+    }
+}
+
+/**
  * The WebGPU reader's decoder (`ca.mpreg.imagedecoder`), so OCR reads exactly
  * the image that reader draws: its size, its orientation, and the formats the
  * system decoder lacks (AVIF, JPEG XL). The whole encoded image is in memory,

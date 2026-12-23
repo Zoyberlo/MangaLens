@@ -715,8 +715,9 @@ a number on a sign beside speech. Only with three or more letters each: short
 readings lean by chance. In a bubble the text stays level, but a slanted note and
 level speech in one are two texts (2026-12-23); where both lean, each its own way, it is
 handwriting and one text.
-**A line without a bubble between two of one is in it** (2026-12-23, `OcrLayout.withLinesBetween`):
-one that touches the outline on both sides is found in none. And outside bubbles "an" between
+**A line without a bubble between two of one is in it** (2026-12-23,
+`BubbleDetector.withLinesBetween`): one that touches the outline on both sides is found in
+none. And outside bubbles "an" between
 "What" and "idiot..." counts as tall as they are: it has no tall letter (`tallBox`).
 **Two level lines at two heights are no halves of one row** (`LineCuts.HALVES_STEP`): "ALLY A" and
 "TOLD ME" kept two texts of one bubble together.
@@ -843,6 +844,17 @@ pink, grey or black.
   joins lines, and the shapes depend on the lines' boxes. It would be done twice.
 **Don't:** loosen a test for one missed bubble without the 179 pages
 (`BubbleSearchPagesTest`): text over a drawing passes most of them.
+**A letter that touches the outline is no part of it** (2026-12-23, version 8, `OutlineDents`):
+the two are one piece of ink, the shape ran round the letter, and an "F" stayed on the page
+beside the translation. The dent is closed with a straight line when the way round it is long
+for its neck, the outline is smooth on both sides and goes on the same way, a third of it is
+ink, and it is in a line's box at one of its ends. Small letters grow together, so it may be a
+few of them: "THE" of "THEN LET'S". On 652 pages it closes 18, all of them letters. **Don't**
+drop one of the conditions: with the neck alone it took 79, most of them hair, spikes and
+halftone, and a spike cut off is a hole in the outline.
+**A shape found inside a known bubble is that bubble** (`BubbleDetector.liesIn`, nine tenths of it):
+the second search found the bubble of "He's totally" once more for "fine!", and its text was
+lost. One that is larger than the known bubble and takes it in stays as it was.
 **One ground only** (2026-12-23, version 7): a shape is rejected, and the search for that
 line ends, when more than 28% of
 it, its lines aside, is 16 to 70 grey levels off the ground next to the text: neither
@@ -947,6 +959,16 @@ askew.
 - **A site's address outside a bubble is skipped** (`holdsSiteAddress`): 15
   watermarks on the 179 pages, nothing else. Endings that are also words (`.me`,
   `.to`, `.tv`) are left out: "HELP.ME" is a sentence without its space.
+- **A page over 3000 px tall is read at half its size** (2026-12-23, `OcrLayout.shrinkOf`,
+  `HalfPageImage`), in every language and by every engine; not a long strip, whose width counts.
+  A page of 4320x6102 did not run out of memory on the MI 9, since it is read in bands, but
+  took 14.6 s, 6 of them looking for bubbles; now 5.8. On 23 such pages of 6 titles,
+  English only, 165 of 167 texts have the same letters; one sound effect and one "!?" differ.
+  **Everything found is in the halved pixels,** and `PageTranslation`'s size says so to the
+  overlay: scaling the masks and shapes back would be one more thing to go wrong. Only a
+  cloud retry of one block goes back to the full size. It is decoded whole and averaged, as
+  the 23 pages were; `inSampleSize` would take less memory, but whether it averages a PNG or
+  skips pixels, and what that does to thin letters, was not tried.
 - **A line read twice in two bands** counts as one when one reading holds the
   other (`isSameLine`); the longer stays.
 

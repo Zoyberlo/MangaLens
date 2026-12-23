@@ -131,7 +131,7 @@ object BubbleDetector {
      * the replay refuses another; rewrite them from the page images in the
      * same commit (`processes/verify.md`).
      */
-    const val VERSION = 7
+    const val VERSION = 8
 
     /**
      * [isWanted]: the lines, by index, whose bubbles somebody asks for. The second,
@@ -244,6 +244,7 @@ object BubbleDetector {
                 bubbles += shape
             }
         }
+        withLinesBetween(lines, bubbleOf)
         val backgrounds = arrayOfNulls<Int>(lines.size)
         fun backgroundOf(line: Int) =
             backgrounds[line] ?: background(luma, lines[line], covered)?.also { backgrounds[line] = it }
@@ -260,9 +261,12 @@ object BubbleDetector {
         for (found in BubbleSearch.find(luma, lines, free.filter(isWanted), blocks, debug)) {
             val inside = found.lines.filter { bubbleOf[it] == null }
             if (inside.isEmpty()) continue
-            inside.forEach { bubbleOf[it] = bubbles.size }
-            bubbles += found.shape
+            // Nor is it another bubble when it lies in one: "fine!" of "He's totally | fine!" found the same again
+            val known = bubbles.indexOfFirst { liesIn(found.shape, it) }
+            inside.forEach { bubbleOf[it] = if (known < 0) bubbles.size else known }
+            if (known < 0) bubbles += found.shape
         }
+        withLinesBetween(lines, bubbleOf)
         ink.removeAll { (a, b) -> bubbleOf[a] != null || bubbleOf[b] != null }
         val stats = fillOfLine.map { id ->
             id?.let { fills[it - 1] }?.let { LineFill(it.area, it.textArea.toInt(), it.edge, it.leaked) }
@@ -270,7 +274,42 @@ object BubbleDetector {
         // Numbered in the order of their first line, so a fixture reads top to bottom
         val order = bubbleOf.filterNotNull().distinct()
         val renumbered = bubbleOf.map { it?.let(order::indexOf) }
-        return Analysis(PageInk(order.map(bubbles::get), renumbered, ink), stats, lightShare)
+        val shapes = order.map { index ->
+            val held = lines.indices.filter { bubbleOf[it] == index }.map(lines::get)
+            bubbles[index].let { it.copy(outline = OutlineDents.closed(it.outline, held, luma)) }
+        }
+        return Analysis(PageInk(shapes, renumbered, ink), stats, lightShare)
+    }
+
+    /**
+     * Puts into [bubbleOf] the lines without a bubble between two of the same one: a line
+     * that touches the outline on both sides is found in none.
+     */
+    internal fun withLinesBetween(lines: List<TextBox>, bubbleOf: Array<Int?>) {
+        fun bubblesNext(line: TextBox, gapTo: (TextBox) -> Int) = lines.indices.filter { other ->
+            val size = minOf(line.height, lines[other].height)
+            bubbleOf[other] != null && gapTo(lines[other]) in -size / 3..size &&
+                maxOf(line.height, lines[other].height) < 1.6 * size &&
+                across(line, lines[other]) > 0.7 * minOf(line.width, lines[other].width)
+        }.map { bubbleOf[it] }.toSet()
+        val between = lines.indices.filter { bubbleOf[it] == null }.associateWith { index ->
+            val line = lines[index]
+            bubblesNext(line) {
+                line.top - it.bottom
+            }.intersect(bubblesNext(line) { it.top - line.bottom }).singleOrNull()
+        }
+        between.forEach { (index, bubble) -> bubbleOf[index] = bubble }
+    }
+
+    /** Whether nearly all of [shape] is in [other]. */
+    internal fun liesIn(shape: BubbleShape, other: BubbleShape): Boolean {
+        val box = shape.box
+        val common = minOf(box.right, other.box.right) - maxOf(box.left, other.box.left)
+        if (common < SAME_SHAPE * box.width) return false
+        fun maskOf(outline: List<Int>) = Masks.ofPolygon(outline, box.left, box.top, box.width + 1, box.height + 1)
+        val own = maskOf(shape.outline)
+        val others = maskOf(other.outline)
+        return own.indices.count { own[it] && others[it] } >= SAME_SHAPE * own.count { it }
     }
 
     /**
@@ -947,6 +986,9 @@ object BubbleDetector {
 
     /** The traced outline is simplified to within this many pixels. */
     private const val OUTLINE_TOLERANCE = 1.0
+
+    /** A shape with so much of it in another is that one found again. */
+    private const val SAME_SHAPE = 0.9
 
     private const val QUEUE_START = 4096
 

@@ -62,7 +62,8 @@ Upstream call-outs are listed in `context/fork-vs-upstream.md`.
    and decodes just that area through a `PageImage`: `BitmapRegionDecoder` on the
    raw image for the classic readers (the byte-array overload), the WebGPU
    reader's own decoder for that reader. A region taller than
-   `MAX_OCR_DIMENSION` is **split into overlapping bands** rather than
+   `MAX_OCR_DIMENSION` is **split into overlapping bands** (a page over 3000 px tall is
+   first halved, `HalfPageImage`) rather than
    downsampled to fit: downsampling shrinks the lettering, and a small selection
    gets upscaled 3x while a large one got nothing, so **selecting more of a
    bubble used to read it worse** and lose the smaller lines outright. Bands

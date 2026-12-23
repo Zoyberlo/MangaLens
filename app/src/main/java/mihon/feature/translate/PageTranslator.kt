@@ -153,7 +153,8 @@ class PageTranslator(
 
     /**
      * [translateRegion] on any [PageImage], whose full-image pixels the
-     * region is rescaled into. [display] decides original-first: it applies
+     * region is rescaled into, half as many each way for a very large one
+     * ([HalfPageImage]). [display] decides original-first: it applies
      * only to the overlay, so a caller that always shows the panel (the WebGPU
      * reader) passes [TranslateResultDisplay.PANEL] whatever the setting says.
      *
@@ -171,7 +172,7 @@ class PageTranslator(
      * WebGPU reader, whose panel has no shapes to draw.
      */
     suspend fun translateRegion(
-        image: PageImage,
+        page: PageImage,
         region: android.graphics.Rect,
         regionSpaceWidth: Int,
         display: TranslateResultDisplay = translationPreferences.translateResultDisplay.get(),
@@ -184,9 +185,10 @@ class PageTranslator(
         val to = translationPreferences.autoTranslateTargetLanguage.get()
         if (from.langCode == to) return failed("source and target language are both $to")
 
+        if (page.width <= 0 || page.height <= 0) return noText("the page image could not be decoded")
+        val image = if (OcrLayout.shrinkOf(page.width, page.height) > 1) HalfPageImage(page) else page
         val imageWidth = image.width
         val imageHeight = image.height
-        if (imageWidth <= 0 || imageHeight <= 0) return noText("the page image could not be decoded")
 
         val scale = imageWidth.toFloat() / regionSpaceWidth
         val imageRect = android.graphics.Rect(0, 0, imageWidth, imageHeight)
@@ -552,7 +554,7 @@ class PageTranslator(
     suspend fun retryBlockWithCloud(imageBytes: ByteArray, block: TranslatedBlock): CloudRetryResult =
         BitmapRegionPageImage(imageBytes).use { retryBlockWithCloud(it, block) }
 
-    /** [retryBlockWithCloud] on any [PageImage]; [block] is in its full-image pixels. */
+    /** [retryBlockWithCloud] on any [PageImage]; [block] is in the pixels the page was read in. */
     suspend fun retryBlockWithCloud(image: PageImage, block: TranslatedBlock): CloudRetryResult {
         val from = translationPreferences.autoTranslateSourceLanguage.get()
         val to = translationPreferences.autoTranslateTargetLanguage.get()
@@ -565,7 +567,11 @@ class PageTranslator(
         val text = try {
             val padX = (bounds.width() * BLOCK_PADDING).toInt().coerceAtLeast(6)
             val padY = (bounds.height() * BLOCK_PADDING).toInt().coerceAtLeast(6)
-            val crop = android.graphics.Rect(bounds).apply { inset(-padX, -padY) }
+            val shrink = OcrLayout.shrinkOf(image.width, image.height)
+            val crop = android.graphics.Rect(bounds).apply {
+                inset(-padX, -padY)
+                set(left * shrink, top * shrink, right * shrink, bottom * shrink)
+            }
 
             if (!crop.intersect(android.graphics.Rect(0, 0, image.width, image.height))) {
                 return CloudRetryResult.NoText

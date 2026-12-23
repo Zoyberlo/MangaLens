@@ -2,8 +2,6 @@ package mihon.feature.translate
 
 import kotlin.math.cos
 import kotlin.math.hypot
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -575,6 +573,13 @@ object OcrLayout {
     }
 
     /**
+     * How many times smaller a page of this size is read: a very large one at half its
+     * size. Not a long strip: there the width counts, and it is read in bands.
+     */
+    fun shrinkOf(width: Int, height: Int): Int =
+        if (height > MAX_FULL_HEIGHT && RegionReader.stripWidth(width, height) == null) 2 else 1
+
+    /**
      * Splits a tall region into horizontal bands no taller than [maxHeight],
      * overlapping by [overlap] so no line of text falls on a seam.
      *
@@ -676,7 +681,7 @@ object OcrLayout {
         val position = deduped.withIndex().associate { it.value to it.index }
         val dedupedInk = PageInk(
             bubbles = ink.bubbles,
-            bubbleOf = withLinesBetween(deduped.map { lines[it].box }, deduped.map(ink::bubble)),
+            bubbleOf = deduped.map(ink::bubble),
             inkBetween = ink.inkBetween.mapNotNull { (a, b) ->
                 val x = position[a] ?: return@mapNotNull null
                 val y = position[b] ?: return@mapNotNull null
@@ -700,26 +705,6 @@ object OcrLayout {
                 ?: "over the block limit".takeIf { ++translated > MAX_BLOCKS_PER_SELECTION }
         }
         return SelectionLayout(deduped, blocks, skipped)
-    }
-
-    /**
-     * [bubbleOf], a line without a bubble between two of the same one in it too: one
-     * that touches the outline on both sides is not found there.
-     */
-    private fun withLinesBetween(
-        boxes: List<TextBox>,
-        bubbleOf: List<Int?>,
-    ): List<Int?> = bubbleOf.mapIndexed { i, own ->
-        fun bubblesNext(gapTo: (TextBox) -> Int) = boxes.indices.filter { j ->
-            val size = min(boxes[i].height, boxes[j].height)
-            j != i && bubbleOf[j] != null && gapTo(boxes[j]) in -size / 3..size &&
-                max(boxes[i].height, boxes[j].height) < 1.6 * size &&
-                across(boxes[i], boxes[j]) > 0.7 * min(boxes[i].width, boxes[j].width)
-        }.map { bubbleOf[it] }.toSet()
-        own
-            ?: bubblesNext {
-                boxes[i].top - it.bottom
-            }.intersect(bubblesNext { it.top - boxes[i].bottom }).singleOrNull()
     }
 
     /**
@@ -768,6 +753,9 @@ object OcrLayout {
     const val CROP_SIDE_PADDING = 0.55f
     const val CROP_VERTICAL_PADDING = 0.12f
     private const val MIN_CROP_PADDING_PX = 3f
+
+    /** A page taller than this many pixels has lettering twice as large as it takes to read it. */
+    private const val MAX_FULL_HEIGHT = 3000
 
     /** A reason to skip a block, see [SelectionLayout.drawn]. */
     const val INK_OF_THE_DRAWING = "ink of the drawing"

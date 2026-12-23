@@ -271,4 +271,34 @@ class BubbleDetectorTest {
         Luma.of(0xFF000000.toInt()) shouldBe 0
         Luma.of(0xFF808080.toInt()) shouldBe 128
     }
+
+    @Test
+    fun `a shape that lies in another is the same bubble found again`() {
+        fun shape(left: Int, top: Int, right: Int, bottom: Int) =
+            BubbleShape(listOf(left, top, right, top, right, bottom, left, bottom), TextBox(left, top, right, bottom))
+        val known = shape(100, 100, 300, 200)
+        BubbleDetector.liesIn(shape(100, 100, 300, 200), known) shouldBe true
+        BubbleDetector.liesIn(shape(150, 120, 250, 180), known) shouldBe true
+        // Round it, beside it, and only partly in it
+        BubbleDetector.liesIn(shape(80, 80, 400, 300), known) shouldBe false
+        BubbleDetector.liesIn(shape(320, 100, 420, 200), known) shouldBe false
+        BubbleDetector.liesIn(shape(260, 100, 360, 200), known) shouldBe false
+    }
+
+    @Test
+    fun `a line without a bubble between two of one is in it`() {
+        val lines = listOf(TextBox(10, 0, 110, 20), TextBox(0, 24, 120, 44), TextBox(10, 48, 110, 68))
+        fun bubbles(vararg bubbleOf: Int?, boxes: List<TextBox> = lines): List<Int?> {
+            val found = arrayOf(*bubbleOf)
+            BubbleDetector.withLinesBetween(boxes, found)
+            return found.toList()
+        }
+        bubbles(0, null, 0) shouldBe listOf(0, 0, 0)
+        // Between two bubbles, under the last line of one, far from the next, and much larger lettering
+        bubbles(0, null, 1) shouldBe listOf(0, null, 1)
+        bubbles(0, 0, null) shouldBe listOf(0, 0, null)
+        bubbles(0, null, 0, boxes = lines.take(2) + TextBox(10, 90, 110, 110)) shouldBe listOf(0, null, 0)
+        val large = listOf(TextBox(10, 0, 110, 20), TextBox(0, 24, 120, 60), TextBox(10, 64, 110, 84))
+        bubbles(0, null, 0, boxes = large) shouldBe listOf(0, null, 0)
+    }
 }

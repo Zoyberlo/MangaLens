@@ -676,6 +676,17 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 - **Status:** the time: fixed, awaiting owner review. The small text: nothing to fix
   without a larger box, which is the owner's call.
 
+### DEF-40 — A letter stays in its bubble, a bubble is found twice, and huge pages are slow (2026-12-23)
+
+- **What:** an "F" grown together with the outline stood before the translation (*wja00* p8);
+  "fine!" was lost, its bubble found a second time for it alone (*wja09* p16); and a page of
+  4320x6102 took 14.6 s on the MI 9. It did not run out of memory there, as it did in a test
+  that read it in one piece with 512 MB.
+- **Fix** (2026-12-23): `decisions.md`, the bubbles ("A letter that touches the outline" and on)
+  and the reading ("A page over 3000 px tall is read at half its size").
+- **Left:** letters that touch halftone or a drawing instead of a clean outline.
+- **Status:** fixed, awaiting owner review.
+
 ### DEF-39 — "MISS AMI" is read "MISS AM I", and rows read right are thrown away (2026-12-23)
 
 - **What:** our own rule for "ASI" took names apart. On 178 more unseen pages of 47 titles rows

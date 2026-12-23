@@ -102,7 +102,7 @@ data class TranslationTrace(
     val version: Int = 1,
     val page: String, val title: String, val engine: String, val language: String,
     val repair: Boolean, val imageWidth: Int, val imageHeight: Int,
-    val selection: List<Int>,          // [left, top, right, bottom], full-image px
+    val selection: List<Int>,          // [left, top, right, bottom], px of imageWidth x imageHeight: half the image's for a page over 3000 px tall
     val readingsVersion: Int? = null,  // added 2026-12-22: LineScores.READINGS_VERSION that read the lines
     val lines: List<TraceLine>,        // box, mlKit, paddle; added 2026-12-22: corners, confidence, second, read, wide, doubtful
     val deduped: List<Int>,
