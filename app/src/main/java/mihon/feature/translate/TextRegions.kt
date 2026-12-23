@@ -16,6 +16,9 @@ class TextRegion(val corners: List<Float>, val score: Float) {
 
     val box: TextBox = boxAround(corners)
 
+    /** The same in a picture that begins [by] pixels further up. */
+    fun movedDown(by: Int) = TextRegion(corners.mapIndexed { index, at -> if (index % 2 == 0) at else at + by }, score)
+
     /** The corners of the letters alone: the model's region goes past them, on every side alike. */
     val textCorners: List<Float> = run {
         val room = AROUND_TEXT * hypot(corners[6] - corners[0], corners[7] - corners[1])

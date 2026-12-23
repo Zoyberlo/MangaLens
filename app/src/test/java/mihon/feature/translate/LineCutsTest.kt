@@ -183,6 +183,33 @@ class LineCutsTest {
     }
 
     @Test
+    fun `a line that leans across two rows goes to both`() {
+        fun level(text: String, left: Int, top: Int, right: Int) = FoundLine(
+            TextBox(left, top, right, top + 20),
+            listOf(left, top, right, top, right, top + 20, left, top + 20).map { it.toFloat() },
+            text,
+        )
+        val upper = level("I GOT", 20, 50, 100)
+        val lower = level("PRINCE,", 185, 75, 275)
+        // From the end of the upper row to the start of the lower one
+        val across = FoundLine(
+            TextBox(105, 48, 180, 97),
+            listOf(106f, 48f, 185f, 73f, 179f, 97f, 100f, 72f),
+            "IN THE",
+            listOf(FoundWord("IN", TextBox(105, 48, 135, 72)), FoundWord("THE", TextBox(142, 70, 180, 97))),
+        )
+        val sorted = LineCuts.uncrossed(listOf(upper, across, lower))
+        sorted.map { it.mlKit } shouldBe listOf("I GOT", "IN", "THE", "PRINCE,")
+        sorted[1].box shouldBe TextBox(105, 50, 135, 70)
+        sorted[2].box shouldBe TextBox(142, 75, 180, 95)
+        // Lettering that leans by itself has no level row at both its ends
+        LineCuts.uncrossed(listOf(upper, across)).map { it.mlKit } shouldBe listOf("I GOT", "IN THE")
+        val leaning = FoundLine(lower.box, listOf(185f, 75f, 275f, 105f, 269f, 125f, 179f, 95f), "PRINCE,")
+        LineCuts.uncrossed(listOf(upper, across, leaning)).map { it.mlKit } shouldBe
+            listOf("I GOT", "IN THE", "PRINCE,")
+    }
+
+    @Test
     fun `half a row is no other text's line`() {
         // ML Kit made two lines of the row above, "IF YOU GO DOWN | TO"
         val across = line(75, "THE" to 20..60, "VALLEY" to 70..150, "BOTTOM" to 160..240)

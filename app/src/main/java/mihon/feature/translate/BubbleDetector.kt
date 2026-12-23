@@ -133,7 +133,12 @@ object BubbleDetector {
      */
     const val VERSION = 7
 
-    fun detect(luma: Luma, lines: List<TextBox>): PageInk = analyze(luma, lines).ink
+    /**
+     * [isWanted]: the lines, by index, whose bubbles somebody asks for. The second,
+     * slower search leaves the others out; they still count as text.
+     */
+    fun detect(luma: Luma, lines: List<TextBox>, isWanted: (Int) -> Boolean = { true }): PageInk =
+        analyze(luma, lines, isWanted).ink
 
     /** Tuning notes, `BubblePagesTest` only. */
     internal var debug: ((String) -> Unit)? = null
@@ -143,7 +148,7 @@ object BubbleDetector {
 
     internal class Analysis(val ink: PageInk, val fills: List<LineFill?>, val lightShare: List<Double?>)
 
-    internal fun analyze(luma: Luma, lines: List<TextBox>): Analysis {
+    internal fun analyze(luma: Luma, lines: List<TextBox>, isWanted: (Int) -> Boolean = { true }): Analysis {
         val size = luma.width * luma.height
         // 1 inside a line box: the ring around a line skips its neighbours' letters
         val covered = ByteArray(size)
@@ -252,7 +257,7 @@ object BubbleDetector {
             }
         }
         val blocks = groupsOf(free, lines) { a, b -> (a to b) !in ink }
-        for (found in BubbleSearch.find(luma, lines, free, blocks, debug)) {
+        for (found in BubbleSearch.find(luma, lines, free.filter(isWanted), blocks, debug)) {
             val inside = found.lines.filter { bubbleOf[it] == null }
             if (inside.isEmpty()) continue
             inside.forEach { bubbleOf[it] = bubbles.size }

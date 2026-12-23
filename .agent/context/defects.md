@@ -675,6 +675,17 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 - **Status:** the time: fixed, awaiting owner review. The small text: nothing to fix
   without a larger box, which is the owner's call.
 
+### DEF-36 — Text on long strips is not found, and a page's 25th text is dropped (2026-12-23)
+
+- **What:** on 103 strips some 25 texts had no translation, whole bubbles among them:
+  the second finder was off there. On a manhua page with 27 texts the last three were
+  dropped by the limit of 24. A line leaning across two rows was read as nonsense, and
+  scraps at a band's edge were said twice.
+- **Fix** (2026-12-23): `decisions.md`, "It looks at 400 px of width" under the second
+  finder, "What is off the selection is not read", "60 blocks a selection".
+- **Left:** Korean lettering in a row, which ML Kit itself reads as "OF OF".
+- **Status:** fixed, awaiting owner review.
+
 ### DEF-35 — Texts side by side are mixed, sentences are cut in two (2026-12-23)
 
 - **What:** on 139 unseen pages of the 12 titles eight blocks mixed two texts that stand

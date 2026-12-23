@@ -87,6 +87,30 @@ a line makes ML Kit see half-words; without the filter afterwards, a padded regi
 would pull in neighbouring bubbles.
 **Don't:** Drop either half — they only work as a pair.
 
+## What is off the selection is not read
+
+**What** (2026-12-23, `SelectionReach`): in the padding round a selection only those lines
+are read that may belong to a block it touches: from a line in the selection to any
+within two and a half line heights above or below it, or beside it, and so on. The others keep
+ML Kit's reading. The second, slower bubble search leaves them out too.
+**Why:** "Translate whole screen" in a long strip selects the screen, and 35% above and
+below is read with it. On 485 screens of 107 strips that is 28% of all lines, whose blocks are
+then dropped as outside the selection.
+**The lines stay in the list,** unread, for the bubbles and the layout to see all that is
+there. So the blocks shown are the same to the pixel on all 485 screens. **Don't** drop them:
+their letters would count as ink, and a bubble they share with a line on the screen
+would keep them as a drawing.
+**2.5 line heights,** as the layout joins rows of one bubble up to 2.2 apart.
+
+## 60 blocks a selection, not 24
+
+**What** (2026-12-23): `OcrLayout.MAX_BLOCKS_PER_SELECTION` was 24. A manhua page with 27
+texts lost three of them, without a word to the user.
+**Why it was 24:** each block was a request of its own to Google then. They go in
+batches now, so 60 cost a request or two more. The cap stays against a page of noise.
+**Price:** when Google fails, each block is asked of Lingva and MyMemory alone, and more
+of them take longer.
+
 ## Adjacent OCR lines are grouped before translating, line to line
 
 **What:** `OcrLayout.cluster` (through `layOut`) groups the recognized lines
@@ -324,13 +348,23 @@ effects for words. The tiny official one adds 15 at half the time.
 - **Nothing is enlarged for it** (`RegionReader`). Scaled up to 1280 px of height, a
   few lines selected by hand took 0.9 s, as long as a page, and found nothing more;
   now 0.1 s.
-- **It is not asked about long strips** (`RegionReader.helpsOn`: an image over twice as
-  high as wide). Tried twice. Whole, scaled like a page, it adds one line on 36
-  strips, a shout in big outlined letters ("HEY!" on yzh21-p008); cut into pieces it
-  also took two Korean sound effects for "of". A strip has few lines, so their reading
-  is likely over first and waits for it. MI 9, median of 6: small pieces 0.55 → 1.0 s,
-  larger ones 1.0 → 1.5, long strips 3.9 → 4.7 and 3.6 → 5.7. If strips ever need it,
-  ask it only where a bubble or a shout has no line in it.
+- **On long strips it looks at 400 px of width** (2026-12-23, `RegionReader.STRIP_WIDTH`; an
+  image over twice as high as wide). It was left off there after 36 strips, where it
+  added one line; on 103 it adds some 25 texts ML Kit misses, among them whole bubbles
+  ("HOW DO YOU FEEL?", "HEY!", "PHEW") and English sound effects, as pages have them
+  translated already. (Counted on whole strips on the PC. On the phone's screens ML Kit
+  finds some of these by itself, "HOW DO YOU FEEL?" among them.) Of 320, 400, 480 px and full size 400 finds the most text and the
+  least that is none, at a quarter of the time of full size. The scale is the strip's,
+  whatever piece of it is read, and only the selection and a tenth of its height above
+  and below are looked at. A strip cut into slices is no strip to it, but pages.
+- **"of", "or", "oh" and "you" alone are Korean** (`RowSearch.isOtherScript`): so both
+  recognizers read a circle with a stroke or two. Not taken from the finder where no line
+  is above or below and no mark follows. **Don't** go by the number of letters instead:
+  that lost "HI" and "TAP" on pages.
+- **It is paid for by what is no longer read** ("What is off the selection is not read").
+  MI 9, a debug build, median of six, before and after: a screen
+  with 17 lines 1.46 → 1.68 s (the selection is nearly the whole strip, so nothing is
+  spared), one with 9 lines 1.33 → 1.06 s, an ordinary page 2.08 → 2.10 s.
 - **How much of a leaning region lies under known lines is measured by their shapes,**
   not their boxes (`RowSearch.shareUnder`): the boxes of the lines above and below a
   leaning row cover all of it, and it was never read.
@@ -816,9 +850,17 @@ askew.
   letters there, and one of them is a common word that looks like the number, the word
   is taken. A number that a second reader has as well stays. 188 of the set's 191
   blocks are read right with it (187 before), and no other line changes.
-- **Two dots are three** (`OcrText.withWholeEllipses`, on a block's text): the
+- **A line that leans across two rows is parted** (2026-12-23, `LineCuts.uncrossed`): on
+  one page ML Kit made one of the end of a row and the start of the next, and it read "THE
+  CROWLVED WITH". Its words go to the rows they stand in, when a level line stands in the
+  row it begins in and another in that where it ends. It acts on one line of 382 pages.
+- **A scrap inside the whole line's box is that line** (`OcrLayout.isSameLine`), from three
+  letters on: a band's edge left "STU" beside "STUFF LIKE THIS.".
+- **Two dots are three** (`OcrText.mended`, on a block's text): the
   recognizers run close dots together, in about one ellipsis of four. Nothing else
   on these pages is written with two.
+- **"OCLOCK" is "O'CLOCK"** (`OcrText.mended`): no recognizer sees that apostrophe, and there
+  is no such word.
 - **"SO", "IF", "IS", "OF", "OR" and "AS" get small letters in text that isn't
   shouted** (`EnglishText.withoutStrayCapitals`): their letters look alike in both
   cases. Longer words stay, as they may be stressed ("it is MINE").

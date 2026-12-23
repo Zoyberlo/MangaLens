@@ -44,7 +44,7 @@ class RegionPagesTest {
                 image.width,
                 image.height,
             )
-            if (!RegionReader.helpsOn(page.width, page.height)) continue
+            if (RegionReader.stripWidth(page.width, page.height) != null) continue
             val started = System.nanoTime()
             val regions = reader.find(page)
             val took = (System.nanoTime() - started) / 1_000_000

@@ -40,7 +40,7 @@ class RereadPagesTest {
 
     /** The second finder's regions on [page], in what the app would read of it for [selection]. */
     private fun regionsOf(page: Pixels, selection: TextBox = TextBox(0, 0, page.width, page.height)): List<TextRegion> {
-        if (!RegionReader.helpsOn(page.width, page.height)) return emptyList()
+        val strip = RegionReader.stripWidth(page.width, page.height)
         val across = maxOf((selection.width * 0.35).toInt(), 48)
         val down = maxOf((selection.height * 0.35).toInt(), 48)
         val area = TextBox(
@@ -49,7 +49,7 @@ class RereadPagesTest {
             (selection.right + across).coerceAtMost(page.width),
             (selection.bottom + down).coerceAtMost(page.height),
         )
-        return detector.find(page.crop(area)).map { region ->
+        return detector.find(page.crop(area), strip).map { region ->
             TextRegion(
                 region.corners.mapIndexed { i, at -> at + if (i % 2 == 0) area.left else area.top },
                 region.score,
@@ -90,7 +90,7 @@ class RereadPagesTest {
             val read = reader.read(
                 page,
                 found.map { FoundLine(it.box.toTextBox(), it.corners, it.mlKit.orEmpty()) },
-                { regionsOf(page, trace.selection.toTextBox()) },
+                regions = { regionsOf(page, trace.selection.toTextBox()) },
             )
             read.lines.filter { it.found == null }.forEach { line ->
                 val by = if (line.region == null) "from ink" else "by the detector"

@@ -42,6 +42,17 @@ class OcrLayoutTest {
         }
 
         @Test
+        fun `a scrap inside the whole line is that line, however short`() {
+            val whole = at("LIKE THIS. STUFF", 0, 200)
+            OcrLayout.dedupeIndices(listOf(whole, at("STU", 150, 198))) shouldBe listOf(0)
+            OcrLayout.dedupeIndices(listOf(at("STU", 150, 202), whole)) shouldBe listOf(1)
+            // Past its end, of other letters, and too few to tell
+            OcrLayout.dedupeIndices(listOf(whole, at("STU", 170, 220))) shouldBe listOf(0, 1)
+            OcrLayout.dedupeIndices(listOf(whole, at("BAM", 150, 198))) shouldBe listOf(0, 1)
+            OcrLayout.dedupeIndices(listOf(whole, at("ST", 150, 198))) shouldBe listOf(0, 1)
+        }
+
+        @Test
         fun `lines that only lean over each other are two`() {
             OcrLayout.dedupeIndices(listOf(at("STAGGER", 0, 200), at("SHOWS", 20, 200))) shouldBe listOf(0, 1)
             // Too little of the other to be the same

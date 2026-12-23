@@ -449,8 +449,15 @@ class OcrTextTest {
 
         @Test
         fun `two dots are an ellipsis read short`() {
-            OcrText.withWholeEllipses("..BUT WHY.. WAIT.") shouldBe "...BUT WHY... WAIT."
-            OcrText.withWholeEllipses("WELL... NO.... ") shouldBe "WELL... NO.... "
+            OcrText.mended("..BUT WHY.. WAIT.") shouldBe "...BUT WHY... WAIT."
+            OcrText.mended("WELL... NO.... ") shouldBe "WELL... NO.... "
+        }
+
+        @Test
+        fun `the hour has its apostrophe`() {
+            OcrText.mended("AT EIGHT OCLOCK!") shouldBe "AT EIGHT O'CLOCK!"
+            OcrText.mended("two oclock") shouldBe "two o'clock"
+            listOf("O'CLOCK", "O’CLOCK", "A CLOCK", "COCLOCKS").forEach { OcrText.mended(it) shouldBe it }
         }
 
         @Test

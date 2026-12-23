@@ -8,7 +8,7 @@
   "imageWidth": 1680,
   "imageHeight": 1200,
   "selection": [0,0,1680,1200],
-  "readingsVersion": 11,
+  "readingsVersion": 12,
   "lines": [
     {"box":[391,52,584,100],"mlKit":"ALL OF IT,","paddle":"ALL OF IT,","confidence":0.97912514,"read":"ALL OF IT,"},
     {"box":[196,210,465,258],"mlKit":"I ABANDONED","paddle":"I ABANDONED","confidence":0.9979155,"read":"I ABANDONED"},

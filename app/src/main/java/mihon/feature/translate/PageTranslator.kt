@@ -222,7 +222,7 @@ class PageTranslator(
             val engine = primaryEngineFor(from)
             val perBand = bands.map { band ->
                 val rect = android.graphics.Rect(band.left, band.top, band.right, band.bottom)
-                recognizeBand(image, rect, engine, from)
+                recognizeBand(image, rect, clamped, engine, from)
             }
             val blocks = perBand.flatMap { it.blocks }
             val language = perBand.firstOrNull { it.blocks.isNotEmpty() }?.language ?: from
@@ -241,12 +241,12 @@ class PageTranslator(
         }
 
         val lineBoxes = recognized.map { it.bounds.asTextBox() }
-        val seen = if (bubbles) findBubbles(image, padded, lineBoxes) else null
+        val selection = clamped.asTextBox()
+        val seen = if (bubbles) findBubbles(image, padded, lineBoxes, SelectionReach(selection, lineBoxes)) else null
         val ink = seen?.ink ?: PageInk.NONE
 
         // Dedupe, group by bubble, then filter by the selection: the order
         // matters, see OcrLayout.layOut
-        val selection = clamped.asTextBox()
         val items = recognized.map {
             TextItem(
                 it.text,
@@ -408,6 +408,7 @@ class PageTranslator(
         image: PageImage,
         region: android.graphics.Rect,
         lines: List<TextBox>,
+        reach: SelectionReach,
     ): SeenRegion? {
         if (lines.isEmpty()) return null
         val started = System.nanoTime()
@@ -426,7 +427,7 @@ class PageTranslator(
                 bitmap.getPixels(row, 0, width, 0, y, width, 1)
             }
             val read = System.nanoTime()
-            val ink = BubbleDetector.detect(luma, lines)
+            val ink = BubbleDetector.detect(luma, lines, reach::contains)
             val filled = System.nanoTime()
             val grounds = ink.bubbles.mapIndexed { index, bubble ->
                 BubbleGround.of(bubble, lines.filterIndexed { line, _ -> ink.bubble(line) == index }) { x, y ->
@@ -592,11 +593,12 @@ class PageTranslator(
 
     /**
      * Decodes one band, upscales it and recognizes it, returning blocks in
-     * **full-image** coordinates.
+     * **full-image** coordinates, in which the [selection] is too.
      */
     private suspend fun recognizeBand(
         image: PageImage,
         band: android.graphics.Rect,
+        selection: android.graphics.Rect,
         engine: OcrEngine,
         language: TranslationSourceLanguage,
     ): RecognitionResult {
@@ -614,7 +616,8 @@ class PageTranslator(
                     decoded,
                     upscale,
                     language,
-                    withDetector = RegionReader.helpsOn(image.width, image.height),
+                    selection = android.graphics.Rect(selection).apply { offset(-band.left, -band.top) }.asTextBox(),
+                    stripWidth = RegionReader.stripWidth(image.width, image.height),
                 )
                 else -> {
                     val read = cloudRecognizer.recognize(engine, bitmap, language)
@@ -664,7 +667,9 @@ class PageTranslator(
      * The layout ML Kit produces is accurate even on lettering it cannot read,
      * so only the reading is replaced. Detection runs on the enlarged
      * [detection] bitmap, but the lines are cut out of the untouched [source],
-     * so the models read the lettering at the page's own resolution.
+     * so the models read the lettering at the page's own resolution. What is far
+     * from the [selection], in the same pixels, is not read. [stripWidth]: when
+     * this is a piece of a long strip.
      *
      * Only for English ([primaryEngineFor]): both models are.
      */
@@ -673,14 +678,14 @@ class PageTranslator(
         source: android.graphics.Bitmap,
         upscale: Float,
         language: TranslationSourceLanguage,
-        withDetector: Boolean,
+        selection: TextBox,
+        stripWidth: Int?,
     ): RecognitionResult = coroutineScope {
         val began = System.nanoTime()
         val page = source.toPixels()
         fun sinceBegan() = (System.nanoTime() - began) / 1_000_000
         val regions = async(Dispatchers.Default) {
-            if (!withDetector) return@async emptyList()
-            detector.find(page).also {
+            detector.find(page, stripWidth, selection).also {
                 logcat(LogPriority.DEBUG) { "Detector: ${it.size} regions after ${sinceBegan()} ms" }
             }
         }
@@ -693,6 +698,7 @@ class PageTranslator(
         val read = lineReader.read(
             page,
             found.map { FoundLine(it.bounds.asTextBox(), it.corners, it.text, it.words) },
+            selection,
             // Not waited for before the first look at the lines, which takes longer
             { runBlocking { regions.await() } },
         )

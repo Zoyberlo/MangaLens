@@ -208,9 +208,15 @@ object OcrText {
         RegexOption.IGNORE_CASE,
     )
 
-    /** [text] with "..." where two dots were read: the recognizers run close dots together. */
-    fun withWholeEllipses(text: String): String = TWO_DOTS.replace(text, "...")
+    /**
+     * [text] without two slips no recognizer is above, whatever the words are: "..."
+     * where two dots were read, as they run close ones together, and "O'CLOCK" without
+     * its apostrophe.
+     */
+    fun mended(text: String): String =
+        OCLOCK.replace(TWO_DOTS.replace(text, "...")) { "${it.groupValues[1]}'${it.groupValues[2]}" }
 
+    private val OCLOCK = Regex("""\b(o)(clock)\b""", RegexOption.IGNORE_CASE)
     private val TWO_DOTS = Regex("""(?<!\.)\.\.(?!\.)""")
 
     /** A line at least this many times taller than wide is set on its side. */

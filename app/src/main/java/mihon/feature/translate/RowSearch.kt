@@ -50,7 +50,7 @@ class CropReading(val text: String, val first: LineReading?, val second: LineRea
  * has letter-like ink as well.
  *
  * [read] has the first recognizer read each piece, and does what the [Look] at
- * that says.
+ * that says. Only what [reach] has is looked at.
  *
  * Android-free; `RereadPagesTest` holds it to 85 pages.
  */
@@ -58,9 +58,11 @@ class RowSearch(
     private val grey: Luma,
     private val ink: MissedInk,
     private val costs: WordCosts,
-    private val regions: List<TextRegion> = emptyList(),
+    regions: List<TextRegion> = emptyList(),
+    private val reach: SelectionReach = SelectionReach(selection = null, emptyList()),
     private val read: (List<RowCrop>, look: (LineReading?) -> Look) -> List<CropReading?>,
 ) {
+    private val regions = regions.filter { reach.reaches(it.textBox) }
     private val tried = HashSet<List<Int>>()
 
     /** The [regions] that have no line among [lines] and read as text, as lines of their own. */
@@ -81,7 +83,8 @@ class RowSearch(
                 else -> endOfBrokenWord(box, reading.text, lines)
             }
             val letters = region.textBox.within(grey.right, grey.bottom) ?: return@mapNotNull null
-            text?.let { ReadLine(letters, it, found = null, reading!!.first, reading.second, region) }
+            text?.takeUnless { isOtherScript(it, letters, lines) }
+                ?.let { ReadLine(letters, it, found = null, reading!!.first, reading.second, region) }
         }
     }
 
@@ -114,7 +117,7 @@ class RowSearch(
         repeat(MAX_ROUNDS) {
             val rows = ink.find(all.map { it.box }).rows
                 .sortedWith(compareBy({ it.box.top }, { it.box.left }))
-                .filter { row -> tried.add(listOf(row.box.left / 4, row.box.top / 4)) }
+                .filter { row -> tried.add(listOf(row.box.left / 4, row.box.top / 4)) && reach.reaches(row.box) }
             var isChanged = false
             for ((row, reading) in rows.zip(read(rows.map { RowCrop(it.box, SIDE_ROOM) }, ::lookAt))) {
                 if (reading == null || all.any { it.found == null && it.box.isOver(row.box) }) continue
@@ -233,7 +236,7 @@ class RowSearch(
     fun withWholeRows(lines: List<ReadLine>): List<ReadLine> {
         val all = lines.toMutableList()
         for (line in lines) {
-            if (line !in all) continue
+            if (line !in all || !reach.reaches(line.box)) continue
             val others = all - line
             val band = bandOf(line.box, others.map { it.box }) ?: continue
             val region = regionOf(line.box)
@@ -372,12 +375,21 @@ class RowSearch(
     }
 
     /** Whether there is a line right above [box] and one right below: then it may be a row of one letter. */
-    private fun isBetweenLines(box: TextBox, lines: List<ReadLine>): Boolean {
-        fun isNext(line: TextBox, gap: Int) = gap > -0.5 * line.height && gap < 1.2 * line.height &&
-            across(line, box) > 0.5 * box.width && box.height < 1.8 * line.height
-        return lines.any { isNext(it.box, gap = box.top - it.box.bottom) } &&
-            lines.any { isNext(it.box, gap = it.box.top - box.bottom) }
-    }
+    private fun isBetweenLines(box: TextBox, lines: List<ReadLine>): Boolean =
+        lines.any { isNext(box, it.box, gap = box.top - it.box.bottom) } &&
+            lines.any { isNext(box, it.box, gap = it.box.top - box.bottom) }
+
+    private fun isNext(box: TextBox, line: TextBox, gap: Int) = gap > -0.5 * line.height && gap < 1.2 * line.height &&
+        across(line, box) > 0.5 * box.width && box.height < 1.8 * line.height
+
+    /**
+     * Whether [text] in [box] is a Korean sound effect: a circle and a stroke or two,
+     * "of" or "you" to both recognizers. So are such words in English, but not with no
+     * line above or below and no mark after them.
+     */
+    private fun isOtherScript(text: String, box: TextBox, lines: List<ReadLine>): Boolean =
+        plain(text) in LIKE_KOREAN && !OcrText.endsSentence(text) &&
+            lines.none { isNext(box, it.box, box.top - it.box.bottom) || isNext(box, it.box, it.box.top - box.bottom) }
 
     private fun plain(text: String) = text.filter(Char::isLetterOrDigit).lowercase()
 
@@ -416,6 +428,9 @@ class RowSearch(
         // The second finder's regions reach past their text on every side already
         private const val REGION_SIDE_ROOM = 0.15f
         private const val REGION_ROOM_ABOVE = 0.02f
+
+        /** What the finder brought of Korean lettering on 103 strips. */
+        private val LIKE_KOREAN = setOf("of", "or", "oh", "you")
 
         /** How much of a region may lie under lines, and how tall for its width it may be, to be a row of its own. */
         private const val MAX_COVERED = 0.3

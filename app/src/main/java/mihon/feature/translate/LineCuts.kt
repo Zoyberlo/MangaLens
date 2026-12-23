@@ -1,6 +1,7 @@
 package mihon.feature.translate
 
 import kotlin.math.abs
+import kotlin.math.hypot
 
 /** A word of a line, as ML Kit boxed it. */
 class FoundWord(val text: String, val box: TextBox)
@@ -41,6 +42,54 @@ internal object LineCuts {
             line.part(gap.word, gap.to, line.box.right, middle..line.columns.last),
         )
     }
+
+    /**
+     * [lines] without any that ML Kit began in one row of level text and ended in the
+     * next, leaning across both: "I GOT INVO|LVED WITH". Its words go to the rows they
+     * stand in. A line of either row must be there to show them.
+     */
+    fun uncrossed(lines: List<FoundLine>): List<FoundLine> = lines.flatMap { line ->
+        rowsUnder(line, lines)
+            ?: listOf(line)
+    }
+
+    private fun rowsUnder(line: FoundLine, lines: List<FoundLine>): List<FoundLine>? {
+        val corners = line.corners ?: return null
+        if (line.words.size < 2) return null
+        val size = hypot(corners[6] - corners[0], corners[7] - corners[1])
+        val begin = (corners[1] + corners[7]) / 2
+        val end = (corners[3] + corners[5]) / 2
+        if (abs(begin - end) < BETWEEN_ROWS * size || line.box.width < MIN_CROSSING * size) return null
+
+        fun middle(box: TextBox) = (box.top + box.bottom) / 2f
+        val rows = lines.filter { other ->
+            other !== line && other.isLevel() && other.box.height > 0.5 * size && other.box.height < 1.5 * size &&
+                other.box.left < line.box.right + size && other.box.right > line.box.left - size
+        }.map { it.box }
+        fun rowAt(height: Float, notAt: Float) = rows.firstOrNull {
+            abs(middle(it) - height) < IN_ROW * size && abs(middle(it) - notAt) > BETWEEN_ROWS * size
+        }
+        val first = rowAt(begin, notAt = end) ?: return null
+        val last = rowAt(end, notAt = begin) ?: return null
+
+        val (ofFirst, ofLast) = line.words.partition {
+            abs(middle(it.box) - middle(first)) < abs(middle(it.box) - middle(last))
+        }
+        return listOf(first to ofFirst, last to ofLast).filter { (_, words) ->
+            words.isNotEmpty()
+        }.map { (row, words) ->
+            // The boxes of its words are as high as the line leans
+            val level = words.map { FoundWord(it.text, TextBox(it.box.left, row.top, it.box.right, row.bottom)) }
+            FoundLine(
+                box = level.map { it.box }.reduce(TextBox::union),
+                corners = null,
+                mlKit = level.joinToString(" ") { it.text },
+                words = level,
+            )
+        }
+    }
+
+    private fun FoundLine.isLevel() = corners?.let { abs(it[3] - it[1]) < LEVEL * (it[2] - it[0]) } == true
 
     /** Between [word] and the next one, from [from] to [to] across the page. */
     private class Gap(val word: Int, val from: Int, val to: Int)
@@ -211,6 +260,13 @@ internal object LineCuts {
 
     /** Of a line's width. */
     private const val AS_WIDE = 0.7
+
+    // A line across two rows, in its heights: how far apart the rows are, how near its end is to its row, how long
+    // it is; and how much a level one may rise
+    private const val BETWEEN_ROWS = 0.6
+    private const val IN_ROW = 0.35
+    private const val MIN_CROSSING = 2.5
+    private const val LEVEL = 0.1
 
     // In line heights
     private const val MIN_GAP = 0.7

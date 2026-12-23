@@ -166,7 +166,7 @@ object OcrLayout {
             .map { members ->
                 Cluster(
                     members = members,
-                    text = OcrText.withWholeEllipses(members.joinToString(separator) { items[it].text }),
+                    text = OcrText.mended(members.joinToString(separator) { items[it].text }),
                     box = members.map { items[it].box }.reduce(TextBox::union),
                 )
             }
@@ -577,10 +577,19 @@ object OcrLayout {
     /** One line read twice, the second time perhaps only in part: "ESE ARROWS WAS" and "THESE ARROWS WAS". */
     private fun isSameLine(a: TextItem, b: TextItem): Boolean {
         if (overlapRatio(a.box, b.box) <= DUPLICATE_OVERLAP) return false
-        val (short, long) = listOf(lettersOf(a.text), lettersOf(b.text)).sortedBy { it.length }
+        val (inner, outer) = listOf(a, b).sortedBy { lettersOf(it.text).length }
+        val short = lettersOf(inner.text)
+        val long = lettersOf(outer.text)
         if (short == long) return short.isNotEmpty() || a.text.equals(b.text, ignoreCase = true)
-        return short.length >= 3 && short.length >= DUPLICATE_SHARE * long.length && short in long
+        if (short.length < 3 || short !in long) return false
+        // Inside the whole line's box any scrap of it is that line: one off a band's edge may be short
+        return short.length >= DUPLICATE_SHARE * long.length || holds(outer.box, inner.box)
     }
+
+    /** Whether [inner] lies in [outer], but for a pixel or two. */
+    private fun holds(outer: TextBox, inner: TextBox) =
+        inner.left >= outer.left - EDGE_PX && inner.right <= outer.right + EDGE_PX &&
+            inner.top >= outer.top - EDGE_PX && inner.bottom <= outer.bottom + EDGE_PX
 
     private fun lettersOf(text: String) = text.filter(Char::isLetterOrDigit).lowercase()
 
@@ -597,7 +606,7 @@ object OcrLayout {
     }
 
     /** Blocks translated per selection at most; the rest are dropped as "over the block limit". */
-    const val MAX_BLOCKS_PER_SELECTION = 24
+    const val MAX_BLOCKS_PER_SELECTION = 60
 
     /**
      * The whole pure step between recognition and translation: drop band
@@ -668,6 +677,7 @@ object OcrLayout {
     }
 
     private const val DUPLICATE_OVERLAP = 0.5f
+    private const val EDGE_PX = 2
     private const val DUPLICATE_SHARE = 0.6
 
     // Half of the smaller box: a repeat selection never lands pixel-perfect,

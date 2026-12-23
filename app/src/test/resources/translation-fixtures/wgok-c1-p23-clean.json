@@ -8,7 +8,7 @@
   "imageWidth": 830,
   "imageHeight": 1300,
   "selection": [0,0,830,1300],
-  "readingsVersion": 11,
+  "readingsVersion": 12,
   "lines": [
     {"box":[68,82,416,104],"mlKit":"THE WORLD GOD ONLY KNOWS I","paddle":"THE WORLD GOD ONLY KNOWS 1","confidence":0.9938933,"second":"THE WORLD GOD ONLY KNOWS 1","read":"THE WORLD GOD ONLY KNOWS 1"},
     {"box":[140,276,194,289],"mlKit":"LET US","paddle":"Let uS","confidence":0.82769424,"read":"LET US"},

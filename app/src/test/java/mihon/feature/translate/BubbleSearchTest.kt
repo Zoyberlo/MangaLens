@@ -44,6 +44,8 @@ class BubbleSearchTest {
         val box = found[0].shape.box
         (box.left in 118..128 && box.right in 272..282) shouldBe true
         BubbleDetector.detect(open, lines).bubbleOf shouldBe listOf(0, 0)
+        // Not searched for lines nobody asks about
+        BubbleDetector.detect(open, lines) { false }.bubbleOf shouldBe listOf(null, null)
     }
 
     @Test

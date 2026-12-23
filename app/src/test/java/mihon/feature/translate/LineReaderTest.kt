@@ -39,6 +39,26 @@ class LineReaderTest {
     }
 
     @Test
+    fun `what the selection does not reach keeps ML Kit's reading`() {
+        val lines = listOf("NEAR", "NEXT", "FAR").zip(listOf(20, 45, 150)).map { (text, top) ->
+            line(TextBox(50, top, 130, top + 20), text)
+        }
+        val asked = mutableListOf<Int>()
+        val reader = LineReader(
+            RegressionSet.costs,
+            first = { crops -> crops.map { null }.also { asked += crops.size } },
+            second = { crops -> crops.map { null } },
+        )
+        val page = Pixels(IntArray(400 * 200) { -1 }, 400, 200)
+        fun read(selection: TextBox?) = reader.read(page, lines, selection).lines.map { it.text }
+        read(TextBox(0, 0, 400, 40)) shouldBe listOf("NEAR", "NEXT", "FAR")
+        asked.first() shouldBe 2
+        asked.clear()
+        read(selection = null) shouldBe listOf("NEAR", "NEXT", "FAR")
+        asked.first() shouldBe 3
+    }
+
+    @Test
     fun `which way a line runs`() {
         LineReader.angleOf(listOf(0f, 0f, 100f, 0f, 100f, 20f, 0f, 20f)) shouldBe 0f
         // From the foot of a column up

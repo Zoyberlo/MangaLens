@@ -92,10 +92,19 @@ class LineReader(
     /**
      * Reads the lines [found] on [page], in whose pixels their boxes and the
      * second finder's [regions] are; those are asked for once the lines are read.
+     * With a [selection], what is too far from it to be of a block it touches is
+     * not read: such lines keep ML Kit's reading, for the bubbles and the layout to
+     * know them.
      */
-    fun read(page: Pixels, found: List<FoundLine>, regions: () -> List<TextRegion> = { emptyList() }): Result {
+    fun read(
+        page: Pixels,
+        found: List<FoundLine>,
+        selection: TextBox? = null,
+        regions: () -> List<TextRegion> = { emptyList() },
+    ): Result {
         val grey by lazy { Luma.of(page) }
-        val lines = joinHalves(LineCuts.cut(found) { grey })
+        val lines = joinHalves(LineCuts.cut(LineCuts.uncrossed(found)) { grey })
+        val reach = SelectionReach(selection, lines.map { it.box })
         val times = StringBuilder()
         fun <T> timed(what: String, block: () -> T): T {
             val started = System.nanoTime()
@@ -105,6 +114,7 @@ class LineReader(
         val leans = lines.map { line -> line.corners?.takeIf { abs(angleOf(it)) >= MIN_ANGLE } }
         val crops = timed("crops") {
             lines.mapIndexed { index, line ->
+                if (index !in reach) return@mapIndexed null
                 leans[index]?.let(page::straightened)
                     ?: OcrLayout.lineCrop(line.box, page.width, page.height)?.let(line::withinOwn)?.let(page::crop)
             }
@@ -141,7 +151,7 @@ class LineReader(
         }
         // Those with letters missing are read once more anyway: the second reader gets them only then
         val toWiden = widened.filter { (index, box) ->
-            leans[index] == null && growthOf(lines[index].box, box) > MIN_GROWTH
+            index in reach && leans[index] == null && growthOf(lines[index].box, box) > MIN_GROWTH
         }
         val whole = lines.indices.map { read(it, second = null) }.toMutableList()
         timed("second") { readTwice(doubtful - toWiden.keys) }.forEach { (index, line) -> whole[index] = line }
@@ -151,7 +161,7 @@ class LineReader(
             readTwice(doubtful.filter { it in toWiden && it !in wider }) + wider
         }.forEach { (index, line) -> whole[index] = line }
 
-        val rows = RowSearch(grey, ink, costs, timed("waiting", regions)) { crops, look ->
+        val rows = RowSearch(grey, ink, costs, timed("waiting", regions), reach) { crops, look ->
             readCrops(page, crops, look = look).also { readTwice += it.count { reading -> reading?.second != null } }
         }
         val withRegions = timed("regions") { whole + rows.linesOfRegions(whole) }

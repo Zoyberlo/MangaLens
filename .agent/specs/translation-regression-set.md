@@ -92,7 +92,7 @@ fun layOut(lines: List<TextItem>, language: TranslationSourceLanguage, selection
 fun cluster(items: List<TextItem>, language: TranslationSourceLanguage): List<Cluster> // merge() = cluster().map
 fun dedupeIndices(items: List<TextItem>): List<Int>
 fun skipReason(item: TextItem, selection: TextBox): String? // outside / no letters
-const val MAX_BLOCKS_PER_SELECTION = 24
+const val MAX_BLOCKS_PER_SELECTION = 60  // 24 until 2026-12-23
 
 // OcrText: the echo rule, shared by PageTranslator and the replay
 fun echoDropReason(source: String, translation: String, confident: Boolean): String?

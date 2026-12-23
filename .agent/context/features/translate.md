@@ -629,7 +629,9 @@ The default engine, *On-device (PaddleOCR)*, reads each line up to three times:
 
 1. ML Kit finds the lines (`PageTextRecognizer.recognizeLines`): box, corner
    points, its own reading. At the same time PP-OCRv6's small detector looks for
-   lines (`PaddleTextDetector`), to be used in step 5; not on a long strip.
+   lines (`PaddleTextDetector`), to be used in step 5; on a long strip at 400 px of
+   its width, and only in the selection. Lines too far from the selection to belong to
+   a block it touches are not read at all (`SelectionReach`).
 2. A line ML Kit cut in two is joined, and one it ran across two columns or two
    speakers' texts is cut (`LineCuts`, `AxisCut`: by a wide gap, or where each part stands on
    the axis of lines of its own; again after each pass that cut one). Each line is cut out (`OcrLayout.lineCrop`), laid flat along the corners if it

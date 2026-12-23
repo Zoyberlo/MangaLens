@@ -30,8 +30,8 @@ class PaddleTextDetector(private val context: Context) {
     }
 
     /** Where on [page] there are lines of text; empty when the model is unavailable or fails: ML Kit's are enough. */
-    fun find(page: Pixels): List<TextRegion> = try {
-        reader?.find(page)
+    fun find(page: Pixels, stripWidth: Int? = null, selection: TextBox? = null): List<TextRegion> = try {
+        reader?.find(page, stripWidth, selection)
     } catch (e: Throwable) {
         // Out of memory too
         logcat(LogPriority.WARN, e) { "Text detection failed" }

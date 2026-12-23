@@ -72,6 +72,34 @@ class RowSearchTest {
     }
 
     @Test
+    fun `a word that looks like Korean is a sound effect when it stands alone`() {
+        val place = region(100, 106, 160)
+        fun found(text: String, lines: List<ReadLine> = emptyList()) =
+            added(search(letters(100, 106, 4), listOf(place)) { reading(text, 0.95f) }.linesOfRegions(lines))
+        found("OF").shouldBeEmpty()
+        found("YOU").shouldBeEmpty()
+        found("Of-").shouldBeEmpty()
+        // Another word, a mark after it, or a line it goes on from
+        found("TAP") shouldBe listOf("TAP")
+        found("OH...") shouldBe listOf("OH...")
+        found("YOU", listOf(line("THAT HURT", 90, 80, 180))) shouldBe listOf("YOU")
+    }
+
+    @Test
+    fun `a region the selection does not reach is not read`() {
+        val grey = page(letters(100, 106, 4))
+        val reach = SelectionReach(TextBox(0, 0, 400, 50), emptyList())
+        var asked = 0
+        val rows =
+            RowSearch(grey, MissedInk(grey), RegressionSet.costs, listOf(region(100, 106, 160)), reach) { crops, _ ->
+                asked += crops.size
+                crops.map { reading("DROP", 0.95f) }
+            }
+        rows.linesOfRegions(emptyList()).shouldBeEmpty()
+        asked shouldBe 0
+    }
+
+    @Test
     fun `letter-like ink that reads as no word is the drawing`() {
         val above = line("ALL OF IT", 100, 80, 244)
         val found = search(letters(100, 80, 9) + letters(100, 106, 9)) { reading("VEARNQ", 0.95f) }

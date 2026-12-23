@@ -46,7 +46,7 @@ internal object BlockGrounds {
 
         // Several utterances in one shape: a part of it for each
         val bubbles = SideBySide.map(
-            layout.blocks.indices.groupBy(::bubbleOf).toList(),
+            layout.blocks.indices.groupBy(::bubbleOf).filterValues { held -> held.any(layout.kept::contains) }.toList(),
         ) { (bubble, held) ->
             val shape = bubble?.let(ink.bubbles::getOrNull) ?: return@map emptyList()
             val boxes = held.map { layout.blocks[it].box }
