@@ -47,6 +47,7 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 
 | Since | Who | Task | Files |
 |---|---|---|---|
+| 2026-12-23 | MangaLens side session (5cb5b685) | DEF-33: slow large pages, first the steps after the bubble search, done one after another; then small text with room to spare | `BlockGrounds.kt`, `PlainGround.kt`, `PageTranslator.kt`, `LineReader.kt`, `RowSearch.kt`, `MissedInk.kt`, `BubbleSearch.kt`, `decisions.md`, `features/translate.md`, `defects.md` |
 
 ## Known defects
 
