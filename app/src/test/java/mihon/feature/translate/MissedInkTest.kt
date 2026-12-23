@@ -72,6 +72,15 @@ class MissedInkTest {
     }
 
     @Test
+    fun `one letter over the middle of a line with none above may be its first`() {
+        val line = TextBox(100, 106, 192, 126)
+        fun rowsWith(left: Int) = MissedInk(page(letters(left, 80, 1) + letters(100, 106, 6))).find(listOf(line)).rows
+        rowsWith(140).single().isFirst shouldBe true
+        // Over its end
+        rowsWith(172).shouldBeEmpty()
+    }
+
+    @Test
     fun `a letter grown into the next row leaves the row its height`() {
         // The second of four hangs 11 px further down
         val row = letters(116, 106, 4).mapIndexed { index, box ->

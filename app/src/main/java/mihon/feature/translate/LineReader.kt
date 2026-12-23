@@ -58,7 +58,7 @@ class ReadLine(
         get() {
             if (first == null || second == null || max(first.confidence, second.confidence) >= SURE) return false
             val readings = listOf(found?.mlKit.orEmpty(), first.text, second.text)
-                .map { it.filter(Char::isLetterOrDigit).lowercase() }
+                .map { plain(TextSlips.lettered(it)) }
                 .filter { it.isNotEmpty() }
             return readings.distinct().size == readings.size
         }

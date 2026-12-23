@@ -135,7 +135,15 @@ class WordVote(private val costs: WordCosts) {
      */
     fun needsSecond(first: LineReading, mlKit: String): Boolean =
         ReadWords.of(first.text) != ReadWords.of(mlKit) || hasStuckMark(first.text) ||
+            isLikeWord(first.text) ||
             first.text.split(' ').any { costs.isGlued(it) || (first.confidence < SURE && costs.of(it) > 0) }
+
+    /** Whether [text] is a number that some lettering has for a word: "15", "50". */
+    private fun isLikeWord(text: String): Boolean {
+        val digits = text.filter(Char::isLetterOrDigit)
+        val word = TextSlips.lettered(digits)
+        return digits.length >= 2 && digits.all(Char::isDigit) && word.all(Char::isLetter) && costs.of(word) == 0.0
+    }
 
     /** The line's text, out of both recognizers' scores and ML Kit's reading. */
     fun decide(first: LineScores, second: LineScores, mlKit: String): String {
@@ -151,6 +159,12 @@ class WordVote(private val costs: WordCosts) {
             val others = fromFirst[index].orEmpty() + fromMlKit[index].orEmpty()
             val cost = costs.ofAll(word.text)
             if (cost == 0.0 && others.all { sameWord(it, word.text) }) continue
+            // "IS" alone on its line, a slanted 15 to the other two: a number would be one to the second as well
+            if (words.size == 1 && cost == 0.0 && second.best.confidence >= SURE_OF_WORD &&
+                others.all { readsAsDigits(word.text, it) } && word.text.none(Char::isDigit)
+            ) {
+                continue
+            }
             val digits = fromMlKit[index].orEmpty().firstOrNull { readsAsDigits(word.text, it) }
             if (cost > 0 && digits != null) {
                 chosen[index] = digits
@@ -361,6 +375,9 @@ class WordVote(private val costs: WordCosts) {
     internal companion object {
         /** How sure the first recognizer is of a line that the second is not needed for. */
         const val SURE = 0.985f
+
+        /** And the second of a word the others take for a number. */
+        const val SURE_OF_WORD = 0.95f
 
         /** Whether a mark stands between two letters with no space. */
         fun hasStuckMark(text: String) = STUCK_MARK.containsMatchIn(text)

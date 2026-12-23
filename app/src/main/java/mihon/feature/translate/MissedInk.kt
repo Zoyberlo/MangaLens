@@ -1,5 +1,6 @@
 package mihon.feature.translate
 
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -15,8 +16,11 @@ import kotlin.math.min
  */
 class MissedInk(private val luma: Luma) {
 
-    /** Letters in a row right above or below a line; [isSingle]: one letter between two, an "I" or an "A". */
-    class Row(val box: TextBox, val isSingle: Boolean)
+    /**
+     * Letters in a row right above or below a line; [isSingle]: one letter between
+     * two, an "I" or an "A"; [isFirst]: one over the middle of a line, with none above.
+     */
+    class Row(val box: TextBox, val isSingle: Boolean, val isFirst: Boolean = false)
 
     /** [widened]: lines, by index, with the box that takes in their missed letters. [rows]: lines not found at all. */
     class Found(val widened: Map<Int, TextBox>, val rows: List<Row>)
@@ -154,6 +158,7 @@ class MissedInk(private val luma: Luma) {
             val box = row.box
             var isUnderLine = false
             var isOverLine = false
+            var isOverMiddle = false
             for (index in alike) {
                 val size = lines[index].height
                 val line = widened[index] ?: lines[index]
@@ -161,11 +166,19 @@ class MissedInk(private val luma: Luma) {
                 if (box.height <= 0.55 * size || box.height >= 1.5 * size || gap >= 1.1 * size) continue
                 if (across(line, box) <= 0.3 * min(box.width, line.width)) continue
                 if (line.bottom - box.top < 0.5 * box.height) isUnderLine = true
-                if (box.bottom - line.top < 0.5 * box.height) isOverLine = true
+                if (box.bottom - line.top < 0.5 * box.height) {
+                    isOverLine = true
+                    val offAxis = abs(box.left + box.right - line.left - line.right) / 2.0
+                    if (offAxis < 0.5 * size && gap < 0.9 * size && box.height > 0.6 * size) isOverMiddle = true
+                }
             }
             when {
                 row.letters.size >= 2 -> Row(box, isSingle = false).takeIf { isUnderLine || isOverLine }
-                box.width < 0.8 * box.height -> Row(box, isSingle = true).takeIf { isUnderLine && isOverLine }
+                box.width < 0.8 * box.height -> when {
+                    isUnderLine && isOverLine -> Row(box, isSingle = true)
+                    isOverMiddle -> Row(box, isSingle = true, isFirst = true)
+                    else -> null
+                }
                 else -> null
             }
         }

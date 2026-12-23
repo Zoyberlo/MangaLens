@@ -676,6 +676,19 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 - **Status:** the time: fixed, awaiting owner review. The small text: nothing to fix
   without a larger box, which is the owner's call.
 
+### DEF-39 — "MISS AMI" is read "MISS AM I", and rows read right are thrown away (2026-12-23)
+
+- **What:** our own rule for "ASI" took names apart. On 178 more unseen pages of 47 titles rows
+  were read right by both recognizers and then dropped ("IS", "pitch", "Miinya"), two texts were
+  one ("IS ACTU- | SOMEONE"), and a line that touches its bubble on both sides was a block of
+  its own.
+- **Fix** (2026-12-23): `decisions.md`, the second finder ("A row both recognizers read alike" and
+  on), the grouping ("A line without a bubble between two of one") and the reading rules
+  ("\"AMI\" is a name" and on).
+- **Left:** "THE TIME LIMIT IS | 5 MINUTES" on a halftone, which no finder has; "one" read as
+  "lone" beside an outline; words drawn cut in two.
+- **Status:** fixed, awaiting owner review.
+
 ### DEF-38 — A page is now and then drawn without its bubbles (2026-12-23)
 
 - **What:** `BubbleSearch` fails with a `ConcurrentModificationException`, so the page gets

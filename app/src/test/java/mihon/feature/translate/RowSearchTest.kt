@@ -102,7 +102,7 @@ class RowSearchTest {
     @Test
     fun `letter-like ink that reads as no word is the drawing`() {
         val above = line("ALL OF IT", 100, 80, 244)
-        val found = search(letters(100, 80, 9) + letters(100, 106, 9)) { reading("VEARNQ", 0.95f) }
+        val found = search(letters(100, 80, 9) + letters(100, 106, 9)) { reading("VEARNQ", 0.9f) }
             .withMissedRows(listOf(above))
         added(found).shouldBeEmpty()
     }
@@ -141,6 +141,104 @@ class RowSearchTest {
         // Over a third of it lies under the line above; and one upright, as sounds are drawn
         linesOf(region(200, 80, 300), "WHAT").shouldBeEmpty()
         linesOf(region(100, 106, 120, 166), "WHAT").shouldBeEmpty()
+    }
+
+    private fun two(first: String, second: String, firstSure: Float, secondSure: Float = firstSure) =
+        CropReading(second, LineReading(first, firstSure), LineReading(second, secondSure))
+
+    /** The texts of a region right under a line, or with none near, as it is read there. */
+    private fun ofRegion(reading: CropReading, isBeside: Boolean = true): List<String> {
+        val lines =
+            listOf(line("IT IS", if (isBeside) 100 else 300, if (isBeside) 80 else 20, if (isBeside) 176 else 376))
+        return search(letters(100, 106, 5), listOf(region(100, 106, 176))) {
+            reading
+        }.linesOfRegions(lines).map { it.text }
+    }
+
+    @Test
+    fun `a word both read alike and surely is one, though no list has it`() {
+        ofRegion(two("Qorvath", "Qorvath", 0.95f)) shouldBe listOf("Qorvath")
+        // Not by itself, by one of them only, less surely, a piece of a word, or more than one
+        ofRegion(two("Qorvath", "Qorvath", 0.95f), isBeside = false).shouldBeEmpty()
+        ofRegion(two("Qorvath", "Qorvoth", 0.95f)).shouldBeEmpty()
+        ofRegion(two("Qorvath", "Qorvath", 0.95f, 0.9f)).shouldBeEmpty()
+        ofRegion(two("prope", "prope", 0.95f)).shouldBeEmpty()
+        ofRegion(two("Qor vath", "Qor vath", 0.95f)).shouldBeEmpty()
+    }
+
+    @Test
+    fun `a word with other digits in it for each reader is that word`() {
+        ofRegion(two("I5", "1S", 0.7f)) shouldBe listOf("IS")
+        // Two that read the same bear each other out
+        ofRegion(two("IT IS", "IT IS", 0.81f, 0.55f)) shouldBe listOf("IT IS")
+        ofRegion(two("IT IS", "IT IS", 0.6f, 0.5f)).shouldBeEmpty()
+        // A number, no common word, two words, and by itself
+        ofRegion(two("15", "15", 0.9f)).shouldBeEmpty()
+        ofRegion(two("Q5", "QS", 0.9f)).shouldBeEmpty()
+        ofRegion(two("I5", "1T", 0.9f)).shouldBeEmpty()
+        ofRegion(two("I5", "1S", 0.7f), isBeside = false).shouldBeEmpty()
+    }
+
+    @Test
+    fun `a region that holds a line read already is that line`() {
+        val saw = line("AH, I SAW", 100, 100, 244)
+        fun found(region: TextRegion, text: String) =
+            search(letters(100, 100, 9), listOf(region)) {
+                reading(text, 0.95f)
+            }.linesOfRegions(listOf(saw)).map { it.text }
+        // A taller box round it, and one over two rows that says the same
+        found(region(90, 60, 260, 122), "THAT MOVIE").shouldBeEmpty()
+        found(region(80, 40, 390, 122), "AH, I SAW").shouldBeEmpty()
+        found(region(80, 40, 390, 122), "THAT MOVIE") shouldBe listOf("THAT MOVIE")
+    }
+
+    @Test
+    fun `ink over a line read already is no row`() {
+        // ML Kit's box of it lies too low, so the letters look missed
+        val low = TextBox(100, 118, 180, 132)
+        val read = ReadLine(low, "AH, I", FoundLine(low, null, "AH, I"), LineReading("AH, I", 0.9f), null)
+        val lines = listOf(line("THE FIRST", 100, 80, 244), read)
+        fun rowsWith(lines: List<ReadLine>) =
+            added(search(letters(100, 80, 9) + letters(100, 106, 5)) { reading("AH, I", 0.95f) }.withMissedRows(lines))
+        rowsWith(lines).shouldBeEmpty()
+        rowsWith(lines.take(1)) shouldBe listOf("AH, I")
+    }
+
+    @Test
+    fun `an I is a text's first row by its ink too, with or without a comma`() {
+        fun found(text: String, vararg lines: ReadLine, second: String = text) =
+            added(
+                search(letters(200, 80, 1)) { two(text, second, 0.95f) }.withMissedRows(lines.toList()),
+            )
+        found("I", line("DO!!", 166, 106, 246)) shouldBe listOf("I")
+        // Only an I, that both have, and not under a line
+        found("A", line("DO!!", 166, 106, 246)).shouldBeEmpty()
+        found("I", line("DO!!", 166, 106, 246), second = "l").shouldBeEmpty()
+        found("I", line("DO!!", 166, 54, 246)).shouldBeEmpty()
+    }
+
+    @Test
+    fun `an I with its comma is one letter`() {
+        val rows = letters(200, 80, 1) + TextBox(216, 92, 222, 104)
+        added(search(rows) { reading("I,", 0.95f) }.withMissedRows(listOf(line("REIN,", 170, 106, 250)))) shouldBe
+            listOf("I,")
+        added(
+            search(rows) {
+                reading("Q,", 0.95f)
+            }.withMissedRows(listOf(line("REIN,", 170, 106, 250))),
+        ).shouldBeEmpty()
+    }
+
+    @Test
+    fun `a wider reading that brings the words of the row above is none`() {
+        val above = line("FOR A WHILE", 196, 92, 372)
+        val umbrella = line("MY UMBREL", 60, 106, 180)
+        val below = line("SO GO BACK HOME NOW", 60, 132, 372)
+        val ink = letters(196, 92, 11) + letters(60, 106, 8) + letters(60, 132, 19)
+        fun whole(
+            text: String,
+        ) = search(ink) { reading(text, 0.95f) }.withWholeRows(listOf(above, umbrella, below)).map { it.text }
+        whole("MY UMBREL FOR A WHILE") shouldBe listOf("FOR A WHILE", "MY UMBREL", "SO GO BACK HOME NOW")
     }
 
     @Test

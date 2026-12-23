@@ -2,6 +2,8 @@ package mihon.feature.translate
 
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -140,7 +142,8 @@ object OcrLayout {
                             )
                 } else {
                     val (a, b) = items[i].box to items[j].box
-                    mayJoin(i, j) && ((canJoin(a, b) && !areColumnsApart(a, b)) || canJoinLeaning(items[i], items[j]))
+                    val fits = canJoin(a, b) || canJoin(items[i].tallBox(), items[j].tallBox())
+                    mayJoin(i, j) && ((fits && !areColumnsApart(a, b)) || canJoinLeaning(items[i], items[j]))
                 }
                 if (joins) parent[root(i)] = root(j)
             }
@@ -358,6 +361,10 @@ object OcrLayout {
         }
         return canJoin(x, y) && !areColumnsApart(x, y)
     }
+
+    /** The box of a line as if it had a tall letter: "an" between "What" and "idiot..." is as large as they are. */
+    private fun TextItem.tallBox(): TextBox =
+        if (LOW_LETTERS.matches(text)) box.copy(top = box.top - (box.height * 0.4).roundToInt()) else box
 
     /** On one row, further apart than words are: outside bubbles these may be two columns. */
     private fun areColumnsApart(a: TextBox, b: TextBox): Boolean {
@@ -669,7 +676,7 @@ object OcrLayout {
         val position = deduped.withIndex().associate { it.value to it.index }
         val dedupedInk = PageInk(
             bubbles = ink.bubbles,
-            bubbleOf = deduped.map(ink::bubble),
+            bubbleOf = withLinesBetween(deduped.map { lines[it].box }, deduped.map(ink::bubble)),
             inkBetween = ink.inkBetween.mapNotNull { (a, b) ->
                 val x = position[a] ?: return@mapNotNull null
                 val y = position[b] ?: return@mapNotNull null
@@ -693,6 +700,26 @@ object OcrLayout {
                 ?: "over the block limit".takeIf { ++translated > MAX_BLOCKS_PER_SELECTION }
         }
         return SelectionLayout(deduped, blocks, skipped)
+    }
+
+    /**
+     * [bubbleOf], a line without a bubble between two of the same one in it too: one
+     * that touches the outline on both sides is not found there.
+     */
+    private fun withLinesBetween(
+        boxes: List<TextBox>,
+        bubbleOf: List<Int?>,
+    ): List<Int?> = bubbleOf.mapIndexed { i, own ->
+        fun bubblesNext(gapTo: (TextBox) -> Int) = boxes.indices.filter { j ->
+            val size = min(boxes[i].height, boxes[j].height)
+            j != i && bubbleOf[j] != null && gapTo(boxes[j]) in -size / 3..size &&
+                max(boxes[i].height, boxes[j].height) < 1.6 * size &&
+                across(boxes[i], boxes[j]) > 0.7 * min(boxes[i].width, boxes[j].width)
+        }.map { bubbleOf[it] }.toSet()
+        own
+            ?: bubblesNext {
+                boxes[i].top - it.bottom
+            }.intersect(bubblesNext { it.top - boxes[i].bottom }).singleOrNull()
     }
 
     /**
@@ -797,6 +824,8 @@ object OcrLayout {
     private const val MIN_LEAN = 5f
     private const val MAX_LEAN = 80f
     private const val MAX_LEAN_SPREAD = 15f
+
+    private val LOW_LETTERS = Regex("""[acemnorsuvwxz]+[.,…]*""")
 
     // Two lines to be laid level together: how alike they lean, and how much at most to be read across the page
     private const val MAX_LEAN_ALIKE = 9f

@@ -242,6 +242,21 @@ object OcrText {
     }
 
     /**
+     * [text] without what a bubble's outline beside it was read as: "(Can I throw (this
+     * away?", "/IT'S A FAIRY TALE". A bracket that is one has another.
+     */
+    private fun withoutOutline(text: String): String {
+        var clean = text.trimStart().removePrefix("/").removePrefix("|")
+        for ((open, close) in listOf('(' to ')', '[' to ']')) {
+            if (SMILEY.containsMatchIn(clean) || (open in clean) == (close in clean)) continue
+            clean = clean.replace(open, ' ').replace(close, ' ')
+        }
+        return clean
+    }
+
+    private val SMILEY = Regex("""[:;=]['-]?[()\[\]]|\d\)""")
+
+    /**
      * Comic lettering is typically all-caps and hard-wrapped, both of which
      * badly degrade machine translation. Rejoin hyphenated line breaks, give
      * words the apostrophe or the first letter they lost, collapse whitespace,
@@ -251,7 +266,7 @@ object OcrText {
      */
     fun normalizeForTranslation(text: String, isCommon: (String) -> Boolean): String {
         val english = EnglishText(isCommon)
-        val joined = english.withApostrophes(english.withFirstLetters(english.joinBroken(text)))
+        val joined = english.withApostrophes(english.withFirstLetters(english.joinBroken(withoutOutline(text))))
             .replace(WHITESPACE, " ")
             .trim()
         if (joined.isEmpty()) return joined

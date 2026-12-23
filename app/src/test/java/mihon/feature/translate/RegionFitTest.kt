@@ -3,6 +3,8 @@ package mihon.feature.translate
 import io.kotest.matchers.shouldBe
 import mihon.feature.translate.DrawnText.page
 import org.junit.jupiter.api.Test
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** On a page of 400 by 200; what the recognizers read is made up. */
 class RegionFitTest {
@@ -70,6 +72,72 @@ class RegionFitTest {
         // At one height they are words of one line; and what was not there is made up
         texts(TextBox(110, 80, 240, 100)) shouldBe listOf("CLICK OF SIGHT...")
         texts(right, second = "OF LIGHT...") shouldBe listOf("CLICK OF SIGHT...")
+    }
+
+    /** The four corners of [box], laid [degrees] aslant round its middle. */
+    private fun aslant(box: TextBox, degrees: Double): List<Float> {
+        val turn = Math.toRadians(degrees)
+        val (x, y) = (box.left + box.right) / 2.0 to (box.top + box.bottom) / 2.0
+        return listOf(
+            box.left to box.top,
+            box.right to box.top,
+            box.right to box.bottom,
+            box.left to box.bottom,
+        ).flatMap { (a, b) ->
+            listOf(
+                (x + (a - x) * cos(turn) - (b - y) * sin(turn)).toFloat(),
+                (y + (a - x) * sin(turn) + (b - y) * cos(turn)).toFloat(),
+            )
+        }
+    }
+
+    @Test
+    fun `one line over two texts, each on its own axis, is two`() {
+        val both = line("THERE PEOPLE", TextBox(20, 80, 240, 100))
+        fun texts(vararg others: ReadLine) =
+            fitted(others.toList() + both, region(TextBox(20, 80, 90, 100)), region(TextBox(140, 80, 240, 100))) {
+                if (it.left < 60) "THERE" else "PEOPLE"
+            }.drop(others.size).map { it.text }
+        texts(line("SINCE", TextBox(25, 104, 85, 124)), line("THERE'S NO", TextBox(145, 56, 235, 76))) shouldBe
+            listOf("THERE", "PEOPLE")
+        texts() shouldBe listOf("THERE PEOPLE")
+        // Over the middle of both, they are one line
+        texts(line("THERE ARE NO", TextBox(30, 56, 230, 76))) shouldBe listOf("THERE PEOPLE")
+    }
+
+    @Test
+    fun `one line over a level text and a slanted one is two`() {
+        val both = line("EARTH OH!", TextBox(20, 72, 180, 108))
+        val slanted = TextBox(130, 80, 170, 100)
+        fun texts(degrees: Double) =
+            fitted(listOf(both), region(TextBox(20, 80, 110, 100)), TextRegion(aslant(slanted, degrees), 0.9f)) {
+                if (it.left < 60) "EARTH" else "OH!"
+            }.map { it.text }
+        texts(12.0) shouldBe listOf("EARTH", "OH!")
+        texts(4.0) shouldBe listOf("EARTH OH!")
+    }
+
+    @Test
+    fun `a leaning line is read as wide as a region that leans alike, and has its shape`() {
+        val box = TextBox(120, 80, 200, 100)
+        val leaning = line("ALSO", box, aslant(box, -5.0))
+        val letters = aslant(TextBox(96, 76, 206, 104), -5.0)
+        fun now(corners: List<Float>) = fitted(listOf(leaning), TextRegion(corners, 0.9f)) { "I ALSO" }.single()
+        now(letters).text shouldBe "I ALSO"
+        now(letters).corners shouldBe TextRegion(letters, 0.9f).textCorners
+        now(aslant(TextBox(96, 76, 206, 104), 6.0)).text shouldBe "ALSO"
+    }
+
+    @Test
+    fun `a box ML Kit leans a little is trimmed when its region is level`() {
+        val box = TextBox(100, 70, 240, 104)
+        val next = line("INTERVIEW", TextBox(110, 105, 230, 127))
+        val letters = region(TextBox(100, 74, 240, 94))
+        fun now(degrees: Double, region: TextRegion = letters) =
+            fitted(listOf(line("HERE IT COMES", box, aslant(box, degrees)), next), region) { null }.first().box
+        now(5.0) shouldBe TextBox(100, 72, 240, 96)
+        now(12.0) shouldBe box
+        now(5.0, TextRegion(aslant(TextBox(98, 72, 242, 96), 5.0), 0.9f)) shouldBe box
     }
 
     @Test

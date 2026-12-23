@@ -61,6 +61,49 @@ class OcrLayoutTest {
     }
 
     @Test
+    fun `a line without a bubble between two of one is in it`() {
+        val lines = listOf(
+            item("IF THAT'S DECIDED,", 10, 0),
+            item("THEN LET'S", 0, 24, width = 120),
+            item("GET TRAINING", 10, 48),
+        )
+        fun texts(vararg bubbleOf: Int?, of: List<TextItem> = lines): List<String> {
+            val shape = BubbleShape(listOf(0, 0, 130, 0, 130, 70, 0, 70), TextBox(0, 0, 130, 70))
+            val ink = PageInk(listOf(shape, shape), bubbleOf.toList(), emptySet())
+            return OcrLayout.layOut(of, TranslationSourceLanguage.ENGLISH, TextBox(0, 0, 1000, 1000), ink)
+                .blocks.map { it.text }
+        }
+        texts(0, null, 0) shouldBe listOf("IF THAT'S DECIDED, THEN LET'S GET TRAINING")
+        // Between two bubbles, under the last line of one, and far from the next
+        texts(0, null, 1).size shouldBe 3
+        texts(0, 0, null).size shouldBe 2
+        texts(0, null, 0, of = lines.take(2) + item("GET TRAINING", 10, 90)).size shouldBe 2
+    }
+
+    @Test
+    fun `a word of low letters is as large as the words round it`() {
+        fun row(text: String, top: Int, height: Int) = TextItem(
+            text,
+            TextBox(
+                40 - text.length * 4,
+                top,
+                40 + text.length * 4,
+                top + height,
+            ),
+        )
+        fun texts(middle: TextItem) =
+            OcrLayout.merge(
+                listOf(row("What", 0, 24), middle, row("idiot...", 68, 24)),
+                TranslationSourceLanguage.ENGLISH,
+            ).map {
+                it.text
+            }
+        texts(row("an", 40, 13)) shouldBe listOf("What an idiot...")
+        // With a tall letter the box is as it should be: that is small print
+        texts(row("at", 40, 13)).size shouldBe 3
+    }
+
+    @Test
     fun `on a strip a sound effect only the second finder has stays on the drawing`() {
         val everywhere = TextBox(0, 0, 1000, 1000)
         fun skipped(

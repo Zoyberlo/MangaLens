@@ -73,6 +73,8 @@ class LineReaderTest {
         isDoubtful("OLDA", LineReading("OLD AT", 0.6f), LineReading("OLDATO", 0.7f)) shouldBe true
         isDoubtful("OLDA", LineReading("OLD AT", 0.6f), LineReading("OLDATO", 0.8f)) shouldBe false
         isDoubtful("OLDA", LineReading("OLD AT", 0.6f), LineReading("old-at!", 0.7f)) shouldBe false
+        // The same word with digits for its letters
+        isDoubtful("OLDA", LineReading("I5", 0.6f), LineReading("1S", 0.7f)) shouldBe false
         // Nothing read agrees with nothing
         isDoubtful("", LineReading("", 0f), LineReading("OLDATO", 0.7f)) shouldBe true
         // Read once: PaddleOCR and ML Kit agreed

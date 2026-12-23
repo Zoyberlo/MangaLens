@@ -69,4 +69,35 @@ class TextSlipsTest {
         TextSlips.hasLostStroke("AFTER ALL!", "AFTER ALL!") shouldBe false
         TextSlips.hasLostStroke("AFTER ALL,", "AFTER ALL, X") shouldBe false
     }
+
+    @Test
+    fun `a name that ends like am I is one word`() {
+        unchanged("MISS AMI!", "DOI!?", "LADY ORI,", "DIDI")
+        // ML Kit has the space, or the word before asks for it
+        mended("SO AMI", mlKit = "SO AM I") shouldBe "SO AM I"
+        mended("MISS AMI", mlKit = "MISS AM 1") shouldBe "MISS AM I"
+        all("WHAT AMI?" to "WHAT AM I?", "WHERE DOI GO" to "WHERE DO I GO")
+    }
+
+    @Test
+    fun `a stammered I is no number`() {
+        all("1-1-I'M SORRY" to "I-I-I'M SORRY", "l-I" to "I-I")
+        unchanged("1-1", "1-1-2", "A 1-0 WIN", "11-IN")
+    }
+
+    @Test
+    fun `digits among letters are letters where that makes a common word`() {
+        all("S0 NICE" to "SO NICE", "W0RD" to "WORD", "1S" to "IS", "5HE" to "SHE", "s0" to "so", "0O0HH" to "OOOHH")
+        // A number with its unit, a word with its number, and what is written so
+        unchanged(
+            "80TH", "4AM", "8am", "50S", "1D", "PART5", "TOP5", "ROOM5", "DAY5", "R18", "CH15", "LV5", "A1", "B5",
+            "MP3", "H2O", "100", "15",
+        )
+    }
+
+    @Test
+    fun `one dot before a question mark is an ellipsis`() {
+        all("TODAY.?" to "TODAY...?", "ALL.!?" to "ALL...!?")
+        unchanged("TODAY.", "TODAY...?", "3.?")
+    }
 }

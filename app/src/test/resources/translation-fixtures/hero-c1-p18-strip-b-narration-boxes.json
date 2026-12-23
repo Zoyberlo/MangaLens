@@ -8,7 +8,7 @@
   "imageWidth": 900,
   "imageHeight": 16000,
   "selection": [0,4365,900,6375],
-  "readingsVersion": 13,
+  "readingsVersion": 14,
   "lines": [
     {"box":[261,4557,634,4633],"mlKit":"O MASTERED","paddle":"I MASTERED","confidence":0.97886145,"second":"I MASTERED","read":"I MASTERED","wide":[261,4557,634,4627]},
     {"box":[242,4639,652,4709],"mlKit":"NOTHING BUT","paddle":"NOTHING BUT","confidence":0.997941,"read":"NOTHING BUT"},

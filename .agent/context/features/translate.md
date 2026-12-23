@@ -642,7 +642,7 @@ The default engine, *On-device (PaddleOCR)*, reads each line up to three times:
 3. Where that differs from ML Kit's reading, or a word is not common and PaddleOCR
    is under 98.5% sure of the line, or a word looks like two that lost their space,
    OpenOCRv2 reads the line too and `WordVote` decides word by word. `TextSlips` then
-   mends what the letters give away: a lone dot, "ASI", "B4".
+   mends what the letters give away: a lone dot, "ASI", "S0".
 4. `MissedInk` looks for letters beside each line that its box misses. A box that
    grew past what was read is read again (OpenOCRv2 waits for that reading).
 5. `RegionFit` fits the lines to the detector's regions of them: one that ends in the

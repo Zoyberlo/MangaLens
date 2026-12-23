@@ -303,4 +303,15 @@ class LineCutsTest {
         val others = listOf(TextBox(80, 76, 200, 96), TextBox(195, 124, 275, 144))
         LineCuts.standApart(left, near, others) shouldBe false
     }
+
+    @Test
+    fun `halves of one row stand at one height`() {
+        fun box(left: Int, top: Int, right: Int) = TextBox(left, top, right, top + 20).let {
+            val corners = listOf(it.left, it.top, it.right, it.top, it.right, it.bottom, it.left, it.bottom)
+            FoundLine(it, corners.map(Int::toFloat), "ALLY A")
+        }
+        val left = box(100, 100, 160)
+        LineCuts.otherHalf(left, listOf(left, box(170, 103, 240)), size = 20.0)?.box?.left shouldBe 170
+        LineCuts.otherHalf(left, listOf(left, box(170, 109, 240)), size = 20.0) shouldBe null
+    }
 }

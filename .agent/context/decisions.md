@@ -373,10 +373,12 @@ effects for words. The tiny official one adds 15 at half the time.
   - A box that cuts through a letter is read again as wide as its region, where that goes
     0.3 of a line further: "ne..." was "me...", ".-..." was "M-...". Taken when both
     recognizers agree and no word gets dearer.
-  - One line that is two regions at two heights is two texts, if the letters stay the
-    same: "CLICK | OF SIGHT...".
+  - One line that is two regions at two heights, at two slants or each on the axis of its
+    own text is two, if the letters stay the same: "CLICK | OF SIGHT...", "BONK! | earth-",
+    "THERE | PEOPLE".
   - A box 1.4 times as tall as its letters is trimmed where it nearly touches the next
-    row, which it then seemed to share. **Don't** trim every tall box: letters 9 px tall
+    row, which it then seemed to share; also one ML Kit leans up to 8° whose region is
+    level. **Don't** trim every tall box: letters 9 px tall
     have a region 3 px off, and *World God* p2 lost a block.
   - **Cost:** nothing on most of 386 pages. The cut lines of a page are read all at once:
     one by one they took 0.12 s for three. MI 9, a debug build, medians before → after, old
@@ -386,7 +388,16 @@ effects for words. The tiny official one adds 15 at half the time.
     0.3 s from one hour to the next, so compare builds only by turns, and in mirrored order.
 - **An "I" or "A" alone over the middle of a text's first line is a row** (`mayBeSingle`):
   "I | KNOW." was the most frequent mistake on 128 unseen pages of 32 titles. Under the
-  last line it isn't taken: there a stroke of the drawing is as likely.
+  last line it isn't taken: there a stroke of the drawing is as likely. By its ink alone,
+  with no region, only an "I" both recognizers have.
+- **A row both recognizers read alike is taken without the word lists** (2026-12-23): four
+  letters and more, 93% and more from each, right above or below a line: "Miinya", "pitch".
+  On 650 pages no drawing was read so. Not the start of a longer word: "prope" is a piece of
+  "properly". "I5" and "1S" are the same reading, "IS" (`TextSlips.lettered`), and two that
+  agree are judged by the mean of both, 81% and 55% for "IS".
+- **What was read once is not a row** (`isLineOf`, `holdsLineOf`, `isTwiceRead`): a region or ink a
+  little off a line's box brought "AH I | AH, I SAW". And a wider reading that has the words
+  of the row above took in its feet: "MY UMBREL-FOR A WHILE" (`repeats`).
 - **The ends of a row say what is between them** when a region runs over both, "MA" and
   "TH?" of "MACBETH?", whatever the word lists say. But not where the two are texts side by
   side, each on the axis of its own lines (`LineCuts.standApart`): one region ran over
@@ -704,6 +715,11 @@ a number on a sign beside speech. Only with three or more letters each: short
 readings lean by chance. In a bubble the text stays level, but a slanted note and
 level speech in one are two texts (2026-12-23); where both lean, each its own way, it is
 handwriting and one text.
+**A line without a bubble between two of one is in it** (2026-12-23, `OcrLayout.withLinesBetween`):
+one that touches the outline on both sides is found in none. And outside bubbles "an" between
+"What" and "idiot..." counts as tall as they are: it has no tall letter (`tallBox`).
+**Two level lines at two heights are no halves of one row** (`LineCuts.HALVES_STEP`): "ALLY A" and
+"TOLD ME" kept two texts of one bubble together.
 **Lines that lean alike are compared laid level** (`canJoinLeaning`), by the longer one's
 angle: their boxes on the page are far taller than the letters.
 **Columns run bottom to top:** page 6's side columns are lettered on their side,
@@ -901,6 +917,16 @@ askew.
   ("AFTER ALL, I"), and where only ML Kit has such a stroke the second reader is asked;
   "ASI" and "AMIA" are "AS I" and "AM I A", the I in capitals only, for "Andi" is a name;
   "B4" and "THE4" are "BY" and "THEY"; eleven pairs like "TOOMUCH" come apart by a list.
+- **"AMI" is a name** (2026-12-23): "MISS AMI" became "MISS AM I" in six texts of one title. After am,
+  do, or, did and had an I stands apart only if ML Kit has the space too, or a word before asks
+  for it: "WHAT AM I".
+- **Digits among letters are letters when a common word comes of it**: "S0", "1S", "W0RD", and
+  "0O0HH" whatever it is. **Not a number with its unit, nor a word with its number**
+  (`TextSlips.isNumbered`): without that "80TH" was "BOTH", "4AM" "YAM", "PART5" "PARTS", "R18" "RIB",
+  on no page we have. "15" alone on its line is asked of the second reader, and is "IS" when that
+  one is 95% sure.
+- **A bracket without its other one, and a "/" or "|" in front, go before translating**
+  (`OcrText.withoutOutline`): a bubble's outline beside the text was read so.
 - **"DON'TDO" comes apart whatever the space costs** (`WordVote.withSpaces`): no name has an
   apostrophe inside. And "M-..." costs nothing: the M was changed for a dot.
 - **Apostrophes comics leave out come back before translating** (`EnglishText.withApostrophes`):

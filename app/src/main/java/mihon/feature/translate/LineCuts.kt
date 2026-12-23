@@ -175,12 +175,15 @@ internal object LineCuts {
     /**
      * The other half of [line], where ML Kit made two lines of one row: "INCIDENT
      * AND | SO, HE", a letter and a half apart at most. Two parts cut here are no
-     * halves.
+     * halves, nor are two level ones at two heights.
      */
     fun otherHalf(line: FoundLine, lines: List<FoundLine>, size: Double): FoundLine? = lines.firstOrNull { other ->
+        val step = abs(line.box.top + line.box.bottom - other.box.top - other.box.bottom) / 2.0
+        val atTwoHeights =
+            step >= HALVES_STEP * minOf(line.box.height, other.box.height) && line.isLevel() && other.isLevel()
         val inRow = minOf(line.box.bottom, other.box.bottom) - maxOf(line.box.top, other.box.top)
         val gap = maxOf(line.box.left, other.box.left) - minOf(line.box.right, other.box.right)
-        other !== line && (other.cutFrom == null || other.cutFrom !== line.cutFrom) &&
+        other !== line && !atTwoHeights && (other.cutFrom == null || other.cutFrom !== line.cutFrom) &&
             inRow >= 0.5 * minOf(line.box.height, other.box.height) && gap < HALVES_GAP * size && gap > -size
     }
 
@@ -289,6 +292,7 @@ internal object LineCuts {
     private const val MIN_GAP = 0.7
     private const val MIN_STRIP = 0.8
     private const val HALVES_GAP = 1.5
+    private const val HALVES_STEP = 0.33
     private const val CLEAR_GAP = 1.8
 
     /** Two lines on one row: between them, and at most off the axis of their own texts. */

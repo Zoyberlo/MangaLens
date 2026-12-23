@@ -37,7 +37,8 @@ class RowSearch(
     fun linesOfRegions(lines: List<ReadLine>): List<ReadLine> {
         val loose = regions.mapNotNull { region ->
             val box = region.box.within(grey.right, grey.bottom) ?: return@mapNotNull null
-            val isMissed = shareUnder(lines, region) <= MAX_COVERED && box.height <= MAX_UPRIGHT * box.width
+            val isMissed = shareUnder(lines, region) <= MAX_COVERED && lines.none { isLineOf(it, region) } &&
+                box.height <= MAX_UPRIGHT * box.width
             (region to box).takeIf { isMissed }
         }
         val crops = loose.map { (region, box) -> RowCrop.of(region, box) }
@@ -46,14 +47,28 @@ class RowSearch(
             val (region, box) = place
             val text = when {
                 reading == null -> null
-                accepts(reading) || (mayBeSingle(region.textBox, lines) && accepts(reading, isSingle = true)) ->
-                    reading.text
+                accepts(reading) || (mayBeSingle(region.textBox, lines) && accepts(reading, isSingle = true)) ||
+                    isSureWordBeside(reading, region.textBox, lines) -> reading.text
+                mayBeBeside(region.textBox, lines) && wordOf(reading) != null -> wordOf(reading)
                 else -> endOfBrokenWord(box, reading.text, lines)
             }
             val letters = region.textBox.within(grey.right, grey.bottom) ?: return@mapNotNull null
-            text?.takeUnless { isOtherScript(it, letters, lines) }
+            text?.takeUnless { isOtherScript(it, letters, lines) || holdsLineOf(letters, it, lines) }
                 ?.let { ReadLine(letters, it, found = null, reading!!.first, reading.second, region) }
         }
+    }
+
+    /** Whether one of [lines] lies in [box] and says [text] already: a region over two rows reads as one of them. */
+    private fun holdsLineOf(box: TextBox, text: String, lines: List<ReadLine>) = lines.any {
+        across(it.box, box) > 0.8 * it.box.width && along(it.box, box) > 0.8 * it.box.height &&
+            plain(it.text) == plain(text)
+    }
+
+    /** Whether [region] is but a taller box round the level [line]. */
+    private fun isLineOf(line: ReadLine, region: TextRegion): Boolean {
+        val letters = region.textBox
+        return abs(LineReader.angleOf(region.corners)) < LineReader.MIN_ANGLE &&
+            across(line.box, letters) > 0.6 * letters.width && along(line.box, letters) > 0.8 * line.box.height
     }
 
     /**
@@ -93,7 +108,12 @@ class RowSearch(
                 val whole = wholeRow(row.box, reading.text, all)
                 val text = when {
                     whole != null -> null
-                    accepts(reading, row.isSingle) -> reading.text
+                    all.any { it.found != null && isTwiceRead(row.box, it.box) } -> continue
+                    accepts(reading, row.isSingle) && (!row.isFirst || isAgreedI(reading)) -> reading.text
+                    isSureWordBeside(reading, row.box, all) -> reading.text
+                    mayBeBeside(row.box, all) && wordOf(reading) != null -> wordOf(reading)
+                    // "I," has its comma for a second letter
+                    isAgreedI(reading) && mayBeSingle(row.box, all) && accepts(reading, isSingle = true) -> reading.text
                     else -> endOfBrokenWord(row.box, reading.text, all) ?: continue
                 }
                 if (whole != null) all -= whole.scraps.toSet()
@@ -230,6 +250,11 @@ class RowSearch(
             val (left, right) = listOf(line.box, other.box).sortedBy { it.left }
             LineCuts.standApart(left, right, (others - beside.toSet()).map { it.box })
         }
+        // The feet of the row above, hanging into the band, may be read once more: "MY UMBREL-FOR A WHILE"
+        val hanging = others.filter { other ->
+            other !in beside && along(other.box, band) > 0 && across(other.box, band) > 0
+        }.map { plain(it.text) }.filter { it.length > 3 && it !in plain(line.text) }
+        fun repeats(now: String) = hanging.any { it in plain(now) }
         if (standsAlone || isOfTwo || areCutApart(beside + line) || !hasInkBeside(line.box, band)) return null
 
         // Names no list knows were read before, on their own piece
@@ -244,11 +269,10 @@ class RowSearch(
 
         // A region says how far the row goes: "RO" of "ZERO" is no less a scrap
         val more = if (region == null) 3 else 1
-        fun isBetter(now: String) = hasEnds(now) || (
-            (judge.hasKnownWords(now, isSame = true) || isPieces(now)) &&
-                lettersOf(now) >= lettersOf(line.text) + more && plain(line.text).take(2) in plain(now) &&
-                beside.all { plain(it.text).take(3) in plain(now) }
-            )
+        fun hasMore(now: String) = (judge.hasKnownWords(now, isSame = true) || isPieces(now)) &&
+            lettersOf(now) >= lettersOf(line.text) + more && plain(line.text).take(2) in plain(now) &&
+            beside.all { plain(it.text).take(3) in plain(now) }
+        fun isBetter(now: String) = !repeats(now) && (hasEnds(now) || hasMore(now))
         val crop = region?.let { RowCrop.of(it, grey) } ?: RowCrop(band, OcrLayout.CROP_SIDE_PADDING)
         val reading = read(listOf(crop)) { _, first -> judge.lookAt(first, ::isBetter) }.single() ?: return null
         val isSure = accepts(reading) ||
@@ -313,9 +337,52 @@ class RowSearch(
             return reading.confidence >= MIN_SINGLE_CONFIDENCE && text.filter(Char::isLetterOrDigit) in SINGLE_LETTERS
         }
         val isSame = reading.first != null && ReadWords.of(reading.first.text) == ReadWords.of(text)
-        return reading.confidence >= (if (isSame) MIN_AGREED_CONFIDENCE else MIN_CONFIDENCE) &&
+        // Two that read the same bear each other out: "IS" at 81% and 55%
+        val confidence = if (isSame && reading.second != null) {
+            (reading.first.confidence + reading.second.confidence) / 2
+        } else {
+            reading.confidence
+        }
+        return confidence >= (if (isSame) MIN_AGREED_CONFIDENCE else MIN_CONFIDENCE) &&
             judge.hasKnownWords(text, isSame)
     }
+
+    /** Whether [row] lies over a [line] that was read already, all along it. */
+    private fun isTwiceRead(row: TextBox, line: TextBox) =
+        along(row, line) > 0.4 * min(row.height, line.height) && across(row, line) > 0.8 * line.width
+
+    /**
+     * Whether [reading] is one word that both recognizers read alike and surely, right
+     * above or below a line: "pitch" of "It's | pitch | black!" is not common, and no
+     * list has "Miinya".
+     */
+    private fun isSureWordBeside(reading: CropReading, box: TextBox, lines: List<ReadLine>): Boolean {
+        val first = reading.first ?: return false
+        val second = reading.second ?: return false
+        // A piece of a word is none: "prope"
+        val isPiece = costs.of(reading.text) == WordCosts.UNKNOWN && costs.isStart(plain(reading.text))
+        return WORD_ALONE.matches(reading.text) && !isPiece && reading.isAgreed &&
+            min(first.confidence, second.confidence) >= MIN_SURE_CONFIDENCE && mayBeBeside(box, lines)
+    }
+
+    /** Whether [box] is right above or below one of [lines]. */
+    private fun mayBeBeside(box: TextBox, lines: List<ReadLine>) = lines.any { line ->
+        isNext(box, line.box, box.top - line.box.bottom) || isNext(box, line.box, line.box.top - box.bottom)
+    }
+
+    /** The common word both recognizers saw, one or both of them with digits in it: "IS" of "I5" and "1S". */
+    private fun wordOf(reading: CropReading): String? {
+        val first = reading.first ?: return null
+        val second = reading.second ?: return null
+        val word = TextSlips.lettered(second.text)
+        val hasLetters = (first.text + second.text).any(Char::isLetter)
+        val isSame = ' ' !in word && plain(TextSlips.lettered(first.text)) == plain(word)
+        val isSure = (first.confidence + second.confidence) / 2 >= MIN_AGREED_CONFIDENCE
+        return word.takeIf { hasLetters && isSame && isSure && lettersOf(it) >= 2 && costs.of(it) == 0.0 }
+    }
+
+    /** Nothing but the "I" of "I | DO!!" is taken for the first row of a text, and only when both have it so. */
+    private fun isAgreedI(reading: CropReading) = reading.isAgreed && plain(reading.text) == "i"
 
     /**
      * Whether two of [pieces] are of one line that was cut between two columns.
@@ -380,6 +447,10 @@ class RowSearch(
         private const val MIN_AGREED_CONFIDENCE = 0.6f
 
         private const val MIN_SINGLE_CONFIDENCE = 0.8f
+
+        /** Of a word no list has to vouch for, and what it looks like. */
+        private const val MIN_SURE_CONFIDENCE = 0.93f
+        private val WORD_ALONE = Regex("""\p{L}{4,}[.,!?…~]*""")
 
         /** What the finder brought of Korean lettering on 103 strips. */
         private val LIKE_KOREAN = setOf("of", "or")

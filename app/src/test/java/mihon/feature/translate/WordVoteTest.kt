@@ -79,10 +79,29 @@ class WordVoteTest {
             vote.needsSecond(LineReading("AS.WELL?", 0.95f), "AS.WELL?") shouldBe true
             vote.needsSecond(LineReading("AS... WELL?", 0.95f), "AS... WELL?") shouldBe false
         }
+
+        @Test
+        fun `a number that some lettering has for a word`() {
+            vote.needsSecond(LineReading("15", 0.99f), "15") shouldBe true
+            vote.needsSecond(LineReading("50.", 0.99f), "50.") shouldBe true
+            listOf("12", "22", "95", "5", "15 MEN", "100")
+                .filter { vote.needsSecond(LineReading(it, 0.99f), it) }.shouldBeEmpty()
+        }
     }
 
     @Nested
     inner class Decide {
+
+        @Test
+        fun `a word alone on its line is no number when the second reader is sure of it`() {
+            fun second(chance: Float) = scores(
+                "IS",
+                mapOf(0.0 to mapOf<Char?, Float>('1' to chance), 1.0 to mapOf<Char?, Float>('5' to chance)),
+            )
+            vote.decide(scores("15"), second(0.03f), mlKit = "15") shouldBe "IS"
+            vote.decide(scores("15"), second(0.2f), mlKit = "15") shouldBe "15"
+            vote.decide(scores("15"), scores("15"), mlKit = "15") shouldBe "15"
+        }
 
         @Test
         fun `a lost space comes back where the model gave it a chance`() {

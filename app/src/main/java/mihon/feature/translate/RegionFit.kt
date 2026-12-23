@@ -25,12 +25,13 @@ class RegionFit(
         if (regions.isEmpty()) lines else withTrimmedBoxes(withWholeEnds(withTwoTexts(lines)))
 
     /**
-     * [lines], one that is two regions side by side and at two heights as two:
-     * "CLICK | OF SIGHT...". Their letters must stay the same.
+     * [lines], one that is two regions side by side, at two heights or each on an axis
+     * of its own, as two: "CLICK | OF SIGHT...". Their letters must stay the same.
      */
-    private fun withTwoTexts(lines: List<ReadLine>): List<ReadLine> = lines.flatMap { textsOf(it) ?: listOf(it) }
+    private fun withTwoTexts(lines: List<ReadLine>): List<ReadLine> =
+        lines.flatMap { textsOf(it, lines) ?: listOf(it) }
 
-    private fun textsOf(line: ReadLine): List<ReadLine>? {
+    private fun textsOf(line: ReadLine, lines: List<ReadLine>): List<ReadLine>? {
         val found = line.found ?: return null
         if (found.cutFrom != null || ' ' !in line.text || !line.isRead) return null
         val parts = regions.filter { region ->
@@ -46,7 +47,10 @@ class RegionFit(
         val step = (right.top + right.bottom - left.top - left.bottom) / 2.0 -
             lean * (right.left + right.right - left.left - left.right) / 2.0
         val isTwo = right.left - left.right > 0.3 * size && left.width + right.width > 0.7 * line.box.width &&
-            (abs(step) > MIN_STEP * size || max(left.height, right.height) > 1.5 * size)
+            (
+                abs(step) > MIN_STEP * size || max(left.height, right.height) > 1.5 * size ||
+                    LineCuts.standApart(left, right, (lines - line).map { it.box }) || leanApart(parts[0], parts[1])
+                )
         if (!isTwo) return null
 
         val crops = parts.map { RowCrop.of(it, grey) ?: return null }
@@ -58,6 +62,10 @@ class RegionFit(
             ReadLine(box, reading.text, piece, reading.first, reading.second)
         }
     }
+
+    /** "BONK!" drawn aslant beside "earth-". */
+    private fun leanApart(a: TextRegion, b: TextRegion) =
+        abs(LineReader.angleOf(a.corners) - LineReader.angleOf(b.corners)) >= MAX_LEAN_OF_LEVEL
 
     /**
      * [lines], one whose box ends in the middle of a letter read again as wide as
@@ -79,7 +87,10 @@ class RegionFit(
             if (reading == null || box == null) return@mapNotNull null
             val isSure = reading.isAgreed && reading.confidence >= RowSearch.MIN_CONFIDENCE
             if (!isSure || !isBetter(reading.text, line)) return@mapNotNull null
-            line to ReadLine(box, reading.text, line.found, reading.first, reading.second)
+            // A leaning line's shape is its corners, not its box
+            val found = line.found?.takeIf { leans(line) }
+                ?.let { FoundLine(it.box, region.textCorners, it.mlKit, it.words, it.cutFrom) } ?: line.found
+            line to ReadLine(box, reading.text, found, reading.first, reading.second)
         }.toMap()
         return lines.map { better[it] ?: it }
     }
@@ -89,13 +100,18 @@ class RegionFit(
         lettersOf(now) >= lettersOf(line.text) && !STROKE_AFTER_END.containsMatchIn(now) &&
         costs.ofAll(now) <= costs.ofAll(line.text)
 
-    /** The region of the level [line] that goes a good part of a letter further, over no other of the [lines]. */
+    /**
+     * The region of the [line], leaning as it does, that goes a good part of a letter
+     * further, over no other of the [lines].
+     */
     private fun regionPast(line: ReadLine, lines: List<ReadLine>): TextRegion? {
-        if (!line.isRead || leans(line) || line.found?.cutFrom != null) return null
+        if (!line.isRead || line.found?.cutFrom != null) return null
+        val angle = line.corners?.let(LineReader::angleOf) ?: 0f
         val box = line.box
         val region = regions.filter { region ->
             val letters = region.textBox
-            along(letters, box) > 0.6 * min(letters.height, box.height) && across(letters, box) > 0.4 * box.width &&
+            abs(LineReader.angleOf(region.corners) - angle) < MAX_LEAN_OF_LEVEL &&
+                along(letters, box) > 0.6 * min(letters.height, box.height) && across(letters, box) > 0.4 * box.width &&
                 letters.height > 0.6 * box.height && letters.height < 1.6 * box.height &&
                 max(box.left - letters.left, letters.right - box.right) > MIN_CUT_OFF * min(letters.height, box.height)
         }.maxByOrNull { across(it.textBox, box) } ?: return null
@@ -108,26 +124,32 @@ class RegionFit(
 
     /**
      * [lines], a box far taller than its letters made little taller than they are:
-     * it reaches into the row next to it, and the two then count as one row.
+     * it reaches into the row next to it, and the two then count as one row. ML Kit
+     * may lean it a little where its region is level.
      */
-    private fun withTrimmedBoxes(lines: List<ReadLine>): List<ReadLine> = lines.map { line ->
+    private fun withTrimmedBoxes(lines: List<ReadLine>): List<ReadLine> {
+        val level = regions.filter { abs(LineReader.angleOf(it.corners)) < LineReader.MIN_ANGLE }
+        return lines.map { trimmed(it, lines, level) }
+    }
+
+    private fun trimmed(line: ReadLine, lines: List<ReadLine>, level: List<TextRegion>): ReadLine {
         val box = line.box
-        if (leans(line)) return@map line
+        if (line.corners?.let { abs(LineReader.angleOf(it)) >= MAX_LEAN_OF_LEVEL } == true) return line
         val crowding = lines.filter { other ->
             other !== line && across(other.box, box) > 0 &&
                 along(other.box, box) > -CROWDED * min(other.box.height, box.height)
         }
         // Never flatter than the rows it stands so close to: a region is not that exact
-        val least = crowding.minOfOrNull { it.box.height } ?: return@map line
-        val letters = regions.map { it.textBox }.firstOrNull { letters ->
+        val least = crowding.minOfOrNull { it.box.height } ?: return line
+        val letters = level.map { it.textBox }.firstOrNull { letters ->
             letters.height >= MIN_TRIMMED_PX && box.height >= MIN_TOO_TALL * letters.height &&
                 across(letters, box) >= 0.9 * max(letters.width, box.width) &&
                 letters.top >= box.top - 1 && letters.bottom <= box.bottom + 1
-        } ?: return@map line
+        } ?: return line
         val room = maxOf((letters.height * ROOM_ROUND_LETTERS).toInt(), (least - letters.height + 1) / 2, 1)
         val top = max(box.top, letters.top - room)
         val bottom = min(box.bottom, letters.bottom + room)
-        line.withBox(TextBox(box.left, top, box.right, bottom))
+        return line.withBox(TextBox(box.left, top, box.right, bottom))
     }
 
     private fun leans(line: ReadLine) =
@@ -139,6 +161,9 @@ class RegionFit(
     private companion object {
         /** Between the middles of two texts in one line, in the height of the smaller one's letters. */
         const val MIN_STEP = 0.25
+
+        /** A line ML Kit leans more than this is no level one, whatever its region says. */
+        const val MAX_LEAN_OF_LEVEL = 8f
 
         /** How far past a line's box, in its heights, its region has to go for the box to cut through a letter. */
         const val MIN_CUT_OFF = 0.3

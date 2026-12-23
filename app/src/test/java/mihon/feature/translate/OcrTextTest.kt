@@ -467,4 +467,17 @@ class OcrTextTest {
             RegressionSet.asSent("you MIGHT") shouldBe "you MIGHT"
         }
     }
+
+    @Test
+    fun `a bubble's outline read as a bracket or a stroke is not translated`() {
+        fun given(text: String) = OcrText.normalizeForTranslation(text) { false }
+        given("(Can I throw (this away?") shouldBe "Can I throw this away?"
+        given("/It's a tale") shouldBe "It's a tale"
+        given("|It's a tale") shouldBe "It's a tale"
+        // Brackets that are, smileys, numbered points, and a stroke inside
+        listOf("(Can I?) Yes", "He said [so] twice", "Thanks :)", "1) Go home", "Yes/no").forEach {
+            given(it) shouldBe
+                it
+        }
+    }
 }
