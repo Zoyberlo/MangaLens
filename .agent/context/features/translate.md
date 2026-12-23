@@ -184,6 +184,9 @@ effect `THE'`, and the page got a box with a dot.
   hyphen that belongs there: `MIKA- SAN` → `MIKA-SAN`, `W- WHAT` → `W-WHAT`
   (`EnglishText.joinBroken`); two pieces whose hyphen was not read are joined if
   they make a common word (`YESTER DAY`),
+- gives a long unknown word the one letter in front that makes it a common one, and
+  words like `CANT` and `ILL LEAVE` their apostrophe (`withFirstLetters`,
+  `withApostrophes`),
 - collapses whitespace,
 - converts SHOUTY ALL-CAPS lettering to sentence case (>80% uppercase letters),
   with capitals for "I" and for likely names (`EnglishText.withCapitals`); in other
@@ -638,10 +641,13 @@ The default engine, *On-device (PaddleOCR)*, reads each line up to three times:
    leans by 3° or more (`Pixels.straightened`), and read by PaddleOCR.
 3. Where that differs from ML Kit's reading, or a word is not common and PaddleOCR
    is under 98.5% sure of the line, or a word looks like two that lost their space,
-   OpenOCRv2 reads the line too and `WordVote` decides word by word.
+   OpenOCRv2 reads the line too and `WordVote` decides word by word. `TextSlips` then
+   mends what the letters give away: a lone dot, "ASI", "B4".
 4. `MissedInk` looks for letters beside each line that its box misses. A box that
    grew past what was read is read again (OpenOCRv2 waits for that reading).
-5. `RowSearch` takes what only the detector has and reads it: a region with less
+5. `RegionFit` fits the lines to the detector's regions of them: one that ends in the
+   middle of a letter, two texts in one line, a box far too tall.
+   `RowSearch` takes what only the detector has and reads it: a region with less
    than 30% of it under lines is a line of its own if it reads as text. Then a line
    that is a scrap of its row is read again as far as the detector's region
    reaches, or as wide as the lines around it. Then the rows of letters above
@@ -651,7 +657,8 @@ The default engine, *On-device (PaddleOCR)*, reads each line up to three times:
 Where ML Kit finds no line at all, the detector's are read all the same.
 
 A block outside bubbles that no reader is sure of is dropped later, in
-`OcrLayout.layOut`, as "ink of the drawing".
+`OcrLayout.layOut`, as "ink of the drawing"; on a long strip so is a sound effect that only
+the detector has.
 
 The log gives the count and the time of each part: `Read 45 lines, 13 of them
 twice, in 2742 ms (crops 1, first reader 1514, second 992, vote 6, ink 47, its

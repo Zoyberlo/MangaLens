@@ -114,3 +114,12 @@ happened, then how to avoid it.
    and thresholds "failed" only on them. Android's decoders don't do this.
    **Avoid:** in JVM tests read pages with `RegressionSet.read(file)`, never
    `ImageIO.read` alone.
+
+## Timing on the phone
+
+13. **Two builds timed one after the other say nothing under 0.3 s** (2026-12-23).
+    The same build took 4.25 s on a page and 4.54 s half an hour later: the phone gets
+    slower as it warms up, and the first run after an install is a second slower.
+    **Avoid:** time old and new by turns and in mirrored order (new, old, old, new), drop
+    each round's first run, and compare the parts in the log's `Read … lines` line. Check by
+    the hash that the build you time is the one installed.

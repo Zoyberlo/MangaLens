@@ -61,6 +61,31 @@ class OcrLayoutTest {
     }
 
     @Test
+    fun `on a strip a sound effect only the second finder has stays on the drawing`() {
+        val everywhere = TextBox(0, 0, 1000, 1000)
+        fun skipped(
+            vararg texts: String,
+            isStrip: Boolean = true,
+            isByRegion: Boolean = true,
+            bubble: Int? = null,
+        ): String? {
+            val lines = texts.mapIndexed { row, text -> item(text, 0, row * 25).copy(isByRegion = isByRegion) }
+            val shape = BubbleShape(listOf(0, 0, 200, 0, 200, 90, 0, 90), TextBox(0, 0, 200, 90))
+            val ink = PageInk(listOf(shape), lines.map { bubble }, emptySet())
+            return OcrLayout.layOut(lines, TranslationSourceLanguage.ENGLISH, everywhere, ink, isStrip).skipped.single()
+        }
+        skipped("GRIT") shouldBe OcrLayout.SOUND_ON_THE_DRAWING
+        skipped("TREMBLE", "Tremble") shouldBe OcrLayout.SOUND_ON_THE_DRAWING
+        // Said and not drawn: with a mark, in a bubble, or more than a word
+        skipped("HEY!") shouldBe null
+        skipped("PHEW", bubble = 0) shouldBe null
+        skipped("HOW DO", "YOU FEEL") shouldBe null
+        // What ML Kit takes for text, and any on a page
+        skipped("GRIT", isByRegion = false) shouldBe null
+        skipped("GRIT", isStrip = false) shouldBe null
+    }
+
+    @Test
     fun `a note on a sound does not go on with the line above, but may have a next line`() {
         val lines = listOf(
             item("THE PAGE'S TITLE", 0, 0, width = 200),
@@ -497,22 +522,52 @@ class OcrLayoutTest {
             result.map { it.text } shouldBe listOf("FIRST SECOND THIRD")
         }
 
+        /** 20 tall, 24 below the row before, turned by [angle] round (300, 300). */
+        private fun leaning(text: String, left: Float, row: Int, length: Float, angle: Double = -14.0): TextItem {
+            val turn = Math.toRadians(angle)
+            fun at(x: Float, y: Float) = listOf(
+                (300 + x * kotlin.math.cos(turn) - y * kotlin.math.sin(turn)).toFloat(),
+                (300 + x * kotlin.math.sin(turn) + y * kotlin.math.cos(turn)).toFloat(),
+            )
+            val top = row * 24f
+            val corners = at(left, top) + at(left + length, top) + at(left + length, top + 20) + at(left, top + 20)
+            val (xs, ys) = corners.chunked(2).let { points -> points.map { it[0] } to points.map { it[1] } }
+            val box = TextBox(xs.min().toInt(), ys.min().toInt(), xs.max().toInt(), ys.max().toInt())
+            return TextItem(text, box, corners)
+        }
+
+        private fun texts(vararg lines: TextItem, ink: PageInk = PageInk.NONE) =
+            OcrLayout.cluster(lines.toList(), TranslationSourceLanguage.ENGLISH, ink).map { it.text }
+
+        @Test
+        fun `a short line goes on from a long one that leans, by their level boxes`() {
+            val long = leaning("THAT SURPRISED", 0f, row = 0, length = 260f)
+            texts(long, leaning("ME...", 110f, row = 1, length = 40f)) shouldBe listOf("THAT SURPRISED ME...")
+            // Its own angle is worth little, but not nothing
+            texts(long, leaning("ME...", 110f, row = 1, length = 40f, angle = -7.0)).size shouldBe 1
+            texts(long, leaning("ME...", 110f, row = 1, length = 40f, angle = 10.0)).size shouldBe 2
+            texts(long, leaning("ME...", 110f, row = 3, length = 40f)).size shouldBe 2
+        }
+
+        @Test
+        fun `in a bubble a slanted note and level speech are two, handwriting is one`() {
+            val bubble = PageInk(emptyList(), listOf(0, 0), emptySet())
+            val speech = TextItem("HE IS LATE", TextBox(300, 340, 480, 360))
+            val note = leaning("TOTALLY", 20f, row = 0, length = 100f, angle = 20.0)
+            texts(note, speech, ink = bubble).size shouldBe 2
+            texts(leaning("TOTALLY", 20f, row = 0, length = 100f, angle = 4.0), speech, ink = bubble).size shouldBe 1
+            // Both lean, each its own way
+            texts(
+                leaning("OH HERE!", 0f, row = 0, length = 120f, angle = 9.0),
+                leaning("IT IS", 10f, row = 1, length = 100f, angle = -8.0),
+                ink = bubble,
+            ).size shouldBe 1
+        }
+
         @Test
         fun `orders leaning lines as if they were level`() {
-            // Three lines 20 tall, 24 apart, rising to the right by 14 degrees: the second is the
-            // longest, so by their boxes it starts on the first one's row, and left of it
-            fun leaning(text: String, left: Float, row: Int, length: Float): TextItem {
-                val turn = Math.toRadians(-14.0)
-                fun at(x: Float, y: Float) = listOf(
-                    (300 + x * kotlin.math.cos(turn) - y * kotlin.math.sin(turn)).toFloat(),
-                    (300 + x * kotlin.math.sin(turn) + y * kotlin.math.cos(turn)).toFloat(),
-                )
-                val top = row * 24f
-                val corners = at(left, top) + at(left + length, top) + at(left + length, top + 20) + at(left, top + 20)
-                val (xs, ys) = corners.chunked(2).let { points -> points.map { it[0] } to points.map { it[1] } }
-                val box = TextBox(xs.min().toInt(), ys.min().toInt(), xs.max().toInt(), ys.max().toInt())
-                return TextItem(text, box, corners)
-            }
+            // Three lines rising to the right: the second is the longest, so by their boxes it starts on the first
+            // one's row, and left of it
             val lines = listOf(
                 leaning("ONLY A FRIEND", 40f, row = 0, length = 200f),
                 leaning("WHO LIVES IN THE SAME", 0f, row = 1, length = 280f),

@@ -1,5 +1,6 @@
 package mihon.feature.translate
 
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
@@ -88,6 +89,48 @@ class EnglishTextTest {
         tidied("so I'Ll go, he said") shouldBe "so I'll go, he said"
         // Letters that look the same in both cases
         tidied("it is SO late. IF you say") shouldBe "it is so late. If you say"
+    }
+
+    @Test
+    fun `the apostrophe comes back to words that are no other without it`() {
+        fun given(text: String) = english.withApostrophes(text)
+        given("I CANT SEE, IM BLIND") shouldBe "I CAN'T SEE, I'M BLIND"
+        given("dont you think thats odd?") shouldBe "don't you think that's odd?"
+        given("Theyre here. Whats up") shouldBe "They're here. What's up"
+        given("IT WONT, IT DIDNT") shouldBe "IT WON'T, IT DIDN'T"
+        // Other words, parts of one, and what has its apostrophe
+        listOf(
+            "ITS TAIL", "WERE WELL", "SHELL", "HELL", "I'M", "CAN'T",
+            "PLANT", "AUNT", "SIGNIFICANT", "VACANT", "-IM", "RE- IM",
+        )
+            .forEach { withClue(it) { given(it) shouldBe it } }
+    }
+
+    @Test
+    fun `ILL is I'LL before what one will do`() {
+        fun given(text: String) = english.withApostrophes(text)
+        given("ILL LEAVE") shouldBe "I'LL LEAVE"
+        given("THEN ILL GO") shouldBe "THEN I'LL GO"
+        given("AND ILL FIND YOU") shouldBe "AND I'LL FIND YOU"
+        given("Ill be back") shouldBe "I'll be back"
+        given("SO ILL WAIT") shouldBe "SO I'LL WAIT"
+        given("ILL...") shouldBe "I'LL..."
+        listOf(
+            "SHE FEELS ILL", "HE IS ILL TODAY", "I'M SO ILL!", "THE ILL ONES", "SICK AND ILL.", "FELL ILL AGAIN",
+            "ILL AND WEAK", "MENTALLY ILL PEOPLE", "OLD ILL MAN", "ILL-FATED", "ILL WILL", "SPEAK ILL OF ME",
+            "SKILL", "ILLNESS",
+        ).forEach { withClue(it) { given(it) shouldBe it } }
+    }
+
+    @Test
+    fun `a long word nobody knows gets the letter in front that makes it one`() {
+        fun given(text: String) = english.withFirstLetters(text)
+        given("I NEED TO ONCENTRATE ON IT") shouldBe "I NEED TO CONCENTRATE ON IT"
+        given("oncentrate!") shouldBe "concentrate!"
+        // Known, too short, a part of a word, two words in one, and nothing that fits
+        listOf("CONCENTRATE", "EALIZE", "CON- CENTRATED", "X-ONCENTRATE", "SOMETHINGELSE", "QORVATHIAN")
+            .forEach { withClue(it) { given(it) shouldBe it } }
+        EnglishText { false }.withFirstLetters("ONCENTRATE") shouldBe "ONCENTRATE"
     }
 
     @Test

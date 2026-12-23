@@ -21,6 +21,8 @@ class WordCosts(
 
     /** The cost of [token], a word with any punctuation around or in it: its dearest part's. */
     fun of(token: String): Double {
+        // Or a dot is dearer to nobody than the M
+        if (BROKEN_OFF.matches(token)) return 0.0
         val parts = token.lowercase().replace('’', '\'').replace('‘', '\'')
             .split(NOT_WORD).map { it.trim('\'') }.filter { it.isNotEmpty() }
         return parts.maxOfOrNull { costOf(it, alone = parts.size == 1) } ?: 0.0
@@ -91,6 +93,9 @@ class WordCosts(
         private val NUMBER = Regex("\\d+(st|nd|rd|th|s|cm|kg|km|m|d|x)?")
         private val SINGLE_LETTER_WORDS = setOf("a", "i", "o")
         private const val MAX_SPLIT = 4
+
+        /** A word broken off after its first letter: "M-..." */
+        private val BROKEN_OFF = Regex("""\W*\p{L}[-—]\W*""")
 
         // Shorter ones fall into words by chance: "HOWE" is "HO WE"
         private const val MIN_GLUED = 6
@@ -217,6 +222,10 @@ class WordVote(private val costs: WordCosts) {
             return second.logProbability(text) +
                 FIRST_WEIGHT * first.logProbability(text).coerceAtLeast(FIRST_FLOOR)
         }
+        // "DON'TDO": no name has an apostrophe inside, so the odds of the space don't matter
+        costs.splits(line[index])
+            .singleOrNull { split -> split.count { it == ' ' } == 1 && INNER_APOSTROPHE.containsMatchIn(split) }
+            ?.let { return it }
         val whole = score(line[index])
         return costs.splits(line[index])
             .map { split ->
@@ -359,6 +368,8 @@ class WordVote(private val costs: WordCosts) {
         const val FIRST_WEIGHT = 0.4
         const val FIRST_FLOOR = -40.0
         const val VOTE = 1.5
+
+        private val INNER_APOSTROPHE = Regex("""\p{L}['’]\p{L}""")
 
         // What a space put back may cost the line, the second between words of four letters and more
         const val SPACE_PRICE = 6.0

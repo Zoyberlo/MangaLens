@@ -254,6 +254,7 @@ class PageTranslator(
                 it.corners,
                 isDoubtful = it.trace?.doubtful == true,
                 cutFrom = it.trace?.cutFrom?.toTextBox(),
+                isByRegion = it.trace?.detector == true,
             )
         }
         val layout = OcrLayout.layOut(
@@ -261,6 +262,7 @@ class PageTranslator(
             recognizedLanguage,
             selection,
             ink,
+            isStrip = RegionReader.stripWidth(imageWidth, imageHeight) != null,
         )
         val keptClusters = layout.kept
         val started = System.nanoTime()

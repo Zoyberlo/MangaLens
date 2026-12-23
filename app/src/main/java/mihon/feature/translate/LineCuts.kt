@@ -151,6 +151,23 @@ internal object LineCuts {
             minOf(other.box.right, line.box.right) > maxOf(other.box.left, line.box.left)
     }
 
+    /**
+     * Whether [left] and [right], two lines on one row, are of two texts side by side:
+     * each stands on the axis of one of the [others] above or below it, and the two
+     * together on nobody's.
+     */
+    fun standApart(left: TextBox, right: TextBox, others: List<TextBox>): Boolean {
+        val size = minOf(left.height, right.height).coerceAtLeast(1)
+        if (right.left - left.right < MIN_APART * size) return false
+        fun isOnAxisOf(box: TextBox) = others.any { other ->
+            val apart = maxOf(other.top, box.top) - minOf(other.bottom, box.bottom)
+            other.height > 0.5 * size && other.height < 2 * size && apart <= 1.1 * size && -apart <= 0.6 * size &&
+                minOf(other.right, box.right) > maxOf(other.left, box.left) &&
+                abs(other.left + other.right - box.left - box.right) / 2.0 / size <= MIN_APART
+        }
+        return isOnAxisOf(left) && isOnAxisOf(right) && !isOnAxisOf(left.union(right))
+    }
+
     /** Whether [other] may run across the same two texts as [line]: of several words, about as wide, and not cut itself. */
     fun mayRunAcross(other: FoundLine, line: FoundLine): Boolean =
         other.words.size > 1 && other.box.width > AS_WIDE * line.box.width && other.cutFrom == null
@@ -273,6 +290,9 @@ internal object LineCuts {
     private const val MIN_STRIP = 0.8
     private const val HALVES_GAP = 1.5
     private const val CLEAR_GAP = 1.8
+
+    /** Two lines on one row: between them, and at most off the axis of their own texts. */
+    private const val MIN_APART = 0.35
 
     /** Where the axes alone have to tell: how near a text is to its own, and how far from any other's. */
     const val SURE_AXIS = 0.25

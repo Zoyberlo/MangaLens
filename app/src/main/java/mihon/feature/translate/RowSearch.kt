@@ -5,39 +5,6 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * A piece of the page to read, with so much room at its ends and above and
- * below; [corners] as [FoundLine.corners], when known.
- */
-class RowCrop(
-    val box: TextBox,
-    val sideRoom: Float,
-    val roomAbove: Float = OcrLayout.CROP_VERTICAL_PADDING,
-    val corners: List<Float>? = null,
-)
-
-/** What to do about a piece of the page once the first recognizer has read it. */
-enum class Look {
-    /** It is no text, or none that helps. */
-    DROP,
-
-    /** Have the second recognizer read it too, which takes ten times as long. */
-    ASK,
-
-    /** It needs no second opinion. */
-    TAKE,
-}
-
-/** A piece of the page as the recognizers read it, [second] only if it was asked, and the [text] decided on. */
-class CropReading(val text: String, val first: LineReading?, val second: LineReading?) {
-
-    val confidence: Float get() = (second ?: first)?.confidence ?: 0f
-
-    /** Whether both read the same words, or the first was sure of them. */
-    val isAgreed: Boolean
-        get() = second == null || (first != null && ReadWords.of(first.text) == ReadWords.of(second.text))
-}
-
-/**
  * Rows of text ML Kit did not find, or found a scrap of. It skips whole rows of
  * small captions, and [MissedInk] then brings back only scraps too, while both
  * recognizers read such a row without a mistake once they get all of it. So a
@@ -60,9 +27,10 @@ class RowSearch(
     private val costs: WordCosts,
     regions: List<TextRegion> = emptyList(),
     private val reach: SelectionReach = SelectionReach(selection = null, emptyList()),
-    private val read: (List<RowCrop>, look: (LineReading?) -> Look) -> List<CropReading?>,
+    private val read: (List<RowCrop>, look: (Int, LineReading?) -> Look) -> List<CropReading?>,
 ) {
     private val regions = regions.filter { reach.reaches(it.textBox) }
+    private val judge = RowJudge(costs)
     private val tried = HashSet<List<Int>>()
 
     /** The [regions] that have no line among [lines] and read as text, as lines of their own. */
@@ -72,13 +40,13 @@ class RowSearch(
             val isMissed = shareUnder(lines, region) <= MAX_COVERED && box.height <= MAX_UPRIGHT * box.width
             (region to box).takeIf { isMissed }
         }
-        val crops = loose.map { (region, box) -> RowCrop(box, REGION_SIDE_ROOM, REGION_ROOM_ABOVE, region.corners) }
-        val readings = read(crops, ::lookAt)
+        val crops = loose.map { (region, box) -> RowCrop.of(region, box) }
+        val readings = read(crops) { _, first -> judge.lookAt(first) }
         return loose.zip(readings).mapNotNull { (place, reading) ->
             val (region, box) = place
             val text = when {
                 reading == null -> null
-                accepts(reading) || (isBetweenLines(region.textBox, lines) && accepts(reading, isSingle = true)) ->
+                accepts(reading) || (mayBeSingle(region.textBox, lines) && accepts(reading, isSingle = true)) ->
                     reading.text
                 else -> endOfBrokenWord(box, reading.text, lines)
             }
@@ -119,7 +87,8 @@ class RowSearch(
                 .sortedWith(compareBy({ it.box.top }, { it.box.left }))
                 .filter { row -> tried.add(listOf(row.box.left / 4, row.box.top / 4)) && reach.reaches(row.box) }
             var isChanged = false
-            for ((row, reading) in rows.zip(read(rows.map { RowCrop(it.box, SIDE_ROOM) }, ::lookAt))) {
+            val readings = read(rows.map { RowCrop(it.box, SIDE_ROOM) }) { _, first -> judge.lookAt(first) }
+            for ((row, reading) in rows.zip(readings)) {
                 if (reading == null || all.any { it.found == null && it.box.isOver(row.box) }) continue
                 val whole = wholeRow(row.box, reading.text, all)
                 val text = when {
@@ -157,7 +126,7 @@ class RowSearch(
         val band = box.asWideAs(neighbours)
         if (band.width <= box.width + 0.6 * size) return null
         val region = regionOf(box)
-        val reach = region?.let { reachOf(box, it) }
+        val reach = region?.let { reachOf(box, it, grey) }
         return reach?.let { wholeRow(box, text, it, others, region) } ?: wholeRow(box, text, band, others)
     }
 
@@ -179,10 +148,11 @@ class RowSearch(
         val whole = band.asWideAs(scraps.map { it.box })
 
         // Both have to read the same, so what is not good enough of one is not of both
-        fun isBetter(now: String) = hasKnownWords(now, isSame = true) && lettersOf(now) > lettersOf(text) &&
+        fun isBetter(now: String) = judge.hasKnownWords(now, isSame = true) && lettersOf(now) > lettersOf(text) &&
             scraps.all { plain(it.text) in plain(now) }
-        val crop = region?.takeIf { whole.width <= it.textBox.width + size }?.let(::cropOf) ?: RowCrop(whole, SIDE_ROOM)
-        val reading = read(listOf(crop)) { lookAt(it, ::isBetter) }.single() ?: return null
+        val crop = region?.takeIf { whole.width <= it.textBox.width + size }?.let { RowCrop.of(it, grey) }
+            ?: RowCrop(whole, SIDE_ROOM)
+        val reading = read(listOf(crop)) { _, first -> judge.lookAt(first, ::isBetter) }.single() ?: return null
         if (!reading.isAgreed || !accepts(reading) || !isBetter(reading.text)) return null
         // The widest scrap stays known as what ML Kit found of the row
         val scrap = scraps.filter { it.found != null }.maxByOrNull { it.box.width }
@@ -199,13 +169,6 @@ class RowSearch(
                 letters.height > 0.6 * box.height && letters.height < 2.2 * box.height
         }
         .maxByOrNull { across(it.textBox, box) }
-
-    /** The row [box] with all that [region] has of it. */
-    private fun reachOf(box: TextBox, region: TextRegion) = box.union(region.textBox).within(grey.right, grey.bottom)
-
-    /** A region cut out as it leans. */
-    private fun cropOf(region: TextRegion) = region.box.within(grey.right, grey.bottom)
-        ?.let { RowCrop(it, REGION_SIDE_ROOM, REGION_ROOM_ABOVE, region.corners) }
 
     /** What ML Kit found of a row in [pieces], as one line: nothing of it is lost when a fixture is read again. */
     private fun foundOf(pieces: List<ReadLine>): FoundLine? = pieces.mapNotNull { it.found }
@@ -240,7 +203,7 @@ class RowSearch(
             val others = all - line
             val band = bandOf(line.box, others.map { it.box }) ?: continue
             val region = regionOf(line.box)
-            val reach = region?.let { reachOf(line.box, it) }
+            val reach = region?.let { reachOf(line.box, it, grey) }
             val whole = reach?.let { wholeOf(line, it, others, region) }
                 ?: wholeOf(line, band, others)
                 ?: continue
@@ -262,18 +225,34 @@ class RowSearch(
         val standsAlone = region == null && beside.any { other ->
             other.box.width > 0.5 * band.width || other.text.split(' ').all { costs.of(it) <= WordCosts.RARE }
         }
-        if (standsAlone || areCutApart(beside + line) || !hasInkBeside(line.box, band)) return null
+        // Nor are two texts one row, though one region may run over both
+        val isOfTwo = beside.any { other ->
+            val (left, right) = listOf(line.box, other.box).sortedBy { it.left }
+            LineCuts.standApart(left, right, (others - beside.toSet()).map { it.box })
+        }
+        if (standsAlone || isOfTwo || areCutApart(beside + line) || !hasInkBeside(line.box, band)) return null
 
         // Names no list knows were read before, on their own piece
         fun isPieces(now: String) = region != null && (beside + line).all { plain(it.text) in plain(now) } &&
             (beside + line).sumOf { lettersOf(it.text) } == lettersOf(now)
 
-        fun isBetter(now: String) = (hasKnownWords(now, isSame = true) || isPieces(now)) &&
-            lettersOf(now) >= lettersOf(line.text) + 3 && plain(line.text).take(2) in plain(now) &&
-            beside.all { plain(it.text).take(3) in plain(now) }
-        val crop = region?.let(::cropOf) ?: RowCrop(band, OcrLayout.CROP_SIDE_PADDING)
-        val reading = read(listOf(crop)) { lookAt(it, ::isBetter) }.single() ?: return null
-        val isSure = accepts(reading) || (isPieces(reading.text) && reading.confidence >= MIN_CONFIDENCE)
+        // "MA" and "TH?" of "MACBETH?": the ends of one row, whatever its word
+        val ends = (beside + line).sortedBy { it.box.left }.map { plain(it.text) }
+        fun hasEnds(now: String) = region != null && ends.size == 2 && ends.all { it.length >= 2 } &&
+            plain(now).length > ends.sumOf { it.length } && plain(now).startsWith(ends[0]) &&
+            plain(now).endsWith(ends[1])
+
+        // A region says how far the row goes: "RO" of "ZERO" is no less a scrap
+        val more = if (region == null) 3 else 1
+        fun isBetter(now: String) = hasEnds(now) || (
+            (judge.hasKnownWords(now, isSame = true) || isPieces(now)) &&
+                lettersOf(now) >= lettersOf(line.text) + more && plain(line.text).take(2) in plain(now) &&
+                beside.all { plain(it.text).take(3) in plain(now) }
+            )
+        val crop = region?.let { RowCrop.of(it, grey) } ?: RowCrop(band, OcrLayout.CROP_SIDE_PADDING)
+        val reading = read(listOf(crop)) { _, first -> judge.lookAt(first, ::isBetter) }.single() ?: return null
+        val isSure = accepts(reading) ||
+            ((isPieces(reading.text) || hasEnds(reading.text)) && reading.confidence >= MIN_CONFIDENCE)
         return Whole(reading.asRow(band, beside, foundOf(beside + line)), beside)
             .takeIf { reading.isAgreed && isSure && isBetter(reading.text) }
     }
@@ -335,34 +314,8 @@ class RowSearch(
         }
         val isSame = reading.first != null && ReadWords.of(reading.first.text) == ReadWords.of(text)
         return reading.confidence >= (if (isSame) MIN_AGREED_CONFIDENCE else MIN_CONFIDENCE) &&
-            hasKnownWords(text, isSame)
+            judge.hasKnownWords(text, isSame)
     }
-
-    /** Whether the words of [text] are known and one is common; [isSame]: both recognizers read it so. */
-    private fun hasKnownWords(text: String, isSame: Boolean): Boolean {
-        fun isBroken(word: String) = isSame && word.length > 3 && word.endsWith('-') &&
-            costs.isStart(word.dropLast(1).lowercase())
-
-        val words = text.split(' ').filter { word -> word.any(Char::isLetter) }
-        return text.count(Char::isLetter) >= 2 && words.isNotEmpty() &&
-            words.all { costs.of(it) <= WordCosts.RARE || isBroken(it) } &&
-            words.any { costs.of(it) == 0.0 || isBroken(it) }
-    }
-
-    /** What the first recognizer made of a piece; null: it could not tell. */
-    private fun lookAt(first: LineReading?): Look = when {
-        first == null -> Look.ASK
-        first.confidence < MIN_FIRST_CONFIDENCE -> Look.DROP
-        first.confidence >= WordVote.SURE && hasKnownWords(first.text, isSame = true) &&
-            !WordVote.hasStuckMark(first.text) && first.text.split(' ').none(costs::isGlued) -> Look.TAKE
-        else -> Look.ASK
-    }
-
-    /** The same for a wider reading, which has to be a better one. */
-    private fun lookAt(first: LineReading?, isBetter: (String) -> Boolean): Look =
-        if (first == null || !isBetter(first.text)) Look.DROP else lookAt(first)
-
-    private fun lettersOf(text: String) = text.count(Char::isLetterOrDigit)
 
     /**
      * Whether two of [pieces] are of one line that was cut between two columns.
@@ -379,23 +332,28 @@ class RowSearch(
         lines.any { isNext(box, it.box, gap = box.top - it.box.bottom) } &&
             lines.any { isNext(box, it.box, gap = it.box.top - box.bottom) }
 
+    /**
+     * Whether [box] may be a row of one letter: between two lines, or right over the
+     * middle of the first of a text, "I | KNOW."
+     */
+    private fun mayBeSingle(box: TextBox, lines: List<ReadLine>): Boolean = isBetweenLines(box, lines) || lines.any {
+        val size = it.box.height
+        val gap = it.box.top - box.bottom
+        gap > -0.4 * size && gap < 0.9 * size && box.height > 0.55 * size && box.height < 1.5 * size &&
+            abs(box.left + box.right - it.box.left - it.box.right) / 2.0 < 0.6 * size
+    }
+
     private fun isNext(box: TextBox, line: TextBox, gap: Int) = gap > -0.5 * line.height && gap < 1.2 * line.height &&
         across(line, box) > 0.5 * box.width && box.height < 1.8 * line.height
 
     /**
-     * Whether [text] in [box] is a Korean sound effect: a circle and a stroke or two,
-     * "of" or "you" to both recognizers. So are such words in English, but not with no
-     * line above or below and no mark after them.
+     * Whether [text] in [box] is a Korean sound effect: a circle and a stroke or two are
+     * "of" or "or" to both recognizers. Nobody says these alone, with no line above or
+     * below and no mark after them.
      */
     private fun isOtherScript(text: String, box: TextBox, lines: List<ReadLine>): Boolean =
         plain(text) in LIKE_KOREAN && !OcrText.endsSentence(text) &&
             lines.none { isNext(box, it.box, box.top - it.box.bottom) || isNext(box, it.box, it.box.top - box.bottom) }
-
-    private fun plain(text: String) = text.filter(Char::isLetterOrDigit).lowercase()
-
-    private fun along(a: TextBox, b: TextBox) = min(a.bottom, b.bottom) - max(a.top, b.top)
-
-    private fun across(a: TextBox, b: TextBox) = min(a.right, b.right) - max(a.left, b.left)
 
     /** Whether this box covers over half of [other]'s width and height. */
     private fun TextBox.isOver(other: TextBox) =
@@ -421,16 +379,10 @@ class RowSearch(
         const val MIN_CONFIDENCE = 0.85f
         private const val MIN_AGREED_CONFIDENCE = 0.6f
 
-        /** Below it, the first recognizer saw the drawing: of the rows of text on 85 pages the lowest had 0.58. */
-        private const val MIN_FIRST_CONFIDENCE = 0.5f
         private const val MIN_SINGLE_CONFIDENCE = 0.8f
 
-        // The second finder's regions reach past their text on every side already
-        private const val REGION_SIDE_ROOM = 0.15f
-        private const val REGION_ROOM_ABOVE = 0.02f
-
         /** What the finder brought of Korean lettering on 103 strips. */
-        private val LIKE_KOREAN = setOf("of", "or", "oh", "you")
+        private val LIKE_KOREAN = setOf("of", "or")
 
         /** How much of a region may lie under lines, and how tall for its width it may be, to be a row of its own. */
         private const val MAX_COVERED = 0.3

@@ -8,9 +8,9 @@
   "imageWidth": 840,
   "imageHeight": 1200,
   "selection": [0,0,840,1200],
-  "readingsVersion": 12,
+  "readingsVersion": 13,
   "lines": [
-    {"box":[106,148,188,176],"corners":[106.0,150.7,188.0,148.7,188.0,174.0,106.0,176.0],"mlKit":"DIDNTHE","paddle":"DIDN'THE","confidence":0.9224728,"second":"DIDN'T HE","read":"DIDN'T HE"},
+    {"box":[106,148,188,176],"corners":[106.0,150.7,188.0,148.7,188.0,174.0,106.0,176.0],"mlKit":"DIDNTHE","paddle":"DIDN'THE","confidence":0.9224728,"second":"DIDN'T HE","read":"DIDN'T HE","wide":[106,149,188,174]},
     {"box":[118,174,179,198],"mlKit":"PICK/ME","paddle":"PICK ME","confidence":0.91580087,"read":"PICK ME","wide":[113,174,179,198]},
     {"box":[108,199,194,222],"mlKit":"BECAUSE OF","paddle":"BECAUSE OF","confidence":0.9946522,"read":"BECAUSE OF","wide":[100,199,194,222]},
     {"box":[118,222,183,247],"mlKit":"MY, SPEED","paddle":"MY SPEED","confidence":0.9917453,"read":"MY SPEED","wide":[107,222,183,247]},

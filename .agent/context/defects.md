@@ -635,7 +635,8 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 - **Fix** (2026-12-23): rules for the dots, for "SO", "IF" and four like them, and for
   the dash, which now ends the line before (`LineBreaks`). The first "I" has no safe
   rule: `deferred-work.md`.
-- **Status:** fixed but for the first "I", awaiting owner review.
+- **Status:** fixed but for the first "I", awaiting owner review. DEF-37 brought it back in
+  six blocks on other pages, not in these four.
 
 ### DEF-32 — Bits of letters stay, and paint runs out of a bubble (2026-12-23)
 
@@ -674,6 +675,36 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   6.7) and a banner that is large anyway. Too few for a rule.
 - **Status:** the time: fixed, awaiting owner review. The small text: nothing to fix
   without a larger box, which is the owner's call.
+
+### DEF-38 — A page is now and then drawn without its bubbles (2026-12-23)
+
+- **What:** `BubbleSearch` fails with a `ConcurrentModificationException`, so the page gets
+  boxes instead of text in its bubbles (`PageTranslator.findBubbles` catches it and logs
+  "Bubbles: detection failed"). A matter of timing: the next try mostly works.
+- **Cause:** up to eight lines are searched at once since `c3111a6a5`. `learn` adds to
+  `Field.ragged` on the calling thread while `Field.wasRagged` of a search still running
+  goes through the same `ArrayList`. "It changes nothing of the picture's" holds for the
+  searches, not for what is taken in between them.
+- **Evidence:** the stack trace of `BubblePagesTest` (`wasRagged`, `BubbleSearch.kt`), once in
+  a run of the tests on 2026-12-23 and once on 2026-12-22; `LiveTranslationRun` once. Not
+  yet seen in a log of the phone.
+- **Way out:** a `CopyOnWriteArrayList` there: few regions are added, many looked up. The
+  shapes have to stay the same on the 179 pages.
+- **Status:** open. Until then a run of the tests may fail with it; run them again.
+
+### DEF-37 — Letters and marks are lost, two texts are joined (2026-12-23)
+
+- **What:** on 128 pages of 32 unseen titles about 21 texts were wrong: an "I" alone over the
+  first line was not read (the most frequent), boxes cut through a letter, two texts in
+  one bubble were joined by our own rule, "..." was read as one dot, "ILL" and "CANT" went
+  to the translator so. And since DEF-36 a lone "OH" on a page was taken for Korean, and
+  sound effects on strips got a white box.
+- **Fix** (2026-12-23): `decisions.md`, the second finder ("It says where ML Kit's lines end"
+  and on) and the reading rules ("Slips the letters give away" and on).
+- **Left:** sound effects drawn over text, text cut by a panel, a slanted caption whose
+  end the finder has and ML Kit hasn't. And "AFTER ALL, I" where ML Kit and PaddleOCR both
+  read "ALL!", as the MI 9 did on the page the rule was made on: nothing hints at the I.
+- **Status:** fixed, awaiting owner review.
 
 ### DEF-36 — Text on long strips is not found, and a page's 25th text is dropped (2026-12-23)
 

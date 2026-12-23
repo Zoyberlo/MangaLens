@@ -35,7 +35,8 @@ data class TextBox(val left: Int, val top: Int, val right: Int, val bottom: Int)
  * A recognized string and where it sat on the page; [corners] as
  * `RecognizedBlock.corners`, when they are known, and [isDoubtful] as
  * [ReadLine.isDoubtful]. [cutFrom]: the box of the line over two texts that it is
- * a piece of ([FoundLine.cutFrom]).
+ * a piece of ([FoundLine.cutFrom]). [isByRegion]: ML Kit has no line there, only
+ * the second finder ([ReadLine.region]).
  */
 data class TextItem(
     val text: String,
@@ -43,6 +44,7 @@ data class TextItem(
     val corners: List<Float>? = null,
     val isDoubtful: Boolean = false,
     val cutFrom: TextBox? = null,
+    val isByRegion: Boolean = false,
 ) {
 
     /** Which way it runs, in degrees clockwise from level. */
@@ -70,7 +72,8 @@ data class SelectionLayout(val deduped: List<Int>, val blocks: List<Cluster>, va
     val kept: List<Int> get() = blocks.indices.filter { skipped[it] == null }
 
     /** The lines that are no text: something drawn that a recognizer took for letters. */
-    val drawn: Set<Int> get() = blocks.indices.filter { skipped[it] == OcrLayout.INK_OF_THE_DRAWING }
+    val drawn: Set<Int> get() = blocks.indices
+        .filter { skipped[it] == OcrLayout.INK_OF_THE_DRAWING || skipped[it] == OcrLayout.SOUND_ON_THE_DRAWING }
         .flatMap { blocks[it].members }.toSet()
 }
 
@@ -130,9 +133,14 @@ object OcrLayout {
                 val bubbleI = ink.bubble(i)
                 val bubbleJ = ink.bubble(j)
                 val joins = if (bubbleI != null || bubbleJ != null) {
-                    bubbleI == bubbleJ && sameColumn(items[i].box, items[j].box, gaps.getValue(bubbleI))
+                    bubbleI == bubbleJ && !isNoteBeside(items[i], items[j]) &&
+                        (
+                            sameColumn(items[i].box, items[j].box, gaps.getValue(bubbleI)) ||
+                                canJoinLeaning(items[i], items[j])
+                            )
                 } else {
-                    canJoin(items[i].box, items[j].box) && mayJoin(i, j) && !areColumnsApart(items[i].box, items[j].box)
+                    val (a, b) = items[i].box to items[j].box
+                    mayJoin(i, j) && ((canJoin(a, b) && !areColumnsApart(a, b)) || canJoinLeaning(items[i], items[j]))
                 }
                 if (joins) parent[root(i)] = root(j)
             }
@@ -149,6 +157,7 @@ object OcrLayout {
                 val joins = if (ink.bubble(i) != null) {
                     fun rowsOf(line: Int) = items.indices.filter { root(it) == root(line) }.map { items[it].box }
                     onOneRow(items[i].box, items[j].box) && !areCutApart(i, j) &&
+                        !isNoteBeside(items[i], items[j]) &&
                         !standsBeside(items[i].box, items[j].box, rowsOf(j)) &&
                         !standsBeside(items[j].box, items[i].box, rowsOf(i))
                 } else {
@@ -239,6 +248,13 @@ object OcrLayout {
             kotlin.math.abs(a.angle - b.angle) > MAX_LEAN_SPREAD
     }
 
+    /**
+     * Whether one of two lines in a bubble is level speech and the other a slanted note.
+     * Not where both lean, each its own way: handwriting does.
+     */
+    private fun isNoteBeside(a: TextItem, b: TextItem): Boolean =
+        leanApart(a, b) && minOf(kotlin.math.abs(a.angle), kotlin.math.abs(b.angle)) < MIN_LEAN
+
     private fun TextBox.isColumn() = height > width * VERTICAL_ASPECT
 
     /** How tall the lettering of a block of [lines] is: its middle line's size. */
@@ -321,6 +337,26 @@ object OcrLayout {
         return kotlin.math.abs(x.left - y.left) <= tolerance ||
             kotlin.math.abs(x.right - y.right) <= tolerance ||
             kotlin.math.abs((x.left + x.right) - (y.left + y.right)) <= tolerance * 2
+    }
+
+    /**
+     * [canJoin] for two lines that lean alike, "That surprised | me...": by their boxes
+     * laid level, for the page's are far taller than the letters. The longer one says
+     * how they lean, for a word of two letters gives no good angle.
+     */
+    private fun canJoinLeaning(a: TextItem, b: TextItem): Boolean {
+        val (short, long) = listOf(a, b).sortedBy { it.box.width }
+        if (kotlin.math.abs(long.angle) !in MIN_LEAN..MAX_LEAN_ACROSS) return false
+        if (kotlin.math.abs(short.angle) < LineReader.MIN_ANGLE) return false
+        if (kotlin.math.abs(short.angle - long.angle) > MAX_LEAN_ALIKE) return false
+        val lean = Math.toRadians(long.angle.toDouble())
+        val (x, y) = listOf(a, b).map { item ->
+            val corners = item.outline.chunked(2)
+            val alongs = corners.map { (x, y) -> (x * cos(lean) + y * sin(lean)).roundToInt() }
+            val downs = corners.map { (x, y) -> (y * cos(lean) - x * sin(lean)).roundToInt() }
+            TextBox(alongs.min(), downs.min(), alongs.max(), downs.max())
+        }
+        return canJoin(x, y) && !areColumnsApart(x, y)
     }
 
     /** On one row, further apart than words are: outside bubbles these may be two columns. */
@@ -627,6 +663,7 @@ object OcrLayout {
         language: TranslationSourceLanguage,
         selection: TextBox,
         ink: PageInk = PageInk.NONE,
+        isStrip: Boolean = false,
     ): SelectionLayout {
         val deduped = dedupeIndices(lines)
         val position = deduped.withIndex().associate { it.value to it.index }
@@ -650,10 +687,21 @@ object OcrLayout {
                 ?: INK_OF_THE_DRAWING.takeIf {
                     ink.bubble(block.members.first()) == null && block.members.all { lines[it].isDoubtful }
                 }
+                ?: SOUND_ON_THE_DRAWING.takeIf {
+                    isStrip && ink.bubble(block.members.first()) == null && isSoundEffect(block, lines)
+                }
                 ?: "over the block limit".takeIf { ++translated > MAX_BLOCKS_PER_SELECTION }
         }
         return SelectionLayout(deduped, blocks, skipped)
     }
+
+    /**
+     * Whether [block] is one word, said once or more, that ML Kit doesn't take for text,
+     * and with no mark after it: "GRIT", "Tremble Tremble", but not "HEY!".
+     */
+    private fun isSoundEffect(block: Cluster, lines: List<TextItem>): Boolean =
+        block.members.all { lines[it].isByRegion } && !OcrText.endsSentence(block.text) &&
+            block.text.split(' ').map(::plain).distinct().size == 1
 
     /**
      * True when [old] is being re-translated by [new] and must yield.
@@ -696,6 +744,9 @@ object OcrLayout {
 
     /** A reason to skip a block, see [SelectionLayout.drawn]. */
     const val INK_OF_THE_DRAWING = "ink of the drawing"
+
+    /** The same of a long strip's sound effects: a box over the art hides more than it tells. */
+    const val SOUND_ON_THE_DRAWING = "a sound effect on the drawing"
 
     /** A line on its side holds at least this many letters or digits to count as vertical lettering. */
     private const val MIN_VERTICAL_LETTERS = 3
@@ -746,6 +797,10 @@ object OcrLayout {
     private const val MIN_LEAN = 5f
     private const val MAX_LEAN = 80f
     private const val MAX_LEAN_SPREAD = 15f
+
+    // Two lines to be laid level together: how alike they lean, and how much at most to be read across the page
+    private const val MAX_LEAN_ALIKE = 9f
+    private const val MAX_LEAN_ACROSS = 45f
 
     /** Shorter readings lean by chance: "38", "I". */
     private const val MIN_LEANING_LETTERS = 3

@@ -38,11 +38,19 @@ object FixtureReplay {
         val language = TranslationSourceLanguage.valueOf(trace.language)
         val layout = OcrLayout.layOut(
             trace.lines.map {
-                TextItem(it.text, it.area.toTextBox(), it.corners, it.doubtful == true, it.cutFrom?.toTextBox())
+                TextItem(
+                    it.text,
+                    it.area.toTextBox(),
+                    it.corners,
+                    isDoubtful = it.doubtful == true,
+                    cutFrom = it.cutFrom?.toTextBox(),
+                    isByRegion = it.detector == true,
+                )
             },
             language,
             trace.selection.toTextBox(),
             trace.ink(),
+            isStrip = RegionReader.stripWidth(trace.imageWidth, trace.imageHeight) != null,
         )
         val captured = trace.clusters.associateBy { it.repaired ?: it.text }
         val translation = translationOf ?: { text: String -> captured[text]?.translation }

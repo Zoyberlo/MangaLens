@@ -243,15 +243,15 @@ object OcrText {
 
     /**
      * Comic lettering is typically all-caps and hard-wrapped, both of which
-     * badly degrade machine translation. Rejoin hyphenated line breaks,
-     * collapse whitespace, and convert shouty text to sentence case, names
-     * with their capitals, or in other text lower the capitals inside words
-     * ([EnglishText]). [isCommon]: is this lower-case word
-     * an everyday one?
+     * badly degrade machine translation. Rejoin hyphenated line breaks, give
+     * words the apostrophe or the first letter they lost, collapse whitespace,
+     * and convert shouty text to sentence case, names with their capitals, or in
+     * other text lower the capitals inside words ([EnglishText]). [isCommon]: is
+     * this lower-case word an everyday one?
      */
     fun normalizeForTranslation(text: String, isCommon: (String) -> Boolean): String {
         val english = EnglishText(isCommon)
-        val joined = english.joinBroken(text)
+        val joined = english.withApostrophes(english.withFirstLetters(english.joinBroken(text)))
             .replace(WHITESPACE, " ")
             .trim()
         if (joined.isEmpty()) return joined

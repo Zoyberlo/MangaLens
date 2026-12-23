@@ -8,7 +8,7 @@
   "imageWidth": 900,
   "imageHeight": 16000,
   "selection": [0,13115,900,15125],
-  "readingsVersion": 12,
+  "readingsVersion": 13,
   "lines": [
     {"box":[375,13040,555,13108],"mlKit":"SAINT","paddle":"SAINT","confidence":0.9995645,"read":"SAINT"},
     {"box":[370,13126,565,13210],"mlKit":"ABEL","paddle":"abel","confidence":0.9272756,"second":"ABEL","read":"ABEL"},
@@ -17,10 +17,10 @@
     {"box":[341,13955,561,13998],"mlKit":"TOO, ABEL.","paddle":"TOO, ABEL.","confidence":0.994783,"read":"TOO, ABEL."},
     {"box":[195,15281,453,15336],"mlKit":"OMAY BE THE","paddle":"I MAY BE THE","confidence":0.9864628,"second":"I MAY BE THE","read":"I MAY BE THE"},
     {"box":[166,15334,506,15385],"mlKit":"HERO, BUITOOIDNT","paddle":"HERO, BUT I DIONT","confidence":0.95016414,"second":"HERO, BUTI DIDN'T","read":"HERO, BUT I DIDN'T"},
-    {"box":[122,15378,535,15430],"mlKit":"BEAT THE DEMON KING","paddle":"BEAT THE DEMON KING","confidence":0.993634,"read":"BEAT THE DEMON KING"},
+    {"box":[122,15378,535,15430],"mlKit":"BEAT THE DEMON KING","paddle":"BEAT THE DEMON KING","confidence":0.993634,"read":"BEAT THE DEMON KING","wide":[122,15381,535,15426]},
     {"box":[200,15431,442,15476],"mlKit":"ON MY OWN.","paddle":"ON MY OWN.","confidence":0.9731138,"read":"ON MY OWN."},
     {"box":[509,15649,731,15702],"mlKit":"OCOULONT","paddle":"I COULONT","confidence":0.93844193,"second":"ICOULDN'T","read":"I COULDN'T"},
-    {"box":[455,15698,819,15754],"mlKit":"HAVE MADEIT THIS","paddle":"HAVE MADE IT THIS","confidence":0.93582433,"second":"HAVE MADE IT THIS","read":"HAVE MADE IT THIS"},
+    {"box":[455,15698,819,15754],"mlKit":"HAVE MADEIT THIS","paddle":"HAVE MADE IT THIS","confidence":0.93582433,"second":"HAVE MADE IT THIS","read":"HAVE MADE IT THIS","wide":[455,15700,819,15747]},
     {"box":[447,15753,792,15800],"mlKit":"FAR WITHOUT MY","paddle":"FAR WITHOUT MY","confidence":0.94748735,"read":"FAR WITHOUT MY"},
     {"box":[481,15803,748,15828],"mlKit":"RnMnANInNQ","paddle":"CMMOANIMNS","confidence":0.92374545,"second":"COMPANIONS","read":"COMPANIONS"}
   ],

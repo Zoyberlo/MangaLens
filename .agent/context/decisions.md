@@ -351,16 +351,46 @@ effects for words. The tiny official one adds 15 at half the time.
 - **On long strips it looks at 400 px of width** (2026-12-23, `RegionReader.STRIP_WIDTH`; an
   image over twice as high as wide). It was left off there after 36 strips, where it
   added one line; on 103 it adds some 25 texts ML Kit misses, among them whole bubbles
-  ("HOW DO YOU FEEL?", "HEY!", "PHEW") and English sound effects, as pages have them
-  translated already. (Counted on whole strips on the PC. On the phone's screens ML Kit
-  finds some of these by itself, "HOW DO YOU FEEL?" among them.) Of 320, 400, 480 px and full size 400 finds the most text and the
-  least that is none, at a quarter of the time of full size. The scale is the strip's,
+  ("HOW DO YOU FEEL?", "HEY!", "PHEW") and English sound effects, which are left alone
+  (below). (Counted on whole strips on the PC. On the phone's screens ML Kit finds some
+  of these by itself, "HOW DO YOU FEEL?" among them.) Of 320, 400, 480 px and full size
+  400 finds the most text and the least that is none, at a quarter of the time of full size. The scale is the strip's,
   whatever piece of it is read, and only the selection and a tenth of its height above
   and below are looked at. A strip cut into slices is no strip to it, but pages.
-- **"of", "or", "oh" and "you" alone are Korean** (`RowSearch.isOtherScript`): so both
-  recognizers read a circle with a stroke or two. Not taken from the finder where no line
-  is above or below and no mark follows. **Don't** go by the number of letters instead:
-  that lost "HI" and "TAP" on pages.
+- **"of" and "or" alone are Korean** (`RowSearch.isOtherScript`): so both recognizers read
+  a circle with a stroke or two. Not taken from the finder where no line is above or
+  below and no mark follows. **Don't** go by the number of letters instead, nor add
+  "oh": that lost "HI", "TAP" and "OH" on pages.
+- **On a strip a sound effect stays on the drawing** (2026-12-23,
+  `OcrLayout.SOUND_ON_THE_DRAWING`): one word, said once or more, outside a bubble, with
+  no mark after it, that only the second finder has. Before the finder looked at strips
+  nothing was painted there either. "GRIT", "DROP" and "GLOW" are lettered over
+  coloured art, and a white box hid more than it told; "GRIT" also came back as "a grain
+  of sand". "PHEW" in its bubble, "HEY!" and what ML Kit finds are translated. On pages
+  sound effects are translated as ever. **Open to change** if the owner wants the
+  effects of strips translated.
+- **It says where ML Kit's lines end** (2026-12-23, `RegionFit`, before the missed rows):
+  - A box that cuts through a letter is read again as wide as its region, where that goes
+    0.3 of a line further: "ne..." was "me...", ".-..." was "M-...". Taken when both
+    recognizers agree and no word gets dearer.
+  - One line that is two regions at two heights is two texts, if the letters stay the
+    same: "CLICK | OF SIGHT...".
+  - A box 1.4 times as tall as its letters is trimmed where it nearly touches the next
+    row, which it then seemed to share. **Don't** trim every tall box: letters 9 px tall
+    have a region 3 px off, and *World God* p2 lost a block.
+  - **Cost:** nothing on most of 386 pages. The cut lines of a page are read all at once:
+    one by one they took 0.12 s for three. MI 9, a debug build, medians before → after, old
+    and new build by turns: *Kagurabachi* p9 2.07 → 2.15 s, *SPY x FAMILY* p7 1.65 → 1.72,
+    *Inkya Joshi* p7, one of the dearest, 4.60 → 4.76, the page with the most cut lines
+    (ten) 5.67 both. The phone gets slower as it warms up: the same build differed by
+    0.3 s from one hour to the next, so compare builds only by turns, and in mirrored order.
+- **An "I" or "A" alone over the middle of a text's first line is a row** (`mayBeSingle`):
+  "I | KNOW." was the most frequent mistake on 128 unseen pages of 32 titles. Under the
+  last line it isn't taken: there a stroke of the drawing is as likely.
+- **The ends of a row say what is between them** when a region runs over both, "MA" and
+  "TH?" of "MACBETH?", whatever the word lists say. But not where the two are texts side by
+  side, each on the axis of its own lines (`LineCuts.standApart`): one region ran over
+  "IT'S FINE | THIS ON OUR", and we joined them ourselves.
 - **It is paid for by what is no longer read** ("What is off the selection is not read").
   MI 9, a debug build, median of six, before and after: a screen
   with 17 lines 1.46 → 1.68 s (the selection is nearly the whole strip, so nothing is
@@ -671,7 +701,11 @@ turned the same way. A vertical column turns 90° counter-clockwise.
 picture. Ends 0.4 of a line, sides 0.2: with a fifth at the ends the first and
 last letters stuck out. Lines leaning more than 15° apart are not joined at all:
 a number on a sign beside speech. Only with three or more letters each: short
-readings lean by chance. In a bubble the text stays level.
+readings lean by chance. In a bubble the text stays level, but a slanted note and
+level speech in one are two texts (2026-12-23); where both lean, each its own way, it is
+handwriting and one text.
+**Lines that lean alike are compared laid level** (`canJoinLeaning`), by the longer one's
+angle: their boxes on the page are far taller than the letters.
 **Columns run bottom to top:** page 6's side columns are lettered on their side,
 22 px wide, so flat text in them was about 1 sp. A block whose every line stands
 at least 3× taller than wide with three or more letters turns like the original
@@ -859,6 +893,20 @@ askew.
 - **Two dots are three** (`OcrText.mended`, on a block's text): the
   recognizers run close dots together, in about one ellipsis of four. Nothing else
   on these pages is written with two.
+- **Slips the letters give away** (2026-12-23, `TextSlips`, on each line as it is read; the
+  models' odds don't tell these): one dot before the first letter or after a space is "...";
+  a comma between two spaces goes, unless ML Kit has it too; "!" after a comma is an "I"
+  ("AFTER ALL, I"), and where only ML Kit has such a stroke the second reader is asked;
+  "ASI" and "AMIA" are "AS I" and "AM I A", the I in capitals only, for "Andi" is a name;
+  "B4" and "THE4" are "BY" and "THEY"; eleven pairs like "TOOMUCH" come apart by a list.
+- **"DON'TDO" comes apart whatever the space costs** (`WordVote.withSpaces`): no name has an
+  apostrophe inside. And "M-..." costs nothing: the M was changed for a dot.
+- **Apostrophes comics leave out come back before translating** (`EnglishText.withApostrophes`):
+  "CANT", "IM", "THATS". "ILL" is "I'LL" unless the word before or after says otherwise ("FEEL
+  ILL", "ILL WILL") or the sentence ends with it. "ITS", "WERE", "WELL" and "SHELL" are words of
+  their own and stay.
+- **A long word nobody knows gets its first letter back** (`withFirstLetters`), eight letters and
+  more, when just one letter makes a common word of it: "ONCENTRATE", its C on the drawing.
 - **"OCLOCK" is "O'CLOCK"** (`OcrText.mended`): no recognizer sees that apostrophe, and there
   is no such word.
 - **"SO", "IF", "IS", "OF", "OR" and "AS" get small letters in text that isn't

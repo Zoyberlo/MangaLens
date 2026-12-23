@@ -77,12 +77,12 @@ class RowSearchTest {
         fun found(text: String, lines: List<ReadLine> = emptyList()) =
             added(search(letters(100, 106, 4), listOf(place)) { reading(text, 0.95f) }.linesOfRegions(lines))
         found("OF").shouldBeEmpty()
-        found("YOU").shouldBeEmpty()
+        found("or").shouldBeEmpty()
         found("Of-").shouldBeEmpty()
         // Another word, a mark after it, or a line it goes on from
-        found("TAP") shouldBe listOf("TAP")
-        found("OH...") shouldBe listOf("OH...")
-        found("YOU", listOf(line("THAT HURT", 90, 80, 180))) shouldBe listOf("YOU")
+        found("OH") shouldBe listOf("OH")
+        found("OR?") shouldBe listOf("OR?")
+        found("OF", listOf(line("OUT", 90, 80, 180))) shouldBe listOf("OF")
     }
 
     @Test
@@ -154,6 +154,31 @@ class RowSearchTest {
         linesOf("I", above, below).map { it.text } shouldBe listOf("I")
         linesOf("x", above, below).shouldBeEmpty()
         linesOf("a", above).shouldBeEmpty()
+    }
+
+    @Test
+    fun `an I may stand alone over the middle of a text's first line`() {
+        val place = region(200, 80, 212)
+        fun found(text: String, vararg lines: ReadLine, confidence: Float = 0.97f) =
+            added(
+                search(letters(200, 80, 1), listOf(place)) {
+                    reading(text, confidence)
+                }.linesOfRegions(lines.toList()),
+            )
+        found("I", line("KNOW.", 166, 106, 246)) shouldBe listOf("I")
+        found("A", line("TRAITOR", 150, 106, 262)) shouldBe listOf("A")
+        // Over the line's end, too far up, over far larger letters, another letter, and one hardly read
+        found("I", line("KNOW.", 206, 106, 286)).shouldBeEmpty()
+        found("I", line("KNOW.", 166, 126, 246)).shouldBeEmpty()
+        val large = TextBox(126, 104, 286, 154)
+        found(
+            "I",
+            ReadLine(large, "KNOW.", FoundLine(large, null, "KNOW."), LineReading("KNOW.", 0.9f), null),
+        ).shouldBeEmpty()
+        found("L", line("KNOW.", 166, 106, 246)).shouldBeEmpty()
+        found("I", line("KNOW.", 166, 106, 246), confidence = 0.7f).shouldBeEmpty()
+        // And under the last line, where a stroke of the drawing is as likely
+        found("I", line("KNOW.", 166, 54, 246)).shouldBeEmpty()
     }
 
     @Test
@@ -237,6 +262,30 @@ class RowSearchTest {
     }
 
     @Test
+    fun `the ends of a row are one with what is between them, whatever its word`() {
+        val above = line("WHO PLAYED LADY", 100, 80, 340)
+        val ends = listOf(line("QO", 140, 106, 172), line("TH?", 252, 106, 300))
+        val ink = letters(100, 80, 15) + letters(140, 106, 10)
+        fun joined(text: String) = search(ink, listOf(region(140, 106, 300))) { reading(text, 0.95f) }
+            .withWholeRows(ends + above).map { it.text }
+        joined("QORVATH?") shouldBe listOf("QORVATH?", above.text)
+        // Another word altogether
+        joined("KORVATH?") shouldBe listOf("QO", "TH?", above.text)
+    }
+
+    @Test
+    fun `two texts on one row are not one, though a region runs over both`() {
+        val pieces = listOf(line("HIS", 100, 106, 148), line("NAME IS KNOWN", 164, 106, 364))
+        val ink = letters(100, 80, 3) + letters(100, 106, 3) + letters(164, 106, 13) + letters(160, 80, 13)
+        fun joined(vararg others: ReadLine) =
+            search(ink, listOf(region(100, 106, 364))) { reading("HIS NAME IS KNOWN", 0.95f) }
+                .withWholeRows(pieces + others).size - others.size
+        // Each under the middle of a line of its own, the right one's reaching close to the left
+        joined(line("SEE", 100, 80, 148), line("DO YOU KNOW IF", 160, 80, 368)) shouldBe 2
+        joined(line("THE FIRST ROW HERE", 100, 80, 364)) shouldBe 1
+    }
+
+    @Test
     fun `the pieces of a line cut between two columns stay apart, whatever the second finder has`() {
         val above = line("THE FIRST ROW IS HERE", 100, 80, 436)
         val ink = letters(100, 80, 21) + letters(100, 106, 3) + letters(164, 106, 14)
@@ -255,18 +304,18 @@ class RowSearchTest {
 
     @Test
     fun `the second recognizer is spared what the first makes nothing of, or is sure of`() {
-        val looks = mutableListOf<(LineReading?) -> Look>()
+        val looks = mutableListOf<(Int, LineReading?) -> Look>()
         val grey = page(letters(100, 80, 4))
         RowSearch(grey, MissedInk(grey), RegressionSet.costs, listOf(region(100, 80, 164))) { crops, look ->
             looks += look
             crops.map { null }
         }.linesOfRegions(emptyList())
         val look = looks.single()
-        look(LineReading("cYnm", 0.45f)) shouldBe Look.DROP
-        look(LineReading("WHAT", 0.6f)) shouldBe Look.ASK
-        look(LineReading("WHAT", 0.99f)) shouldBe Look.TAKE
-        look(LineReading("QORVAT", 0.99f)) shouldBe Look.ASK
-        look(LineReading("AS.WELL?", 0.99f)) shouldBe Look.ASK
-        look(null) shouldBe Look.ASK
+        look(0, LineReading("cYnm", 0.45f)) shouldBe Look.DROP
+        look(0, LineReading("WHAT", 0.6f)) shouldBe Look.ASK
+        look(0, LineReading("WHAT", 0.99f)) shouldBe Look.TAKE
+        look(0, LineReading("QORVAT", 0.99f)) shouldBe Look.ASK
+        look(0, LineReading("AS.WELL?", 0.99f)) shouldBe Look.ASK
+        look(0, null) shouldBe Look.ASK
     }
 }

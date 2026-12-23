@@ -79,6 +79,35 @@ class EnglishText(private val isCommon: (String) -> Boolean) {
         if (isCapital) small.replaceFirstChar(Char::uppercaseChar) else small
     }
 
+    /**
+     * [text] with the one letter in front of a long word nobody knows that makes a
+     * common one of it: "ONCENTRATE", its C on the drawing.
+     */
+    fun withFirstLetters(text: String): String = LONG_WORD.replace(text) { match ->
+        val small = match.value.lowercase()
+        if (!hasList || isWord(small) || isTwoWords(small)) return@replace match.value
+        val letter = ('a'..'z').singleOrNull { isCommon(it + small) } ?: return@replace match.value
+        (if (match.value[0].isUpperCase()) letter.uppercaseChar() else letter) + match.value
+    }
+
+    /** [text] with the apostrophes comics leave out, or draw too close to the letters: "CANT", "ILL LEAVE". */
+    fun withApostrophes(text: String): String = WITHOUT_APOSTROPHE.replace(text) { match ->
+        val word = match.value
+        val small = word.lowercase()
+        if (small == "ill" && isIll(text.take(match.range.first), text.drop(match.range.last + 1))) return@replace word
+        val at = APOSTROPHE_AT[small] ?: (word.length - 1)
+        word.take(at) + "'" + word.drop(at)
+    }
+
+    /** Whether "ill" between [before] and [after] is the word, and not "I'll". */
+    private fun isIll(before: String, after: String): Boolean {
+        val last = plain(before.trimEnd().takeLastWhile { it.isLetter() || it == '\'' || it == '’' })
+        val next = plain(after.trimStart().takeWhile { it.isLetter() || it == '\'' || it == '’' })
+        // "I'll" is always "I'll" something
+        val isLast = next.isEmpty() || !after.startsWith(' ')
+        return last in BEFORE_ILL || (last.isNotEmpty() && isLast) || next in AFTER_ILL
+    }
+
     private fun isI(word: String) = plain(word) in FORMS_OF_I
 
     /**
@@ -128,6 +157,35 @@ class EnglishText(private val isCommon: (String) -> Boolean) {
             "but", "and", "no", "so", "if", "or", "then", "what",
         )
         private val FORMS_OF_I = setOf("i", "i'm", "i'll", "i've", "i'd")
+
+        /** Where the apostrophe was in words that are no other without it, and in "ill"; in "cant" it is before the T. */
+        private val APOSTROPHE_AT = mapOf(
+            "ill" to 1, "im" to 1, "ive" to 1, "youre" to 3, "youve" to 3, "youll" to 3, "theyre" to 4, "theyve" to 4,
+            "theyll" to 4, "weve" to 2, "thats" to 4, "whats" to 4, "theres" to 5, "heres" to 4, "hes" to 2,
+            "shes" to 3,
+        )
+        private val WITHOUT_APOSTROPHE = Regex(
+            """(?<![\p{L}\p{N}'’-])(?<!- )(""" + APOSTROPHE_AT.keys.joinToString("|") +
+                """|(ca|wo|do|did|does|is|was|are|were|could|would|should|have|has|had|ai)nt)(?![\p{L}\p{N}'’-])""",
+            RegexOption.IGNORE_CASE,
+        )
+
+        /** What "ill" as a word of its own stands after, and before. */
+        private val BEFORE_ILL = setOf(
+            "am", "is", "are", "was", "were", "be", "been", "being", "i'm", "you're", "he's", "she's", "it's",
+            "they're", "we're", "feel", "feels", "feeling", "felt", "fall", "falls", "falling", "fell", "fallen",
+            "look", "looks", "looked", "get", "gets", "getting", "got", "become", "became", "very", "too", "not",
+            "really", "seriously", "mentally", "terminally", "critically", "gravely", "chronically", "the", "an", "any",
+            "no", "of", "speak", "bode", "bodes", "take", "taken", "wish",
+        )
+        private val AFTER_ILL = setOf(
+            "and", "or", "but", "in", "at", "from", "with", "because", "since", "when", "effects", "will", "omen",
+            "health", "people", "person", "man", "woman", "men", "women", "child", "children", "patient", "patients",
+            "mother", "father", "brother", "sister", "wife", "husband",
+        )
+
+        /** Eight letters and more, by itself: shorter ones are a letter away from too many. */
+        private val LONG_WORD = Regex("""(?<![\p{L}\p{N}'’-])(?<!- )\p{L}{8,}(?![\p{L}\p{N}'’-])""")
 
         private const val VOWELS = "aeiouy"
 

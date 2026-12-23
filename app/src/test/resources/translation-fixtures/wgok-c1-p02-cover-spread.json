@@ -8,7 +8,7 @@
   "imageWidth": 2560,
   "imageHeight": 1210,
   "selection": [0,0,2560,1210],
-  "readingsVersion": 12,
+  "readingsVersion": 13,
   "lines": [
     {"box":[232,716,319,732],"corners":[232.0,718.0,319.0,716.0,319.0,730.0,232.0,732.0],"mlKit":"Tamiki Wakaki","paddle":"Tamiki Wakaki","confidence":0.9993627,"read":"Tamiki Wakaki"},
     {"box":[175,1167,372,1178],"mlKit":"COVER ILLUSTRATION*R","paddle":"COVER ILLUSTRATION","confidence":0.98812383,"second":"COVER ILLUSTRATION/","read":"COVER ILLUSTRATION/"},
@@ -22,7 +22,7 @@
     {"box":[1438,479,1607,494],"corners":[1438.0,482.0,1607.0,479.0,1607.0,491.0,1438.0,494.0],"mlKit":"OF THIS HYPERACTVE AND","paddle":"OF THIS HYPERACTIVE AND","confidence":0.92904305,"second":"OF THIS HYPERACTIVE AND","read":"OF THIS HYPERACTIVE AND","wide":[1437,479,1609,494]},
     {"box":[1457,495,1590,509],"mlKit":"FEARLESS GIRL... 1?","paddle":"FEARLESS GIRL..!?","confidence":0.9243556,"second":"FEARLESS GIRL...!?","read":"FEARLESS GIRL...!?"},
     {"box":[1438,456,1460,463],"mlKit":"TDA","paddle":"TRACK TEAM. WHAT LURKS","confidence":0.98739374,"read":"TRACK TEAM. WHAT LURKS","wide":[1438,456,1608,463]},
-    {"box":[1442,580,1557,640],"corners":[1445.0,580.0,1557.0,584.0,1554.0,640.0,1442.0,636.0],"mlKit":"Ayumi","paddle":"Ayumi","confidence":0.97804,"second":"Ayumi","read":"Ayumi"},
+    {"box":[1442,580,1557,640],"corners":[1445.0,580.0,1557.0,584.0,1554.0,640.0,1442.0,636.0],"mlKit":"Ayumi","paddle":"Ayumi","confidence":0.97804,"second":"Ayumi","read":"Ayumi","wide":[1442,580,1557,625]},
     {"box":[1382,624,1599,672],"corners":[1384.0,624.0,1599.0,629.0,1597.0,672.0,1382.0,667.0],"mlKit":"Takaharo","paddle":"Takaharg","confidence":0.98887527,"second":"Takahara","read":"Takahara"},
     {"box":[1796,501,1888,550],"mlKit":"Mio","paddle":"Mio","confidence":0.9875607,"read":"Mio"},
     {"box":[1834,556,1974,603],"mlKit":"Aoy na","paddle":"Aoyo ma","confidence":0.8950891,"second":"Aoyama","read":"Aoyama"},

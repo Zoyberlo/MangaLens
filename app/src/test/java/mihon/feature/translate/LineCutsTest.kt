@@ -287,4 +287,20 @@ class LineCutsTest {
         println("$pages pages: $cuts")
         withClue(cuts) { cuts shouldHaveSize 35 }
     }
+
+    @Test
+    fun `two lines on one row stand apart when each is on the axis of its own text`() {
+        val left = TextBox(100, 100, 180, 120)
+        val right = TextBox(200, 100, 300, 120)
+        fun apart(vararg others: TextBox) = LineCuts.standApart(left, right, others.toList())
+        apart(TextBox(80, 76, 200, 96), TextBox(210, 124, 290, 144)) shouldBe true
+        // Only one of them is, the two together are, and a line too far down to say anything
+        apart(TextBox(80, 76, 200, 96)) shouldBe false
+        apart(TextBox(80, 76, 200, 96), TextBox(210, 124, 290, 144), TextBox(90, 124, 310, 144)) shouldBe false
+        apart(TextBox(80, 76, 200, 96), TextBox(210, 164, 290, 184)) shouldBe false
+        // As close as words are
+        val near = TextBox(185, 100, 285, 120)
+        val others = listOf(TextBox(80, 76, 200, 96), TextBox(195, 124, 275, 144))
+        LineCuts.standApart(left, near, others) shouldBe false
+    }
 }

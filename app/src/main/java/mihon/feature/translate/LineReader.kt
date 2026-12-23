@@ -47,6 +47,9 @@ class ReadLine(
     /** Its text's corners, as [FoundLine.corners], when known. */
     val corners: List<Float>? get() = found?.corners ?: region?.textCorners
 
+    /** The same line in another [box]. */
+    fun withBox(box: TextBox) = ReadLine(box, text, found, first, second, region)
+
     /**
      * Whether this may be no text but the drawing: no two of the three readers
      * have the same letters, and neither recognizer is sure of its own.
@@ -147,7 +150,8 @@ class LineReader(
         }
         val doubtful = lines.indices.filter { index ->
             val reading = firsts[index]?.best ?: return@filter crops[index] != null
-            vote.needsSecond(reading, lines[index].mlKit)
+            vote.needsSecond(reading, lines[index].mlKit) ||
+                TextSlips.hasLostStroke(reading.text, lines[index].mlKit)
         }
         // Those with letters missing are read once more anyway: the second reader gets them only then
         val toWiden = widened.filter { (index, box) ->
@@ -161,10 +165,12 @@ class LineReader(
             readTwice(doubtful.filter { it in toWiden && it !in wider }) + wider
         }.forEach { (index, line) -> whole[index] = line }
 
-        val rows = RowSearch(grey, ink, costs, timed("waiting", regions), reach) { crops, look ->
-            readCrops(page, crops, look = look).also { readTwice += it.count { reading -> reading?.second != null } }
-        }
-        val withRegions = timed("regions") { whole + rows.linesOfRegions(whole) }
+        fun readMore(crops: List<RowCrop>, look: (Int, LineReading?) -> Look) = readCrops(page, crops, look = look)
+            .also { readTwice += it.count { reading -> reading?.second != null } }
+        val known = timed("waiting", regions).filter { reach.reaches(it.textBox) }
+        val fitted = timed("fitting") { RegionFit(grey, costs, known, ::readMore).fitted(whole) }
+        val rows = RowSearch(grey, ink, costs, known, reach, ::readMore)
+        val withRegions = timed("regions") { fitted + rows.linesOfRegions(fitted) }
         val all = timed("rows") { rows.withMissedRows(rows.withWholeRows(withRegions)) }
         return Result(all, readTwice, times.removeSuffix(", ").toString())
     }
@@ -178,7 +184,8 @@ class LineReader(
             else -> ""
         }
         if (text.isBlank()) return line.mlKit
-        return listOfNotNull(line.mlKit, first?.best?.text).fold(text) { chosen, other ->
+        val mended = TextSlips.mended(text, line.mlKit, costs)
+        return listOfNotNull(line.mlKit, first?.best?.text).fold(mended) { chosen, other ->
             OcrText.withCapitalsOf(other, chosen)
         }
     }
@@ -206,14 +213,14 @@ class LineReader(
 
     /**
      * [places] of [page], each read by the first recognizer and then as the
-     * [look] at that says; null for those dropped, or where the second gave
-     * nothing.
+     * [look] at that says, given its place's index; null for those dropped, or
+     * where the second gave nothing.
      */
     private fun readCrops(
         page: Pixels,
         places: List<RowCrop>,
         mlKit: List<String> = places.map { "" },
-        look: (LineReading?) -> Look = { Look.ASK },
+        look: (Int, LineReading?) -> Look = { _, _ -> Look.ASK },
     ): List<CropReading?> {
         if (places.isEmpty()) return emptyList()
         val crops = places.map { place ->
@@ -223,7 +230,7 @@ class LineReader(
                     .let(page::crop)
         }
         val firsts = first(crops)
-        val looks = firsts.map { look(it?.best) }
+        val looks = firsts.mapIndexed { index, reading -> look(index, reading?.best) }
         val asked = crops.indices.filter { looks[it] == Look.ASK }
         val seconds = asked.zip(second(asked.map(crops::get))).toMap()
         return crops.indices.map { index ->

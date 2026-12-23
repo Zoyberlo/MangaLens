@@ -397,7 +397,8 @@ Two fixes shipped for this:
 
 ## Known rough edges
 
-- **A block's first "I" is sometimes not read** (2026-12-23). On *The Hero ... Retires as
+- **A block's first "I" is sometimes not read** (2026-12-23), though one the second
+  finder has a region for is read now (`RowSearch.mayBeSingle`). On *The Hero ... Retires as
   a Baker* p3 it is an outlined letter on the drawing, which neither finder nor the
   search for missed ink sees; a rule for a lone "I" over a first line only brought in
   a scrap of a cut bubble. On p5 PaddleOCR reads "HAD", and is sure, where OpenOCRv2

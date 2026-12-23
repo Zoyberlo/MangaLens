@@ -8,7 +8,7 @@
   "imageWidth": 900,
   "imageHeight": 16000,
   "selection": [0,1455,900,3465],
-  "readingsVersion": 12,
+  "readingsVersion": 13,
   "lines": [
     {"box":[32,2552,474,2705],"mlKit":"PARRV","paddle":"PARRY","confidence":0.9998155,"second":"PARRY","read":"PARRY"},
     {"box":[228,3368,633,3543],"mlKit":"BASIC","paddle":"BASIC","confidence":0.9944814,"read":"BASIC"},

@@ -20,7 +20,7 @@ class WordVoteTest {
 
         @Test
         fun `common words, numbers and stammers cost nothing`() {
-            listOf("INVOLVED.", "don't", "WE'RE", "I'LL", "W-WHAT?!", "11:29:35.", "6TH", "I", "...", "senpai")
+            listOf("INVOLVED.", "don't", "WE'RE", "I'LL", "W-WHAT?!", "11:29:35.", "6TH", "I", "...", "senpai", "M-...")
                 .filter { costs.of(it) != 0.0 }.shouldBeEmpty()
         }
 
@@ -116,6 +116,13 @@ class WordVoteTest {
             vote.decide(scores, scores, mlKit = "OFAJOB") shouldBe "OF A JOB"
             // No chance of a space anywhere: a name
             vote.decide(scores("OFAJOB"), scores("OFAJOB"), mlKit = "OFAJOB") shouldBe "OFAJOB"
+        }
+
+        @Test
+        fun `a word with an apostrophe inside ends where the next begins`() {
+            // No chance of a space anywhere, and no name either
+            vote.decide(scores("DON'TDO"), scores("DON'TDO"), mlKit = "DON'TDO") shouldBe "DON'T DO"
+            vote.decide(scores("QORVA'S"), scores("QORVA'S"), mlKit = "QORVA'S") shouldBe "QORVA'S"
         }
 
         @Test
