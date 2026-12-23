@@ -137,8 +137,10 @@ internal object PlainGrounds {
                 whole[piece]++
                 if (zone[index]) inZone[piece]++
             }
-            fun isLetter(index: Int) = pieces.of[index].let { it >= 0 && inZone[it] >= MIN_IN_ZONE * whole[it] }
-            val letters = Masks.grown(BooleanArray(ground.size, ::isLetter), width, height, by = 1)
+            val dots = dotsAtEnds(pieces.boxes)
+            fun isLetter(piece: Int) = inZone[piece] >= MIN_IN_ZONE * whole[piece] || piece in dots
+            fun isLetterAt(index: Int) = pieces.of[index].let { it >= 0 && isLetter(it) }
+            val letters = Masks.grown(BooleanArray(ground.size, ::isLetterAt), width, height, by = 1)
 
             // Plain right round the letters, and nearly so a little further: a white rim on a
             // screentone would leave a white patch
@@ -174,7 +176,7 @@ internal object PlainGrounds {
             // A thin line is a gap like a speck of the scan is, but longer
             val drawn = max(LEAST_DRAWN_PX, (LEAST_DRAWN * size).toInt())
             val isDrawn = BooleanArray(whole.size) {
-                pieces.boxes[it].run { max(width, height) } >= drawn && inZone[it] < MIN_IN_ZONE * whole[it]
+                pieces.boxes[it].run { max(width, height) } >= drawn && !isLetter(it)
             }
             val free = closed(BooleanArray(ground.size) { ground[it] || letters[it] })
             for (index in free.indices) {
@@ -194,9 +196,43 @@ internal object PlainGrounds {
             val painted = Masks.grown(letters, width, height, PAINT_PX)
             return PlainGround(
                 colour = (0xFF shl 24) or colour,
-                letters = PixelMask(area, BooleanArray(ground.size) { painted[it] && (ground[it] || isLetter(it)) }),
+                letters = PixelMask(area, BooleanArray(ground.size) { painted[it] && (ground[it] || isLetterAt(it)) }),
                 free = PixelMask(area, free),
             )
+        }
+
+        /**
+         * Of [pieces], boxes in the window, the dots before and after a level line that
+         * its box leaves out: two or more alike on its foot, each close to the line or to
+         * the one before.
+         */
+        private fun dotsAtEnds(pieces: List<TextBox>): Set<Int> {
+            if (block.isVertical || block.leaning.isNotEmpty()) return emptySet()
+            val least = max(2.0, LEAST_DOT * size)
+            val small = pieces.indices.filter { index ->
+                pieces[index].run { min(width, height) >= least && max(width, height) <= LARGEST_DOT * size }
+            }
+            val dots = mutableSetOf<Int>()
+            for (line in own) {
+                val foot = line.bottom - area.top
+                val onFoot = small.filter { pieces[it].bottom in foot - (DOT_FOOT * size).toInt()..foot + size / 4 }
+                for (isBefore in listOf(true, false)) {
+                    val run = mutableListOf<Int>()
+                    var end = if (isBefore) line.left - area.left else line.right - area.left
+                    for (dot in onFoot.sortedBy { if (isBefore) -pieces[it].right else pieces[it].left }) {
+                        val box = pieces[dot]
+                        val apart = if (isBefore) end - box.right else box.left - end
+                        val isAlike = run.isEmpty() ||
+                            max(box.height, pieces[run.last()].height) <=
+                            DOTS_ALIKE * min(box.height, pieces[run.last()].height)
+                        if (apart < 0 || apart > DOT_REACH * size || !isAlike) continue
+                        run += dot
+                        end = if (isBefore) box.left else box.right
+                    }
+                    if (run.size >= 2) dots += run
+                }
+            }
+            return dots
         }
 
         /** The room of a leaning line, in the window: its [corners] moved out along the text and across it. */
@@ -288,6 +324,13 @@ internal object PlainGrounds {
     private const val ZONE_ALONG = 0.4
     private const val ZONE_ACROSS = 0.2
     private const val MIN_IN_ZONE = 0.8
+
+    // A dot of an ellipsis, in letter heights: its size, and how far over the line's foot and from its end
+    private const val LEAST_DOT = 0.08
+    private const val LARGEST_DOT = 0.35
+    private const val DOT_FOOT = 0.45
+    private const val DOT_REACH = 0.6
+    private const val DOTS_ALIKE = 1.6
 
     // The two rings round the letters, in letter heights, and how plain they are
     private const val CLOSE_BY = 0.12

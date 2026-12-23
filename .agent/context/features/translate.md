@@ -372,7 +372,8 @@ the search to 179 pages of other titles (outside git).
 - **Elsewhere outside a bubble a box covers the text:** the block's OCR bounds plus
   a fifth of a line (`TranslatedBlock.margin`), opaque, with a thin border. White,
   or where the original is light lettering on a dark ground that ground's colour,
-  with white text (`BoxGround`). It never widens, grows or moves further (the owner's rule, 2026-12-21: the
+  with white text (`BoxGround`). It takes in the whole of a first or last
+  letter that the recognizer's box cuts (`CutLetters`). Otherwise it never widens, grows or moves further (the owner's rule, 2026-12-21: the
   picture comes first).
 - **A leaning text gets a leaning box** (`OcrLayout.turnedBox`,
   `TranslatedBlock.turned`): along its lines when they lean 5° to 80°, and 90°

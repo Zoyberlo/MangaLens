@@ -573,6 +573,21 @@ black strips, and further off is the white page.
 **Checked** by eye on every block outside bubbles of 55 pages of 12 titles and of the
 179 pages: 19 of the latter's 212 get a dark box, none with dark lettering.
 
+## No bits of letters beside a translation
+
+**What** (2026-12-23): two things the lines' boxes leave out are taken for the text's.
+- **Letters a box's end cuts through** (`CutLetters`): the box over the block widens to
+  hold them whole. A letter counts with 15% of it in the line, of a letter's size, and
+  ink of the line's own kind, 60 grey levels off its ground. The owner's rule "a box
+  covers only its text" holds: half a letter is still its text. Not when the wider box
+  would reach another line. `MissedInk` doesn't do it: it needs black or white
+  letters on a plain light or dark ground, for reading.
+- **Dots at a line's ends on plain ground** (`PlainGrounds.dotsAtEnds`): ML Kit boxes
+  "CONTENT." and leaves the other two dots. Two or more alike on the line's foot, each
+  within 0.6 of a letter of the last. One alone is a speck of the scan.
+**Left as they are:** dots with a rim on a tone or a drawing ("CLATTER..." on *SPY x
+FAMILY* p5): they can't be told from the drawing.
+
 ## Drawings in a bubble stay
 
 **What** (2026-12-22): painting a shape leaves out what is drawn in it: a small

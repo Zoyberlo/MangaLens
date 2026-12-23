@@ -88,6 +88,18 @@ class PlainGroundTest {
     }
 
     @Test
+    fun `the dots at a line's ends go with it, a lone speck does not`() {
+        fun dot(x: Int, y: Int = 107) = TextBox(x, y, x + 3, y + 3)
+        val after = listOf(dot(250), dot(258), dot(266))
+        val ground = grounds(page(letters + after + dot(136))).single().shouldNotBeNull()
+        after.forEach { ground.letters.at(it.left + 1, it.top + 1).shouldBeTrue() }
+        ground.letters.at(137, 108).shouldBeFalse()
+        // Nor what stands over the line's foot
+        val over = listOf(dot(250, 92), dot(258, 92))
+        grounds(page(letters + over)).single().shouldNotBeNull().letters.at(251, 93).shouldBeFalse()
+    }
+
+    @Test
     fun `of a leaning line only what lies along it is lettering`() {
         // 200 long and 20 tall, 20 degrees down to the right; its box holds the picture over it too
         val (along, down) = cos(PI / 9) to sin(PI / 9)

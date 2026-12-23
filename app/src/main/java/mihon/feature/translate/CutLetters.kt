@@ -1,0 +1,71 @@
+package mihon.feature.translate
+
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * The first and last letters of a block that the recognizer's boxes cut through:
+ * a box over the block must cover them whole, or half a letter stays beside it.
+ * Of any colour, unlike [MissedInk], which reads letters and needs black or white.
+ * Pure; covered by `CutLettersTest`.
+ */
+internal object CutLetters {
+
+    /**
+     * The box round a block's level [lines] with the letters its left and right
+     * edges cut. [region]: what of the page [read] can give the pixels of.
+     */
+    fun takeIn(lines: List<TextBox>, lettering: Int, region: TextBox, read: (TextBox) -> Pixels): TextBox {
+        val text = lines.reduce(TextBox::union)
+        val reach = (REACH * lettering).toInt()
+        val area = TextBox(
+            max(region.left, text.left - reach),
+            max(region.top, text.top - lettering / 2),
+            min(region.right, text.right + reach),
+            min(region.bottom, text.bottom + lettering / 2),
+        )
+        if (area.width <= 0 || area.height <= 0) return text
+        val width = area.width
+        val levels = read(area).pixels.let { pixels -> IntArray(pixels.size) { Luma.of(pixels[it]) } }
+
+        var (left, _, right, _) = text
+        for (line in lines) {
+            val rows = max(line.top, area.top) until min(line.bottom, area.bottom)
+            val inLine = rows.flatMap { y ->
+                (max(line.left, area.left) until min(line.right, area.right)).map { x ->
+                    levels[(y - area.top) * width + x - area.left]
+                }
+            }.sorted()
+            if (inLine.isEmpty()) continue
+            // A line's box holds more ground than ink, and the ink is what differs the most
+            val ground = inLine[inLine.size / 2]
+            val isLight = inLine.count { it - ground >= CONTRAST } > inLine.count { ground - it >= CONTRAST }
+            val isInk = BooleanArray(levels.size) {
+                abs(levels[it] - ground) >= CONTRAST && (levels[it] > ground) == isLight
+            }
+            for (piece in Masks.pieces(isInk, width, area.height).boxes) {
+                val letter = with(piece) {
+                    TextBox(this.left + area.left, top + area.top, this.right + area.left, bottom + area.top)
+                }
+                val inRow = min(letter.bottom, line.bottom) - max(letter.top, line.top)
+                val inside = min(letter.right, line.right) - max(letter.left, line.left)
+                if (inRow < MIN_IN_ROW * letter.height || inside < MIN_INSIDE * letter.width) continue
+                if (letter.height !in (0.5 * line.height).toInt()..(1.35 * line.height).toInt()) continue
+                if (letter.width > MAX_WIDTH * line.height) continue
+                left = min(left, letter.left)
+                right = max(right, letter.right)
+            }
+        }
+        return TextBox(left, text.top, right, text.bottom)
+    }
+
+    /** Grey levels between ink and ground. */
+    private const val CONTRAST = 60
+
+    // Of a letter: how far beside the text to look, in its heights; how much of it lies in the line
+    private const val REACH = 1.6
+    private const val MIN_IN_ROW = 0.7
+    private const val MIN_INSIDE = 0.15
+    private const val MAX_WIDTH = 1.6
+}

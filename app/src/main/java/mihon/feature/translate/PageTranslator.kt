@@ -259,7 +259,7 @@ class PageTranslator(
         val merged = seen.use { BlockGrounds.of(items, layout, ink, it) }.map { block ->
             RecognizedBlock(
                 text = layout.blocks[block.index].text,
-                bounds = layout.blocks[block.index].box.toRect(),
+                bounds = block.box.toRect(),
                 bubble = block.bubble,
                 lettering = block.lettering,
                 ground = block.boxColour

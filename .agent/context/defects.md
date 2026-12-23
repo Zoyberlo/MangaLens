@@ -47,6 +47,7 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 
 | Since | Who | Task | Files |
 |---|---|---|---|
+| 2026-12-23 | MangaLens side session (5cb5b685) | DEF-32: first the bits of letters left, then the leaked paint; where it stands is in its entry | `PlainGround.kt`, `BlockGrounds.kt`, `BoxGround.kt`, `BubbleSearch.kt`, `BubbleDetector.kt` (with the fixtures' cache), their tests, `decisions.md`, `features/translate.md`, `defects.md` |
 
 ## Known defects
 
@@ -652,12 +653,12 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   `BubbleDetector.VERSION` and the fixtures' cache rewritten.
 - **The bits, found so far:** the joint of two bubbles (*Kagurabachi* p9) is right since
   DEF-29. Left are dots at a line's end outside its box (*Kagurabachi* p1, *SPY x FAMILY*
-  p5) and first letters that reach past the box (*Inkya Joshi* p2, "NEW"). **Next, not
-  tried:** on plain ground count small round pieces on a line's foot, within a letter
-  or so of its end, as its letters (`PlainGrounds`); for a box, take in the whole of
-  a letter that its edge cuts.
+  p5) and first letters that reach past the box (*Inkya Joshi* p2, "NEW").
+- **Fix for the bits** (2026-12-23): `CutLetters` and `PlainGrounds.dotsAtEnds`
+  (`decisions.md`, "No bits of letters beside a translation"). Dots on a tone or a
+  drawing stay.
 - **Files a fix would touch:** `PlainGround.kt`, `BubbleDetector.kt`, `BubbleSearch.kt`.
-- **Status:** open, measured only; no code changed yet.
+- **Status:** the bits: fixed, awaiting owner review. The leaked paint: open.
 
 ### DEF-33 — Slow large pages, and very small text (2026-12-23)
 

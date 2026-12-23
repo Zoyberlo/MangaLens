@@ -16,10 +16,12 @@ internal object BlockGrounds {
     /**
      * A block shown, [index] into the layout's. [bubble]: its part of the shape it
      * is in, [drawings][BubbleShape.drawings] known. [boxColour]: outside one, as
-     * [BoxGround] has it.
+     * [BoxGround] has it. [box]: round its text, with the letters its lines' boxes cut
+     * ([CutLetters]).
      */
     class Block(
         val index: Int,
+        val box: TextBox,
         val lettering: Int,
         val bubble: BubbleShape?,
         val turned: TurnedBox?,
@@ -53,7 +55,14 @@ internal object BlockGrounds {
         val blocks = layout.kept.map { index ->
             val bubble = bubbles[index]
             val turned = if (bubble == null) OcrLayout.turnedBox(linesOf(index)) else null
-            Block(index, OcrLayout.lettering(linesOf(index), turned), bubble, turned, plain = null)
+            Block(
+                index,
+                layout.blocks[index].box,
+                OcrLayout.lettering(linesOf(index), turned),
+                bubble,
+                turned,
+                plain = null,
+            )
         }
         if (page == null) return blocks
 
@@ -86,15 +95,29 @@ internal object BlockGrounds {
         val region = with(page.luma) { TextBox(left, top, right, bottom) }
         val coloured = outside.zip(grounds) { block, plain ->
             val own = layout.blocks[block.index].members
+            val boxes = own.map { lines[it].box }
+            val others = texts.filterIndexed { index, _ -> index !in own }.filterNotNull()
             val colour = BoxGround.of(
-                lines = own.map { lines[it].box },
-                others = texts.filterIndexed { index, _ -> index !in own }.filterNotNull(),
+                lines = boxes,
+                others = others,
                 lettering = block.lettering,
                 region = region,
                 read = page::read,
             )
-            block to Block(block.index, block.lettering, null, block.turned, plain, colour)
+            val whole = if (plain == null && block.turned == null &&
+                !OcrLayout.isVerticalLettering(own.map(lines::get))
+            ) {
+                // Not over another text for it
+                CutLetters.takeIn(boxes, block.lettering, region, page::read)
+                    .takeIf { wider -> others.none { it.overlaps(wider) && !it.overlaps(block.box) } }
+            } else {
+                null
+            }
+            block to Block(block.index, whole ?: block.box, block.lettering, null, block.turned, plain, colour)
         }.toMap()
         return blocks.map { coloured[it] ?: it }
     }
+
+    private fun TextBox.overlaps(other: TextBox) =
+        left < other.right && other.left < right && top < other.bottom && other.top < bottom
 }
