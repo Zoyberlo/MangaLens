@@ -47,7 +47,6 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 
 | Since | Who | Task | Files |
 |---|---|---|---|
-| 2026-12-23 | MangaLens side session (5cb5b685) | DEF-32: leaked shape, leftover letters; where it stands is in its entry | `BubbleSearch.kt`, `BubbleDetector.kt` (with the fixtures' cache), `PlainGround.kt`, their tests, `decisions.md`, `defects.md` |
 
 ## Known defects
 
@@ -623,8 +622,8 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   black text. 7 of 12 titles, about 20 blocks.
 - **Fix** (2026-12-23): such a box has the ground's colour and white text
   (`BoxGround`; `decisions.md`, "A dark box where the lettering is light on dark").
-- **Status:** fixed, awaiting owner review. Dark lettering on a coloured ground keeps
-  its white box.
+- **Status:** fixed, awaiting owner review; not yet looked at on the phone. Dark
+  lettering on a coloured ground keeps its white box.
 
 ### DEF-31 — Slips in reading single words (2026-12-23)
 
@@ -647,14 +646,18 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   panel for the bubble, not the see-through caption in it. Close round the letters
   (0.15 to 0.5 of a letter) the middle grey level is 243, further than 1.5 letters off
   it is 221. Of 808 shapes on 234 pages none of the other second ones differs by more
-  than 15. So: `BubbleSearch` rejects a shape that differs by 18 or more; the caption
-  then counts as plain ground, like the other four on the page. It needs a new
+  than 15; one of the first search does by 17, rightly. **Next:** let `BubbleSearch`
+  (`judge`) reject a shape that differs by 18 or more. The caption should then count as
+  plain ground, like others on the page; not tried yet. It needs a new
   `BubbleDetector.VERSION` and the fixtures' cache rewritten.
 - **The bits, found so far:** the joint of two bubbles (*Kagurabachi* p9) is right since
   DEF-29. Left are dots at a line's end outside its box (*Kagurabachi* p1, *SPY x FAMILY*
-  p5) and first letters that reach past the box (*Inkya Joshi* p2, "NEW").
+  p5) and first letters that reach past the box (*Inkya Joshi* p2, "NEW"). **Next, not
+  tried:** on plain ground count small round pieces on a line's foot, within a letter
+  or so of its end, as its letters (`PlainGrounds`); for a box, take in the whole of
+  a letter that its edge cuts.
 - **Files a fix would touch:** `PlainGround.kt`, `BubbleDetector.kt`, `BubbleSearch.kt`.
-- **Status:** taken 2026-12-23, MangaLens side session (5cb5b685).
+- **Status:** open, measured only; no code changed yet.
 
 ### DEF-33 — Slow large pages, and very small text (2026-12-23)
 
