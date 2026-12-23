@@ -1,5 +1,6 @@
 package mihon.feature.translate
 
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Future
 import kotlin.math.abs
 import kotlin.math.max
@@ -163,8 +164,9 @@ internal object BubbleSearch {
 
         /**
          * One line's search. It changes nothing of the picture's, so several can
-         * run at once: [learn] does that afterwards. [field] is known under [key],
-         * and [isFirst] says that it was made for this line.
+         * run at once: [learn] does that afterwards, while later ones still run.
+         * [field] is known under [key], and [isFirst] says that it was made for
+         * this line.
          */
         inner class Search(
             val line: Int,
@@ -453,8 +455,8 @@ internal object BubbleSearch {
                 return found.map { Core(it.share, it.radius, at, it.count, it.box, reached) }.reversed()
             }
 
-            /** Regions that filled little of their hull. */
-            val ragged = mutableListOf<Core>()
+            /** Regions that filled little of their hull. [learn] adds to them while other searches go through them. */
+            val ragged = CopyOnWriteArrayList<Core>()
 
             /** Whether nearly the same region was clearly ragged for another line: a little larger ball, or smaller. */
             fun wasRagged(core: Core): Boolean = ragged.any { other ->

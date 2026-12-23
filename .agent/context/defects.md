@@ -688,9 +688,11 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 - **Evidence:** the stack trace of `BubblePagesTest` (`wasRagged`, `BubbleSearch.kt`), once in
   a run of the tests on 2026-12-23 and once on 2026-12-22; `LiveTranslationRun` once. Not
   yet seen in a log of the phone.
-- **Way out:** a `CopyOnWriteArrayList` there: few regions are added, many looked up. The
-  shapes have to stay the same on the 179 pages.
-- **Status:** open. Until then a run of the tests may fail with it; run them again.
+- **How often:** seldom. The old code went through 478 pages once without it.
+- **Fix** (2026-12-23): the list is a `CopyOnWriteArrayList`. The outlines on the 478 pages
+  are the same to the point with it and without. `BubbleSearchTest` ("searches running at
+  once do not disturb each other") failed each time with the plain list.
+- **Status:** fixed, awaiting owner review.
 
 ### DEF-37 — Letters and marks are lost, two texts are joined (2026-12-23)
 

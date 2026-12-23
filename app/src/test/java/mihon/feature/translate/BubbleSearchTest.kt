@@ -5,8 +5,11 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
 
 /** On drawn pages: a round bubble of radius 80 round two lines, its outline broken in ways a flood fill leaks through. */
 class BubbleSearchTest {
@@ -101,5 +104,29 @@ class BubbleSearchTest {
     fun `never takes a part of a block`() {
         val below = lines + listOf(TextBox(165, 300, 235, 318))
         BubbleSearch.find(page { it !in 40.0..46.0 }, below, listOf(0, 1, 2), listOf(listOf(0, 1, 2))).shouldBeEmpty()
+    }
+
+    @Test
+    fun `searches running at once do not disturb each other`() {
+        // Captions in white crosses on black: too ragged for a bubble, which the lines after each are told
+        val across = 10
+        val cell = 90
+        val captions = List(across * across) { index ->
+            val x = index % across * cell + cell / 2
+            val y = index / across * cell + cell / 2
+            TextBox(x - 12, y - 5, x + 12, y + 5)
+        }
+        val side = across * cell
+        val values = ByteArray(side * side) { index ->
+            val x = abs(index % side % cell - cell / 2)
+            val y = abs(index / side % cell - cell / 2)
+            val isLetter = x < 12 && y < 5 && (x / 3) % 2 == 0
+            (if (min(x, y) < 14 && max(x, y) < 42 && !isLetter) 255 else 0).toByte()
+        }
+        val luma = Luma(0, 0, side, side, values)
+        // A matter of timing, so more than once
+        repeat(20) {
+            BubbleSearch.find(luma, captions, captions.indices.toList(), captions.map { emptyList() }).shouldBeEmpty()
+        }
     }
 }

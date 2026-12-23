@@ -821,6 +821,8 @@ pink, grey or black.
   results taken in one by one, in the old order, since one search spares lines after
   it; the shapes are the same to the point on all 179 pages. 0.1 s less on
   a page with many of them, on the MI 9.
+  What a search tells the later ones is added while some of them run, so the list of it
+  (`Field.ragged`) has to bear that: a plain one failed now and then (DEF-38).
 - **Not beside the reading:** on 19 of the set's 23 pages the reading widens, adds or
   joins lines, and the shapes depend on the lines' boxes. It would be done twice.
 **Don't:** loosen a test for one missed bubble without the 179 pages
