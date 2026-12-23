@@ -178,7 +178,8 @@ Run it in **both** paged and webtoon mode:
   webtoon, with a toast, when its pages are long strips (two of pages 1–5 at
   least 2.5× taller than wide, none wider than tall); a manga with normal or
   wide pages stays paged across several chapters; a series with a mode chosen
-  by hand keeps it. Each decision is an INFO line, `I/WebtoonDetection: …`. To
+  by hand keeps it. A series from WEBTOON switches at once, whatever its pages
+  measure. Each decision is an INFO line, `I/WebtoonDetection: …`. To
   re-run it, set the series back to Default in Reading mode and reopen.
 
 Translation logs one INFO line per area (`Translate area: <outcome>, …`); read

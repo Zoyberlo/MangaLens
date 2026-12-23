@@ -1,5 +1,7 @@
 package mihon.feature.reader
 
+import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -84,6 +86,53 @@ class WebtoonDetectionTest {
         WebtoonDetection.voters(3) shouldBe listOf(1, 2)
         WebtoonDetection.voters(6) shouldBe listOf(1, 2, 3, 4, 5)
         WebtoonDetection.voters(40) shouldBe listOf(1, 2, 3, 4, 5)
+    }
+
+    @Test
+    fun `WEBTOON is told by its host`() {
+        listOf(
+            "https://www.webtoons.com",
+            "https://webtoons.com/en/",
+            "http://M.WEBTOONS.COM",
+            " https://www.webtoons.com ",
+        )
+            .forEach { withClue(it) { WebtoonDetection.isStripSource(it) shouldBe true } }
+        listOf(
+            "https://mywebtoons.com",
+            "https://webtoons.com.example.org",
+            "https://example.org/webtoons.com",
+            "https://example.org?from=www.webtoons.com",
+            "https://webtoons.org",
+            "webtoons.com",
+            "https://mangadex.org",
+            "not an address",
+            "",
+            null,
+        ).forEach { withClue(it) { WebtoonDetection.isStripSource(it) shouldBe false } }
+    }
+
+    @Test
+    fun `a series of WEBTOON opens as a strip unless it has a mode of its own`() {
+        fun opens(
+            own: ReadingMode,
+            default: ReadingMode = ReadingMode.RIGHT_TO_LEFT,
+            at: String? = "https://www.webtoons.com",
+        ) =
+            WebtoonDetection.opensAsStrip(at, own.flagValue, default.flagValue)
+        opens(ReadingMode.DEFAULT) shouldBe true
+        // By hand, also back to pages
+        ReadingMode.entries.filter { it != ReadingMode.DEFAULT }.forEach { withClue(it) { opens(it) shouldBe false } }
+        // The default is a strip already
+        opens(ReadingMode.DEFAULT, default = ReadingMode.CONTINUOUS_VERTICAL) shouldBe false
+        // Another source, and a local series, which has no address
+        opens(ReadingMode.DEFAULT, at = "https://mangadex.org") shouldBe false
+        opens(ReadingMode.DEFAULT, at = null) shouldBe false
+    }
+
+    @Test
+    fun `the log line of a switch by source names it`() {
+        WebtoonDetection.describe("Some Title", "https://www.webtoons.com") shouldBe
+            "switched to webtoon; Some Title; source https://www.webtoons.com"
     }
 
     @Test

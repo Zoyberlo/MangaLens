@@ -1035,5 +1035,12 @@ webtoon chapter into one giant image used to be caught by the single-page rule
 and no longer are; such a series needs its reading mode set by hand once.
 Series already switched by mistake look the same as a manual choice, so they are
 not migrated; the owner resets them by hand.
+**One source is switched by its host, unmeasured** (2026-12-23, DEF-34): webtoons.com and
+its subdomains (`WebtoonDetection.isStripSource`). WEBTOON has strips only, and cuts
+them into slices of 800x665 to 800x1280, so none is tall and every series of it opened as
+pages. Told by the address, not by the source's name, which an extension may change;
+before the reader learns of the series, so that no page flashes in paged mode. The
+owner's choice (2026-12-23): this source alone. Lowering 2.5 for all would switch manga:
+a common page is 1.4 to 1.5 times taller than wide, and WEBTOON's slices are 0.8 to 1.6.
 **Don't:** Switch on one page, let page 0 vote, decide before every voter has
 reported, or bring back the single-page rule without a second signal.

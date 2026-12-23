@@ -81,6 +81,7 @@ import mihon.feature.reader.PageSize
 import mihon.feature.reader.WebtoonDetection
 import mihon.feature.reader.WebtoonVerdict
 import mihon.feature.reader.announceWebtoonSwitch
+import mihon.feature.reader.switchedBySource
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
@@ -362,7 +363,15 @@ class ReaderViewModel(
                 val manga = getManga.await(mangaId) ?: error("Requested manga of id $mangaId not found")
                 val source = sourceManager.getOrStub(manga.source)
                 incognitoMode = getIncognitoState.await(manga.source)
-                mutableState.update { it.copy(manga = manga, source = source) }
+                val opened = switchedBySource(
+                    context,
+                    manga,
+                    source,
+                    readerPreferences.defaultReadingMode.get(),
+                    setMangaViewerFlags,
+                    getManga,
+                )
+                mutableState.update { it.copy(manga = opened, source = source) }
                 if (chapterId == -1L) chapterId = initialChapterId
 
                 loader = ChapterLoader(

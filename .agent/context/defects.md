@@ -679,7 +679,9 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 
 - **What:** the site cuts its strips into slices of 800x665 to 800x1280, and none
   reaches `WebtoonDetection.TALL_RATIO` (2.5), so the long strip mode is not chosen.
-- **Status:** open; it changes the reader, so the owner decides.
+- **Fix** (2026-12-23, the owner's choice): a series from webtoons.com with no reading
+  mode of its own opens as a long strip (`decisions.md`, "Webtoon auto-detection").
+- **Status:** fixed, awaiting owner review.
 
 ### DEF-16 — One junk block shows "." and holds up the whole page for ~10 s (2026-12-20)
 

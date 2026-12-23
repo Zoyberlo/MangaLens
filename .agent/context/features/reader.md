@@ -57,14 +57,18 @@ The translation that uses this is in `features/translate.md` → "WebGPU
 reader"; the placement formulas are in `specs/webgpu-translation.md` →
 "Coordinates".
 
-**Fork addition:** webtoon auto-detection. After a chapter loads,
+**Fork addition:** webtoon auto-detection. A series from webtoons.com, told by its
+source's host, switches to webtoon mode in `ReaderViewModel.init()`, before the
+viewer is chosen (`switchedBySource`): no page of it is measured or shown in paged
+mode. For every other source, after a chapter loads,
 `ReaderViewModel.maybeAutoDetectWebtoon()` waits for pages 1–5 to load or fail,
 bounds-decodes each, and asks `mihon/feature/reader/WebtoonDetection.kt`: the
 series switches to webtoon mode, for good, only when at least two of them are
 ≥2.5× taller than wide and none is wider than tall (a spread vetoes). Page 0
 never votes, so a chapter of one or two pages never switches. One INFO line
 (`I/WebtoonDetection: <outcome>; <title>; pages <index>: <w>x<h> …`) records
-every decision, and a toast announces a switch. Only while the manga has no
+every decision (`…; source <address>` for the first kind), and a toast announces a
+switch. Both only while the manga has no
 explicit per-series mode and the resolved mode is a pager type, so a manual
 choice always wins; once per reader session. Why it votes:
 [`decisions.md`](../decisions.md) → "Webtoon auto-detection takes two tall
