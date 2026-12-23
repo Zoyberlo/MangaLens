@@ -307,13 +307,15 @@ object OcrText {
     /**
      * True when the text is one word: a name or a sound effect when a provider
      * hands it back unchanged, while a sentence handed back is a provider that
-     * stumbled.
+     * stumbled. Without a space it is one too, whatever is in it: "AH+H...".
      *
      * Never true for CJK text, which has no spaces: a whole Japanese sentence
      * would count as one word.
      */
     fun isSingleWord(text: String): Boolean {
-        val word = WORD_LIKE.findAll(text).singleOrNull()?.value ?: return false
+        val word = text.trim().takeIf { it.none(Char::isWhitespace) }
+            ?: WORD_LIKE.findAll(text).singleOrNull()?.value
+            ?: return false
         return word.any(Char::isLetter) && !hasCjk(word)
     }
 

@@ -812,6 +812,8 @@ costs time and finds junk: on one page the SFX read as `THE'` waited out Lingva'
 timeouts and ended in MyMemory's ".", so a box with a dot sat on the page and the
 whole page took 12.8 s instead of about 5 (DEF-16). A box that repeats the word
 under it adds nothing and hides the art.
+**A text without a space is one word** (2026-12-23), whatever its letters are parted by:
+"AH+H..." off a drawing walked the chain for 8 s and was then dropped as unreadable.
 **Don't:** Take a sentence's echo at once: that is the stumble the chain exists
 for. Don't count a Japanese sentence as one word: it has no spaces, so
 `isSingleWord` is never true for CJK text.

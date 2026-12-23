@@ -47,7 +47,6 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 
 | Since | Who | Task | Files |
 |---|---|---|---|
-| 2026-12-23 | MangaLens side session (5cb5b685) | DEF-33: slow large pages, first the steps after the bubble search, done one after another; then small text with room to spare | `BlockGrounds.kt`, `PlainGround.kt`, `PageTranslator.kt`, `LineReader.kt`, `RowSearch.kt`, `MissedInk.kt`, `BubbleSearch.kt`, `decisions.md`, `features/translate.md`, `defects.md` |
 
 ## Known defects
 
@@ -659,10 +658,22 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 ### DEF-33 — Slow large pages, and very small text (2026-12-23)
 
 - **What:** pages of 9 s and more (*Put Your Hands* p3 and p5, up to 3688x2623; *Baker*
-  p1; *Inkya Joshi* p5, once 17 s, a text Google handed back going on to Lingva and
-  MyMemory). Text under 7 sp in 35 blocks of 5 titles, partly the original's own size;
-  some have room to spare (*Witch* p10).
-- **Status:** open, fifth.
+  p1; *Inkya Joshi* p5, once 17 s). Text under 7 sp in 35 blocks of 5 titles.
+- **Fix for the time** (2026-12-23): the search for missed ink went over every speck of
+  the page's tones again for each word it took in, and the blocks' grounds were
+  looked at one after another. On the MI 9, a debug build: *Put Your Hands* p5 10.7 to
+  12.6 s before, 7.2 to 9.3 after; p3 9.8 and 6.7. The 17 s were a scrap that Google
+  handed back, which went on to Lingva and MyMemory: `decisions.md`, "An echo walks the
+  Auto chain".
+- **What takes the time still,** on p5: reading 3.4 s, bubbles 1.1, grounds 1.5.
+- **The small text is left as it is:** on the 55 pages of 12 titles 41 blocks are under
+  0.62 of the original's size, and their box or bubble holds no more: Ukrainian is
+  longer, and a box does not grow (the owner's rule). The place of the original's own
+  lines would give clearly more in four: "Get her out of here!" on *Put Your Hands* p5
+  (4.3 to 6.1 sp), a caption and a leaning line on *Inkya Joshi* p6 (7.3 to 9.6, 4.6 to
+  6.7) and a banner that is large anyway. Too few for a rule.
+- **Status:** the time: fixed, awaiting owner review. The small text: nothing to fix
+  without a larger box, which is the owner's call.
 
 ### DEF-34 — A WEBTOON chapter opens as pages (2026-12-23)
 

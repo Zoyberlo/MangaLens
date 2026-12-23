@@ -356,6 +356,8 @@ class OcrTextTest {
             OcrText.isSingleWord("Elsie!!") shouldBe true
             OcrText.isSingleWord("  BOOM  ") shouldBe true
             OcrText.isSingleWord("DANGER-OUS") shouldBe true
+            // Scraps of a drawing: two words by their letters, and no space
+            OcrText.isSingleWord("AH+H...") shouldBe true
         }
 
         @Test
