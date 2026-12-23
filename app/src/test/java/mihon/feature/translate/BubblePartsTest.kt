@@ -22,8 +22,9 @@ class BubblePartsTest {
         )
         left.shouldNotBeNull().box.let { listOf(it.left, it.top, it.bottom) } shouldBe listOf(0, 0, 60)
         right.shouldNotBeNull().box.let { listOf(it.right, it.top, it.bottom) } shouldBe listOf(200, 0, 60)
-        (left.box.right in 98..101) shouldBe true
-        (right.box.left in 98..101) shouldBe true
+        // A little over the middle each: no slit between them
+        (left.box.right in 101..103) shouldBe true
+        (right.box.left in 97..99) shouldBe true
         left.inner.width shouldBe left.box.width + 1
     }
 

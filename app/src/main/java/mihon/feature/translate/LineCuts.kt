@@ -12,15 +12,34 @@ class FoundWord(val text: String, val box: TextBox)
  * side of it only or has a gap there too. A gap of nearly two lines needs no
  * witness. On 202 pages this cuts three lines, all rightly.
  *
- * Texts closer than that, down to a pixel, show by their axes: each part is
- * centred over or under a line of its own, and none on the whole ([ownAxes]).
- * Pure; covered by `LineCutsTest`.
+ * Where something is drawn in the gap, the words on one side must stand on the
+ * axis of the lines above and below ([gapBesideText]). Texts closer than that,
+ * down to a pixel, show by their axes alone ([AxisCut]). Pure; covered by
+ * `LineCutsTest`.
  */
 internal object LineCuts {
 
-    fun cut(lines: List<FoundLine>, grey: () -> Luma): List<FoundLine> = lines.flatMap { line ->
-        val gap = gapIn(line, lines, grey) ?: return@flatMap ownAxes(line, lines, grey) ?: listOf(line)
-        listOf(line.part(gap.word, line.box.left, gap.from), line.part(gap.word, gap.to, line.box.right))
+    fun cut(lines: List<FoundLine>, grey: () -> Luma): List<FoundLine> {
+        var now = lines
+        // The parts of a line that was cut stand witness for the lines next to them
+        repeat(MAX_PASSES) {
+            val next = now.flatMap { line -> partsOf(line, now, grey) ?: listOf(line) }
+            if (next.size == now.size) return next
+            now = next
+        }
+        return now
+    }
+
+    private fun partsOf(line: FoundLine, lines: List<FoundLine>, grey: () -> Luma): List<FoundLine>? {
+        if (line.words.size < 2 || line.box.height > MAX_UPRIGHT * line.box.width) return null
+        val gap = gapIn(line, lines, grey)
+            ?: gapBesideText(line, lines)
+            ?: return AxisCut(line, lines, sizeOf(line), grey).parts()
+        val middle = (gap.from + gap.to) / 2
+        return listOf(
+            line.part(gap.word, line.box.left, gap.from, line.columns.first..middle),
+            line.part(gap.word, gap.to, line.box.right, middle..line.columns.last),
+        )
     }
 
     /** Between [word] and the next one, from [from] to [to] across the page. */
@@ -28,7 +47,6 @@ internal object LineCuts {
 
     private fun gapIn(line: FoundLine, lines: List<FoundLine>, grey: () -> Luma): Gap? {
         val words = line.words
-        if (words.size < 2 || line.box.height > 1.8 * line.box.width) return null
         val size = sizeOf(line)
         for (index in 0 until words.size - 1) {
             val left = words[index].box
@@ -50,105 +68,54 @@ internal object LineCuts {
         return null
     }
 
-    /** Columns [from] until [to] without ink; at a line's ends of no width. */
-    private class Seam(val from: Int, val to: Int)
-
     /**
-     * [line] in parts, each on the axis of a line next to it; null when it is one
-     * text. In as few parts as there can be, and of those the best centred.
+     * A gap with something drawn in it, where the words on one side stand on the
+     * axis of the lines above and below, and the whole line on nobody's; past a gap
+     * of nearly two lines, one that runs over it as well doesn't count.
      */
-    private fun ownAxes(line: FoundLine, lines: List<FoundLine>, grey: () -> Luma): List<FoundLine>? {
-        val words = line.words
+    private fun gapBesideText(line: FoundLine, lines: List<FoundLine>): Gap? {
         val box = line.box
-        if (words.size < 2 || box.height > 1.8 * box.width) return null
         val size = sizeOf(line)
-        val near = lines.filter { it !== line && standsNextTo(it, line, size) }.map { it.box }
+        val next = lines.filter { it !== line && standsNextTo(it, line, size) }
+        val near = next.filter { otherHalf(it, lines, size) == null }.map { it.box }
         fun offAxis(other: TextBox, from: Int, to: Int) = abs(other.left + other.right - from - to) / 2 / size
-        val isWhole = near.any { offAxis(it, box.left, box.right) <= OWN_AXIS }
-        if (near.size < 2) return null
-
-        val luma = grey()
-        val area = luma.clip(box) ?: return null
-        val levels = (area.left until area.right).flatMap { x -> (area.top until area.bottom).map { luma.at(x, it) } }
-        val ground = median(levels)
-        fun isInk(x: Int, y: Int) = abs(luma.at(x, y) - ground) > INK_LEVELS
-        val first = (words.first().box.left + words.first().box.right) / 2
-        val last = (words.last().box.left + words.last().box.right) / 2
-        val seams = mutableListOf(Seam(box.left, box.left))
-        var start = -1
-        for (x in maxOf(first, area.left)..minOf(last, area.right - 1)) {
-            val isEmpty = (area.top until area.bottom).none { isInk(x, it) }
-            if (isEmpty && start < 0) start = x
-            if (!isEmpty && start >= 0) seams += Seam(start, x).also { start = -1 }
+        val onWhole = next.filter { offAxis(it.box, box.left, box.right) < OFF_AXIS }
+        if (!onWhole.all { mayRunAcross(it, line) }) return null
+        line.words.zipWithNext().forEachIndexed { index, (a, b) ->
+            val from = a.box.right
+            val to = b.box.left
+            val wide = (to - from) / size
+            val onLeft = near.count { it.right <= to && offAxis(it, box.left, from) <= SURE_AXIS }
+            val onRight = near.count { it.left >= from && offAxis(it, to, box.right) <= SURE_AXIS }
+            val witnesses = if (wide >= CLEAR_GAP) 1 else 2
+            if (wide < MIN_GAP || (wide < CLEAR_GAP && onWhole.isNotEmpty())) return@forEachIndexed
+            if (maxOf(onLeft, onRight) >= witnesses) return Gap(index, from, to)
         }
-        seams += Seam(box.right, box.right)
-
-        /** How far the part between two seams is from the axis of a line next to it, or null. */
-        fun costOf(a: Int, b: Int): Double? {
-            val from = seams[a].to
-            val to = seams[b].from
-            if (to - from < size) return null
-            return near.filter {
-                (a == 0 || it.left >= from - size) && (b == seams.lastIndex || it.right <= to + size)
-            }.minOfOrNull { offAxis(it, from, to) }?.takeIf { it <= OWN_AXIS }
-        }
-
-        // The fewest parts up to each seam, then the lowest cost; a wide seam is worth something
-        class Way(val parts: Int, val cost: Double, val before: Int)
-        val ways = arrayOfNulls<Way>(seams.size)
-        ways[0] = Way(0, 0.0, -1)
-        for (b in 1..seams.lastIndex) {
-            for (a in 0 until b) {
-                val way = ways[a] ?: continue
-                if (a == 0 && b == seams.lastIndex) continue
-                val cost = way.cost + (costOf(a, b) ?: continue) - (seams[b].to - seams[b].from) / size
-                val best = ways[b]
-                if (best == null || way.parts + 1 < best.parts || (way.parts + 1 == best.parts && cost < best.cost)) {
-                    ways[b] = Way(way.parts + 1, cost, a)
-                }
-            }
-        }
-        // A middle one of three may well stand on the whole line's axis too
-        val found = ways.last()?.takeIf { it.parts > 2 || !isWhole } ?: return null
-        val cuts = generateSequence(seams.lastIndex) { ways[it]?.before?.takeIf { before -> before >= 0 } }
-            .toList().reversed()
-        check(cuts.size == found.parts + 1)
-        val parts = cuts.zipWithNext { a, b ->
-            val from = seams[a].to
-            val to = seams[b].from
-            val rows = (area.top until area.bottom).flatMap { y ->
-                (maxOf(from, area.left) until minOf(to, area.right)).filter { isInk(it, y) }.map { y }
-            }
-            if (rows.isEmpty()) return null
-            // Not the feet of the letters above, nor the heads of those below
-            val top = rows[rows.size / 50]
-            val bottom = rows[rows.lastIndex - rows.size / 50] + 1
-            val own = words.filter { (it.box.left + it.box.right) / 2 in from until to }
-            if (own.isEmpty()) return null
-            FoundLine(
-                box = TextBox(from, maxOf(top - 1, box.top), to, minOf(bottom + 1, box.bottom)),
-                corners = null,
-                mlKit = own.joinToString(" ") { it.text },
-                words = own,
-                cutFrom = line,
-            )
-        }
-        // Words of one line are as far apart as this only by chance, or stand at one height
-        val isApart = parts.zipWithNext().withIndex().all { (index, pair) ->
-            val seam = seams[cuts[index + 1]]
-            val (a, b) = pair.first.box to pair.second.box
-            val step = abs(a.top + a.bottom - b.top - b.bottom) / 2.0
-            seam.to - seam.from >= MIN_SEAM * size || step >= MIN_STEP * minOf(a.height, b.height)
-        }
-        return parts.takeIf { isApart }
+        return null
     }
 
     /** Above or below [line], whatever part of it. The boxes of letters at two heights are far too tall. */
-    private fun standsNextTo(other: FoundLine, line: FoundLine, size: Double): Boolean {
+    fun standsNextTo(other: FoundLine, line: FoundLine, size: Double): Boolean {
         if (sizeOf(other) / size !in 0.5..2.0) return false
         val apart = maxOf(other.box.top, line.box.top) - minOf(other.box.bottom, line.box.bottom)
         return apart <= 1.1 * size && -apart <= 0.6 * size &&
             minOf(other.box.right, line.box.right) > maxOf(other.box.left, line.box.left)
+    }
+
+    /** Whether [other] may run across the same two texts as [line]: of several words, about as wide, and not cut itself. */
+    fun mayRunAcross(other: FoundLine, line: FoundLine): Boolean =
+        other.words.size > 1 && other.box.width > AS_WIDE * line.box.width && other.cutFrom == null
+
+    /**
+     * The other half of [line], where ML Kit made two lines of one row: "INCIDENT
+     * AND | SO, HE", a letter and a half apart at most. Two parts cut here are no
+     * halves.
+     */
+    fun otherHalf(line: FoundLine, lines: List<FoundLine>, size: Double): FoundLine? = lines.firstOrNull { other ->
+        val inRow = minOf(line.box.bottom, other.box.bottom) - maxOf(line.box.top, other.box.top)
+        val gap = maxOf(line.box.left, other.box.left) - minOf(line.box.right, other.box.right)
+        other !== line && (other.cutFrom == null || other.cutFrom !== line.cutFrom) &&
+            inRow >= 0.5 * minOf(line.box.height, other.box.height) && gap < HALVES_GAP * size && gap > -size
     }
 
     /** How tall the line's words are. */
@@ -218,7 +185,7 @@ internal object LineCuts {
     }
 
     /** The words up to [word] when the part starts where the line does, else those after it. */
-    private fun FoundLine.part(word: Int, left: Int, right: Int): FoundLine {
+    private fun FoundLine.part(word: Int, left: Int, right: Int, columns: IntRange): FoundLine {
         val part = if (left == box.left) words.take(word + 1) else words.drop(word + 1)
         val from = (left - box.left).toFloat() / box.width.coerceAtLeast(1)
         val to = (right - box.left).toFloat() / box.width.coerceAtLeast(1)
@@ -231,22 +198,30 @@ internal object LineCuts {
             },
             mlKit = part.joinToString(" ") { it.text },
             words = part,
-            cutFrom = this,
+            cutFrom = cutFrom ?: this,
+            columns = columns,
         )
     }
+
+    /** A line is searched again after a pass that cut another. */
+    private const val MAX_PASSES = 4
+
+    /** Taller than this against its width, it is set on its side. */
+    private const val MAX_UPRIGHT = 1.8
+
+    /** Of a line's width. */
+    private const val AS_WIDE = 0.7
 
     // In line heights
     private const val MIN_GAP = 0.7
     private const val MIN_STRIP = 0.8
+    private const val HALVES_GAP = 1.5
     private const val CLEAR_GAP = 1.8
 
-    /** How far a part's middle may be from that of the line it belongs to. */
-    private const val OWN_AXIS = 0.35
-    private const val MIN_SEAM = 0.35
-
-    /** Between the middles of two parts, in the lower one's height. */
-    private const val MIN_STEP = 0.4
+    /** Where the axes alone have to tell: how near a text is to its own, and how far from any other's. */
+    const val SURE_AXIS = 0.25
+    const val OFF_AXIS = 0.8
 
     /** Grey levels from the ground. */
-    private const val INK_LEVELS = 60
+    const val INK_LEVELS = 60
 }

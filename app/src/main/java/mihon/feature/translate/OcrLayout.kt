@@ -34,13 +34,15 @@ data class TextBox(val left: Int, val top: Int, val right: Int, val bottom: Int)
 /**
  * A recognized string and where it sat on the page; [corners] as
  * `RecognizedBlock.corners`, when they are known, and [isDoubtful] as
- * [ReadLine.isDoubtful].
+ * [ReadLine.isDoubtful]. [cutFrom]: the box of the line over two texts that it is
+ * a piece of ([FoundLine.cutFrom]).
  */
 data class TextItem(
     val text: String,
     val box: TextBox,
     val corners: List<Float>? = null,
     val isDoubtful: Boolean = false,
+    val cutFrom: TextBox? = null,
 ) {
 
     /** Which way it runs, in degrees clockwise from level. */
@@ -111,12 +113,16 @@ object OcrLayout {
             TranslationSourceLanguage.JAPANESE, TranslationSourceLanguage.CHINESE -> ""
             else -> " "
         }
+
+        /** Pieces of one line that ran across two texts: no word's gap joins them again. */
+        fun areCutApart(i: Int, j: Int) = items[i].cutFrom != null && items[i].cutFrom == items[j].cutFrom
         val gaps = items.indices.filter { ink.bubble(it) != null }.groupBy { ink.bubble(it) }
             .mapValues { (_, lines) -> usualGap(lines.map { items[it].box }) }
 
         /** Outside bubbles: whatever their boxes say. */
         fun mayJoin(i: Int, j: Int) =
-            !leanApart(items[i], items[j]) && !startsNote(items[i], items[j]) && !ink.hasInkBetween(i, j)
+            !leanApart(items[i], items[j]) && !startsNote(items[i], items[j]) && !ink.hasInkBetween(i, j) &&
+                !areCutApart(i, j)
         val parent = IntArray(items.size) { it }
         fun root(i: Int): Int = if (parent[i] == i) i else root(parent[i]).also { parent[i] = it }
         for (i in items.indices) {
@@ -141,12 +147,18 @@ object OcrLayout {
             for (j in i + 1 until items.size) {
                 if (ink.bubble(i) != ink.bubble(j) || root(i) == root(j) || !(alone[i] || alone[j])) continue
                 val joins = if (ink.bubble(i) != null) {
-                    onOneRow(items[i].box, items[j].box)
+                    fun rowsOf(line: Int) = items.indices.filter { root(it) == root(line) }.map { items[it].box }
+                    onOneRow(items[i].box, items[j].box) && !areCutApart(i, j) &&
+                        !standsBeside(items[i].box, items[j].box, rowsOf(j)) &&
+                        !standsBeside(items[j].box, items[i].box, rowsOf(i))
                 } else {
                     canJoin(items[i].box, items[j].box) && mayJoin(i, j)
                 }
                 if (joins) parent[root(i)] = root(j)
             }
+        }
+        if (separator.isNotEmpty()) {
+            for ((i, j) in goingOn(items, ink, ::root)) parent[root(i)] = root(j)
         }
         return items.indices.groupBy(::root).values
             .map { group -> inReadingOrder(group, items, language) }
@@ -368,6 +380,67 @@ object OcrLayout {
 
     private fun overlapAcross(a: TextBox, b: TextBox) =
         minOf(a.right, b.right) - maxOf(a.left, b.left) >= COLUMN_OVERLAP * minOf(a.width, b.width)
+
+    /**
+     * Whether the word [alone] is a text of its own beside a [column], and not a
+     * piece of its row [other]: the column's other rows stand on that row's axis,
+     * and are off the axis the two would have together.
+     */
+    private fun standsBeside(alone: TextBox, other: TextBox, column: List<TextBox>): Boolean {
+        val rows = column.filter { it != other && !onOneRow(it, other) }
+        val whole = other.union(alone)
+        fun rowOffAxis(row: TextBox, line: TextBox) =
+            offAxis(row, line) / minOf(row.height, other.height).coerceAtLeast(1)
+        return rows.size >= 2 &&
+            rows.all { rowOffAxis(it, other) <= OWN_ROW_AXIS && rowOffAxis(it, whole) >= OTHER_ROW_AXIS }
+    }
+
+    /** Between the middles of [a] and [b] across the page. */
+    private fun offAxis(a: TextBox, b: TextBox) = kotlin.math.abs(a.left + a.right - b.left - b.right) / 2f
+
+    /**
+     * Blocks that one sentence runs through, as pairs of lines, the last of the one
+     * and the first of the other: the upper one ends without a mark, and the lower
+     * is right under it. They were left apart for one line's box, far too tall or in
+     * a false bubble. Two bubbles stay two; over a bubble's edge, or ink, only what
+     * cannot be a sentence's end goes on.
+     */
+    private fun goingOn(items: List<TextItem>, ink: PageInk, root: (Int) -> Int): List<Pair<Int, Int>> {
+        val blocks = items.indices.groupBy(root).values.map { lines -> lines.sortedBy { items[it].box.top } }
+
+        // One line's box may be too tall: no taller than its block's usually are
+        fun sizeOf(line: Int, block: List<Int>) =
+            minOf(items[line].box.height.toDouble(), block.map { items[it].box.height }.average()).toFloat()
+
+        fun goesOn(upper: List<Int>, lower: List<Int>): Boolean {
+            val last = upper.last()
+            val first = lower.first()
+            if (ink.bubble(last) != null && ink.bubble(first) != null) return false
+            val isUnfinished = OcrText.isUnfinished(items[last].text)
+            val isOpen = ink.bubble(last) == null && ink.bubble(first) == null && !ink.hasInkBetween(last, first)
+            if (!isOpen && !isUnfinished) return false
+            if (items[first].text.none(Char::isLetter) || startsNote(items[last], items[first])) return false
+
+            val a = items[last].box
+            val b = items[first].box
+            val sizes = listOf(sizeOf(last, upper), sizeOf(first, lower))
+            val size = sizes.min().coerceAtLeast(1f)
+            val gap = b.top - a.bottom
+            val offEdge = kotlin.math.abs(a.left - b.left) * EDGE_AGAINST_AXIS
+            return sizes.max() < size * (if (isUnfinished) UNFINISHED_HEIGHT_RATIO else GOING_ON_HEIGHT_RATIO) &&
+                b.top > a.top + size * MIN_LOWER && gap < size * VERTICAL_GAP_RATIO &&
+                gap > -maxOf(a.height, b.height) * MAX_ROWS_OVERLAP &&
+                minOf(offAxis(a, b), offEdge) < size * SAME_AXIS
+        }
+
+        return blocks.mapNotNull { upper ->
+            val said = upper.joinToString(" ") { items[it].text }
+            if (OcrText.endsSentence(items[upper.last()].text) || said.count(Char::isLetter) < MIN_LETTERS) {
+                return@mapNotNull null
+            }
+            blocks.firstOrNull { it !== upper && goesOn(upper, it) }?.let { upper.last() to it.first() }
+        }
+    }
 
     /** Side by side on one row, less than one and a half lines apart. */
     private fun onOneRow(a: TextBox, b: TextBox): Boolean {
@@ -627,6 +700,19 @@ object OcrLayout {
     private const val COLUMN_OVERLAP = 0.35f
     private const val SAME_AXIS = 0.6f
     private const val AXIS_GAP_RATIO = 2.2f
+
+    // How far a column's rows are off the axis of its own row, and off that of a row that is not its own
+    private const val OWN_ROW_AXIS = 0.35f
+    private const val OTHER_ROW_AXIS = 0.6f
+
+    // A sentence that goes on in the next block: how unlike in height the two may be, how much lower
+    // the second starts, how far their boxes overlap; a shared left edge counts for less than an axis
+    private const val GOING_ON_HEIGHT_RATIO = 1.7f
+    private const val UNFINISHED_HEIGHT_RATIO = 2.4f
+    private const val MIN_LOWER = 0.4f
+    private const val MAX_ROWS_OVERLAP = 0.6f
+    private const val EDGE_AGAINST_AXIS = 1.5f
+    private const val MIN_LETTERS = 3
     private const val PIECE_GAP_RATIO = 1.5f
 
     /** Pieces of one row further apart than this many lines are two blocks. */

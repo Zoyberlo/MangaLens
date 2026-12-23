@@ -3,12 +3,14 @@ package mihon.feature.translate
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * A line as ML Kit found it: its [box], its reading, and its text's [corners]:
  * x, y pairs, clockwise from where the text starts. [words] with their boxes,
- * when known. [cutFrom]: the line over two columns that this is a piece of
- * ([LineCuts]); two pieces of one are never joined again.
+ * when known. [cutFrom]: the line over two texts, as ML Kit gave it, that this is
+ * a piece of ([LineCuts]); two pieces of one are never joined again. [columns]:
+ * then those of the page that are its own, up to the middle of the gap.
  */
 class FoundLine(
     val box: TextBox,
@@ -16,7 +18,16 @@ class FoundLine(
     val mlKit: String,
     val words: List<FoundWord> = emptyList(),
     val cutFrom: FoundLine? = null,
-)
+    val columns: IntRange = EVERYWHERE,
+) {
+    /** [room] to read it in, but for what is the other text's: its letters begin close by. */
+    fun withinOwn(room: TextBox): TextBox =
+        TextBox(max(room.left, columns.first), room.top, min(room.right, columns.last), room.bottom)
+
+    companion object {
+        val EVERYWHERE = 0..Int.MAX_VALUE
+    }
+}
 
 /**
  * A line as it was read. [box] takes in what ML Kit's missed; [found] is the
@@ -95,7 +106,7 @@ class LineReader(
         val crops = timed("crops") {
             lines.mapIndexed { index, line ->
                 leans[index]?.let(page::straightened)
-                    ?: OcrLayout.lineCrop(line.box, page.width, page.height)?.let(page::crop)
+                    ?: OcrLayout.lineCrop(line.box, page.width, page.height)?.let(line::withinOwn)?.let(page::crop)
             }
         }
         val firsts = timed("first reader") {

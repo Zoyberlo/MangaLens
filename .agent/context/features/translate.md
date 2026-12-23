@@ -631,8 +631,8 @@ The default engine, *On-device (PaddleOCR)*, reads each line up to three times:
    points, its own reading. At the same time PP-OCRv6's small detector looks for
    lines (`PaddleTextDetector`), to be used in step 5; not on a long strip.
 2. A line ML Kit cut in two is joined, and one it ran across two columns or two
-   speakers' texts is cut (`LineCuts`: by a wide gap, or where each part stands on
-   the axis of a line of its own). Each line is cut out (`OcrLayout.lineCrop`), laid flat along the corners if it
+   speakers' texts is cut (`LineCuts`, `AxisCut`: by a wide gap, or where each part stands on
+   the axis of lines of its own; again after each pass that cut one). Each line is cut out (`OcrLayout.lineCrop`), laid flat along the corners if it
    leans by 3° or more (`Pixels.straightened`), and read by PaddleOCR.
 3. Where that differs from ML Kit's reading, or a word is not common and PaddleOCR
    is under 98.5% sure of the line, or a word looks like two that lost their space,

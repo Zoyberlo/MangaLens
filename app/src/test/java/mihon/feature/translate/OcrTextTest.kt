@@ -1,5 +1,6 @@
 package mihon.feature.translate
 
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -429,6 +430,21 @@ class OcrTextTest {
         fun `lettering in lower case stays in lower case`() {
             OcrText.withCapitalsOf(other = "Comics", text = "comics") shouldBe "Comics"
             OcrText.withCapitalsOf(other = "see you", text = "see you") shouldBe "see you"
+        }
+
+        @Test
+        fun `where a sentence ends, and where it cannot`() {
+            listOf("GO.", "GO!!", "WELL...", "WELL…", "\"GO.\"", "(SIGH)", "NAMELY:", "GO. ").forEach {
+                withClue(it) { OcrText.endsSentence(it) shouldBe true }
+            }
+            listOf("GO", "DANGER-", "GO,", "").forEach { withClue(it) { OcrText.endsSentence(it) shouldBe false } }
+            listOf("DANGER-", "TIME IS THE", "looks like it has", "I").forEach {
+                withClue(it) { OcrText.isUnfinished(it) shouldBe true }
+            }
+            // A dash, a word that only ends like one of these, a mark after it
+            listOf("WAIT -", "BATHE", "SODA", "IT IS THE.", "GONE", "").forEach {
+                withClue(it) { OcrText.isUnfinished(it) shouldBe false }
+            }
         }
 
         @Test

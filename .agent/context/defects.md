@@ -675,6 +675,17 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 - **Status:** the time: fixed, awaiting owner review. The small text: nothing to fix
   without a larger box, which is the owner's call.
 
+### DEF-35 — Texts side by side are mixed, sentences are cut in two (2026-12-23)
+
+- **What:** on 139 unseen pages of the 12 titles eight blocks mixed two texts that stand
+  side by side (*Kagurabachi* p5, *Put Your Hands* p31 twice and p35, *Baker* p23 and
+  p53, *Witch* p8, p16 and p31), and four sentences were two blocks (*Baker* p23, *Hero*
+  p7, *SPY x FAMILY* p62, *Witch* p34). Page numbers as the reader shows them.
+- **Fix** (2026-12-23): `LineCuts`, `AxisCut` and `OcrLayout` (`decisions.md`:
+  "Adjacent OCR lines are grouped before translating" and the reading rules).
+- **Status:** fixed but for *Witch* p8, for which there is no safe rule; awaiting owner
+  review.
+
 ### DEF-34 — A WEBTOON chapter opens as pages (2026-12-23)
 
 - **What:** the site cuts its strips into slices of 800x665 to 800x1280, and none

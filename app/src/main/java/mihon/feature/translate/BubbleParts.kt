@@ -6,7 +6,8 @@ import kotlin.math.max
  * Shares a bubble's shape out between the utterances in it: bubbles drawn joined
  * are one shape, and each translation needs its own part. Every pixel goes to
  * the text nearest to it, and of what a text gets, the piece it stands in is
- * its part. Pure; covered by `BubblePartsTest`.
+ * its part. The parts overlap a little: between two that only touched, letters
+ * would show through. Pure; covered by `BubblePartsTest`.
  */
 internal object BubbleParts {
 
@@ -25,7 +26,10 @@ internal object BubbleParts {
         }
         return texts.mapIndexed { text, at ->
             val mine = BooleanArray(nearest.size) { nearest[it] == text }
-            val piece = pieceHolding(mine, width, height, at, box) ?: return@mapIndexed null
+            val held = pieceHolding(mine, width, height, at, box) ?: return@mapIndexed null
+            val piece = Masks.grown(held, width, height, OVERLAP_PX).also { grown ->
+                for (index in grown.indices) if (!inside[index]) grown[index] = false
+            }
             val inner = Masks.largestRectangle(piece, width, height) ?: return@mapIndexed null
             val outline = Masks.simplify(Masks.trace(piece, width, height), width, OUTLINE_TOLERANCE)
                 .flatMap { listOf(it % width + box.left, it / width + box.top) }
@@ -64,6 +68,9 @@ internal object BubbleParts {
     }
 
     private const val OUTLINE_TOLERANCE = 1.0
+
+    /** Over the other part, the outlines being true to a pixel each. */
+    private const val OVERLAP_PX = 2
 }
 
 /** The colour of a bubble's inside, so that it can be painted over in it. */

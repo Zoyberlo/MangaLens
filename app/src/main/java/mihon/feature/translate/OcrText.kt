@@ -195,6 +195,19 @@ object OcrText {
     /** Whether [text] names a web site: a scanlator's mark on the page, not something to read. */
     fun holdsSiteAddress(text: String): Boolean = SITE_ADDRESS.containsMatchIn(text)
 
+    /** Whether [line] ends as a sentence does: with a mark, a quotation closed after it or not. */
+    fun endsSentence(line: String): Boolean = ENDS_SENTENCE.containsMatchIn(line.trim())
+
+    /** Whether [line] ends in the middle of one: in a broken word, or one no English sentence ends with. */
+    fun isUnfinished(line: String): Boolean = SENTENCE_GOES_ON.containsMatchIn(line.trim())
+
+    private val ENDS_SENTENCE = Regex("""[.!?…)\]"”*~:]['"”]?$""")
+    private val SENTENCE_GOES_ON = Regex(
+        """\p{L}-$|\b(the|a|an|of|to|my|your|his|her|our|their|and|or|but|in|on|at|for|with|is|are|was|were|""" +
+            """has|have|had|will|would|can|could|should|must|you|i|we|they|that|as|by|from|if)$""",
+        RegexOption.IGNORE_CASE,
+    )
+
     /** [text] with "..." where two dots were read: the recognizers run close dots together. */
     fun withWholeEllipses(text: String): String = TWO_DOTS.replace(text, "...")
 

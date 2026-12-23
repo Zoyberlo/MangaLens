@@ -8,7 +8,7 @@
   "imageWidth": 830,
   "imageHeight": 1300,
   "selection": [0,0,830,1300],
-  "readingsVersion": 10,
+  "readingsVersion": 11,
   "lines": [
     {"box":[65,453,106,466],"mlKit":"INACCU-","paddle":"INACCU-","confidence":0.9978575,"read":"INACCU-","wide":[60,453,106,466]},
     {"box":[66,468,104,478],"mlKit":"RATE?","paddle":"RATE?","confidence":0.8498981,"read":"RATE?"},

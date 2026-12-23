@@ -41,9 +41,12 @@ internal object BlockGrounds {
         val texts = lines.mapIndexed { index, line -> line.box.takeUnless { index in drawn } }
         fun linesOf(block: Int) = layout.blocks[block].members.map(lines::get)
 
+        // A sentence that goes on outside its shape has none: the shape covers a part of it only
+        fun bubbleOf(block: Int) = layout.blocks[block].members.map(ink::bubble).distinct().singleOrNull()
+
         // Several utterances in one shape: a part of it for each
         val bubbles = SideBySide.map(
-            layout.blocks.indices.groupBy { ink.bubble(layout.blocks[it].members.first()) }.toList(),
+            layout.blocks.indices.groupBy(::bubbleOf).toList(),
         ) { (bubble, held) ->
             val shape = bubble?.let(ink.bubbles::getOrNull) ?: return@map emptyList()
             val boxes = held.map { layout.blocks[it].box }
@@ -88,7 +91,7 @@ internal object BlockGrounds {
                 )
             },
             lines = texts,
-            shapes = ink.bubbles.map { it.outline },
+            shapes = layout.blocks.indices.mapNotNull(::bubbleOf).distinct().map { ink.bubbles[it].outline },
             region = with(page.luma) { TextBox(left, top, right, bottom) },
             debug = debug,
             read = page::read,

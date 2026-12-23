@@ -110,6 +110,7 @@ data class TranslationTrace(
  * [second] are the recognizers' own readings, [second] null when it was not
  * asked. [read] is what [LineReader] made of them, [wide] the box it took when
  * that missed letters, and [doubtful] is true for [ReadLine.isDoubtful].
+ * [cutFrom]: the box of ML Kit's line that it is a piece of ([LineCuts]).
  */
 @Serializable
 data class TraceLine(
@@ -123,6 +124,7 @@ data class TraceLine(
     val wide: List<Int>? = null,
     val doubtful: Boolean? = null,
     val detector: Boolean? = null,
+    val cutFrom: List<Int>? = null,
 ) {
     /** What the pipeline goes on with. */
     val text: String get() = read ?: mlKit.orEmpty()
@@ -137,6 +139,7 @@ data class TraceLine(
             box = box.moved(),
             corners = corners?.mapIndexed { index, value -> value + if (index % 2 == 0) x else y },
             wide = wide?.moved(),
+            cutFrom = cutFrom?.moved(),
         )
     }
 
@@ -153,6 +156,7 @@ data class TraceLine(
             wide = line.box.toTrace().takeIf { line.found != null && it != line.found.box.toTrace() },
             doubtful = true.takeIf { line.isDoubtful },
             detector = true.takeIf { line.region != null },
+            cutFrom = line.found?.cutFrom?.box?.toTrace(),
         )
     }
 }

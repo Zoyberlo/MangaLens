@@ -1,5 +1,6 @@
 package mihon.feature.translate
 
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Nested
@@ -261,6 +262,77 @@ class OcrLayoutTest {
             val items = listOf(item("CLOSE", 0, 0), item("LINES", 0, 25))
             OcrLayout.cluster(items, TranslationSourceLanguage.ENGLISH, ink(0, 1)).map { it.members } shouldBe
                 listOf(listOf(0), listOf(1))
+        }
+
+        @Test
+        fun `a word beside a column is no piece of its row`() {
+            // "SHE'S CRYING, JUST AS I", and "SEE?" beside its first row
+            val column = listOf(item("SHE'S", 50, 0, 60), item("CRYING,", 40, 25, 80), item("JUST AS I", 30, 50, 100))
+            val beside = item("SEE?", 130, 0, 60)
+            OcrLayout.cluster(column + beside, TranslationSourceLanguage.ENGLISH, ink(0, 0, 0, 0)).map {
+                it.text
+            } shouldBe
+                listOf("SHE'S CRYING, JUST AS I", "SEE?")
+            // The rows stand on the axis of both: ML Kit cut one row in two
+            val rows = listOf(item("SHE'S", 0, 0, 60), item("CRYING, SO", 10, 25, 130), item("JUST AS I", 25, 50, 100))
+            OcrLayout.cluster(rows + item("SEEN", 80, 0, 70), TranslationSourceLanguage.ENGLISH, ink(0, 0, 0, 0))
+                .map { it.text } shouldBe listOf("SHE'S SEEN CRYING, SO JUST AS I")
+        }
+
+        @Test
+        fun `two pieces of one line stay apart however close`() {
+            val pieces = listOf(item("OVER", 0, 0, 60), item("MANY", 64, 0, 60))
+            fun joined(items: List<TextItem>, vararg bubbleOf: Int?) =
+                OcrLayout.cluster(items, TranslationSourceLanguage.ENGLISH, ink(*bubbleOf)).size
+            val whole = TextBox(0, 0, 124, 20)
+            for (bubble in listOf(null, 0)) {
+                joined(pieces, bubble, bubble) shouldBe 1
+                joined(pieces.map { it.copy(cutFrom = whole) }, bubble, bubble) shouldBe 2
+                // Pieces of two lines are not each other's
+                joined(
+                    listOf(pieces[0].copy(cutFrom = whole), pieces[1].copy(cutFrom = line(0, 90))),
+                    bubble,
+                    bubble,
+                ) shouldBe
+                    1
+            }
+        }
+
+        @Test
+        fun `a sentence goes on in the block right under it`() {
+            fun texts(items: List<TextItem>, ink: PageInk = PageInk.NONE) =
+                OcrLayout.cluster(items, TranslationSourceLanguage.ENGLISH, ink).map { it.text }
+
+            // The box of the last row is far too tall for a row of the same text
+            fun rows(
+                last: String,
+            ) = listOf(item("THIS TIME", 0, 0), item(last, 0, 25), item("BEST!!", 0, 50, height = 40))
+            texts(rows("IS THE")) shouldBe listOf("THIS TIME IS THE BEST!!")
+            texts(rows("IS THE END.")) shouldBe listOf("THIS TIME IS THE END.", "BEST!!")
+            // A word a sentence may end with, and lettering twice as large
+            texts(rows("GONE")) shouldBe listOf("THIS TIME GONE", "BEST!!")
+            // Not to the side, nor two lines further down
+            texts(rows("IS THE").dropLast(1) + item("BEST!!", 60, 50, height = 40)) shouldBe
+                listOf("THIS TIME IS THE", "BEST!!")
+            texts(rows("IS THE").dropLast(1) + item("BEST!!", 0, 85, height = 40)) shouldBe
+                listOf("THIS TIME IS THE", "BEST!!")
+        }
+
+        @Test
+        fun `over a bubble's edge or ink only what cannot be its end goes on`() {
+            fun texts(first: String, ink: PageInk) =
+                OcrLayout.cluster(
+                    listOf(item(first, 0, 0), item("OUS.", 0, 25)),
+                    TranslationSourceLanguage.ENGLISH,
+                    ink,
+                )
+                    .map { it.text }
+            texts("DANGER-", ink(0, null)) shouldBe listOf("DANGER- OUS.")
+            texts("DANGER", ink(0, null)) shouldBe listOf("DANGER", "OUS.")
+            texts("DANGER-", ink(null, null, ink = setOf(0 to 1))) shouldBe listOf("DANGER- OUS.")
+            texts("DANGER", ink(null, null, ink = setOf(0 to 1))) shouldBe listOf("DANGER", "OUS.")
+            // Two bubbles are two texts, whatever the first ends with
+            texts("DANGER-", ink(0, 1)) shouldBe listOf("DANGER-", "OUS.")
         }
 
         @Test

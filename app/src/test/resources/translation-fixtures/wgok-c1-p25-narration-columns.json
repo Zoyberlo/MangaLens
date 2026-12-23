@@ -8,7 +8,7 @@
   "imageWidth": 830,
   "imageHeight": 1300,
   "selection": [0,0,830,1300],
-  "readingsVersion": 10,
+  "readingsVersion": 11,
   "lines": [
     {"box":[74,243,165,259],"mlKit":"I'MA DDEVIL","paddle":"I'M A DEVIL","confidence":0.9930252,"second":"I'M A DEVIL","read":"I'M A DEVIL","wide":[68,243,166,259]},
     {"box":[48,259,182,275],"mlKit":"SENT FROM HELL","paddle":"SENT FROM HELL","confidence":0.9908414,"read":"SENT FROM HELL","wide":[48,259,186,275]},

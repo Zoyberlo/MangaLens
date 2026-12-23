@@ -14,6 +14,7 @@ import logcat.LogPriority
 import mihon.feature.translate.debug.TraceCluster
 import mihon.feature.translate.debug.TraceLine
 import mihon.feature.translate.debug.TraceRecorder
+import mihon.feature.translate.debug.toTextBox
 import mihon.feature.translate.debug.toTrace
 import tachiyomi.core.common.util.system.logcat
 
@@ -247,7 +248,13 @@ class PageTranslator(
         // matters, see OcrLayout.layOut
         val selection = clamped.asTextBox()
         val items = recognized.map {
-            TextItem(it.text, it.bounds.asTextBox(), it.corners, isDoubtful = it.trace?.doubtful == true)
+            TextItem(
+                it.text,
+                it.bounds.asTextBox(),
+                it.corners,
+                isDoubtful = it.trace?.doubtful == true,
+                cutFrom = it.trace?.cutFrom?.toTextBox(),
+            )
         }
         val layout = OcrLayout.layOut(
             items,
@@ -267,8 +274,11 @@ class PageTranslator(
                 bounds = block.box.toRect(),
                 bubble = block.bubble,
                 lettering = block.lettering,
-                ground = block.boxColour
-                    ?: ink.bubble(layout.blocks[block.index].members.first())?.let { seen?.grounds?.get(it) },
+                ground = if (block.bubble == null) {
+                    block.boxColour
+                } else {
+                    ink.bubble(layout.blocks[block.index].members.first())?.let { seen?.grounds?.get(it) }
+                },
                 turned = block.turned,
                 plain = block.plain,
             )

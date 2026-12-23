@@ -103,6 +103,122 @@ class LineCutsTest {
         pieces.map { it.box } shouldBe listOf(TextBox(10, 83, 92, 106), TextBox(94, 72, 186, 95))
     }
 
+    /** Two pixels of every six of [box]. */
+    private fun hatched(
+        box: TextBox,
+    ) = (box.left until box.right step 6).map { TextBox(it, box.top, it + 2, box.bottom) }
+
+    /** With the words drawn as strokes, and [drawn] over them. */
+    private fun cutDrawn(lines: List<FoundLine>, drawn: List<TextBox> = emptyList()) = cutLines(
+        lines,
+        strokes(lines) + drawn,
+    )
+
+    @Test
+    fun `the parts of a line stand witness for the next one`() {
+        val across = line(75, "THREE" to 20..100, "SEVEN" to 110..210)
+        // Cut for its gap; under each half is the middle of a part
+        val above = line(50, "ONE" to 40..80, "TWO" to 140..180)
+        cutDrawn(listOf(above, across)).map { it.mlKit } shouldBe listOf("ONE", "TWO", "THREE", "SEVEN")
+        cutDrawn(listOf(line(50, "ONE" to 60..105, "TWO" to 113..170), across)).map { it.mlKit } shouldBe
+            listOf("ONE TWO", "THREE SEVEN")
+    }
+
+    @Test
+    fun `two lines across the same two texts have each other's neighbours`() {
+        val right = line(50, "WHO" to 140..180)
+        val upper = line(75, "THREE" to 20..100, "SEVEN" to 110..210)
+        val lower = line(100, "FIVES" to 25..95, "EIGHT" to 107..213)
+        val left = line(125, "TEN" to 40..80)
+        cutDrawn(listOf(right, upper, lower, left)).map { it.mlKit } shouldBe
+            listOf("WHO", "THREE", "SEVEN", "FIVES", "EIGHT", "TEN")
+        // One text in two wide rows, with a short one over it and under it
+        cutDrawn(listOf(line(50, "WHO" to 95..135), upper, lower, line(125, "TEN" to 95..135))).map {
+            it.mlKit
+        } shouldBe
+            listOf("WHO", "THREE SEVEN", "FIVES EIGHT", "TEN")
+    }
+
+    @Test
+    fun `a seam no column shows is where the one text would end and the other begin`() {
+        // ML Kit ran the words together, and a line is drawn across all of it
+        val across = line(75, "OF" to 20..50, "ABCDEFGH" to 56..210)
+        val drawn = listOf(TextBox(10, 84, 220, 86))
+        val left = line(50, "WE" to 40..80)
+        val right = line(100, "TWO" to 137..177)
+        val parts = cutDrawn(listOf(left, across, right), drawn).filter { it.cutFrom != null }
+        parts.map { it.mlKit } shouldBe listOf("OF AB", "CDEFGH")
+        (parts[0].box.right in 98..106) shouldBe true
+        // The left one's neighbour alone doesn't say it
+        cutDrawn(listOf(left, across), drawn).map { it.mlKit } shouldBe listOf("WE", "OF ABCDEFGH")
+        // Nor both, when a third has the whole line's middle
+        cutDrawn(listOf(left, across, right, line(100, "ALL" to 90..128)), drawn).map { it.mlKit } shouldBe
+            listOf("WE", "OF ABCDEFGH", "TWO", "ALL")
+    }
+
+    @Test
+    fun `a gap with a drawing in it counts beside a text's own lines`() {
+        val across = line(75, "THE" to 20..60, "PASSER" to 66..140, "ASK" to 170..200)
+        val above = line(50, "EARLIER" to 30..130)
+        val below = line(100, "DID HELP" to 40..120)
+        val drawn = hatched(TextBox(142, 70, 170, 100))
+        cutDrawn(listOf(above, across, below), drawn).map { it.mlKit } shouldBe
+            listOf("EARLIER", "THE PASSER", "ASK", "DID HELP")
+        // One line is not enough, and none when the whole stands on another's axis
+        cutDrawn(listOf(above, across), drawn).map { it.mlKit } shouldBe listOf("EARLIER", "THE PASSER ASK")
+        cutDrawn(listOf(above, across, line(100, "DID HELP" to 60..160)), drawn).map { it.mlKit } shouldBe
+            listOf("EARLIER", "THE PASSER ASK", "DID HELP")
+    }
+
+    @Test
+    fun `past a wide gap a line that runs over it too says nothing`() {
+        val upper = line(75, "MAKE" to 10..70, "SAXI" to 110..210)
+        val lower = line(100, "WATER" to 20..60, "HAVE" to 120..200)
+        val below = line(125, "BOILED" to 110..210)
+        val drawn = hatched(TextBox(62, 70, 118, 124))
+        cutDrawn(listOf(upper, lower, below), drawn).map { it.mlKit } shouldBe
+            listOf("MAKE", "SAXI", "WATER", "HAVE", "BOILED")
+        // Without the one on the right alone they are rows of one text
+        cutDrawn(listOf(upper, lower), drawn).map { it.mlKit } shouldBe listOf("MAKE SAXI", "WATER HAVE")
+    }
+
+    @Test
+    fun `half a row is no other text's line`() {
+        // ML Kit made two lines of the row above, "IF YOU GO DOWN | TO"
+        val across = line(75, "THE" to 20..60, "VALLEY" to 70..150, "BOTTOM" to 160..240)
+        for (right in listOf(206..238, 224..236)) {
+            val halves = listOf(line(50, "GO" to 21..60, "DOWN" to 70..200), line(50, "TO" to right))
+            withClue(right) { cutDrawn(halves + across).last().mlKit shouldBe "THE VALLEY BOTTOM" }
+        }
+        // Further apart they may well be two
+        val apart = listOf(line(50, "DOWN" to 30..140), line(50, "TO" to 185..215))
+        cutDrawn(apart + across).takeLast(2).map { it.mlKit } shouldBe listOf("THE VALLEY", "BOTTOM")
+    }
+
+    @Test
+    fun `a panel's edge between two texts is neither's`() {
+        val across = line(75, "OVER" to 20..80, "I" to 90..94, "MANY" to 104..204)
+        val parts = cutDrawn(listOf(line(50, "ALL" to 30..70), across, line(100, "HERE" to 114..194)))
+        parts.map { it.mlKit } shouldBe listOf("ALL", "OVER", "MANY", "HERE")
+        parts[1].box.right shouldBe 80
+        parts[2].box.left shouldBe 104
+    }
+
+    @Test
+    fun `a part is read up to the middle of the gap`() {
+        val across = line(75, "THING" to 20..80, "HAIR?" to 120..180)
+        val (left, right) = cutLines(listOf(across))
+        val room = TextBox(0, 70, 400, 100)
+        left.withinOwn(room) shouldBe TextBox(0, 70, 100, 100)
+        right.withinOwn(room) shouldBe TextBox(100, 70, 400, 100)
+        across.withinOwn(room) shouldBe room
+        // The parts of a part are pieces of the first line, each with its own columns
+        val three = line(75, "ONE" to 20..60, "TWO" to 110..150, "SIX" to 200..240)
+        val pieces = cutLines(listOf(three))
+        pieces.map { it.withinOwn(room) }.map { it.left to it.right } shouldBe listOf(0 to 85, 85 to 175, 175 to 400)
+        pieces.forEach { it.cutFrom shouldBe three }
+    }
+
     @Serializable
     private class Page(val lines: List<Line>)
 
@@ -110,9 +226,9 @@ class LineCutsTest {
     @Serializable
     private class Line(val box: List<Int>, val mlKit: String, val el: List<JsonArray> = emptyList())
 
-    /** ML Kit's lines and words on 205 pages, in `translation-pages/words/` (outside git); skipped without them. */
+    /** ML Kit's lines and words on 215 pages, in `translation-pages/words/` (outside git); skipped without them. */
     @Test
-    fun `cuts six lines on the pages it was made for`() {
+    fun `cuts seventeen lines on the pages it was made for`() {
         val files = File(RegressionSet.pageFolder, "words").listFiles { file -> file.extension == "json" }.orEmpty()
         assumeTrue(files.isNotEmpty(), "no pages")
         var pages = 0
@@ -142,6 +258,6 @@ class LineCutsTest {
             LineCuts.cut(lines) { luma }.filter { it !in lines }.map { "$name: ${it.mlKit}" }
         }
         println("$pages pages: $cuts")
-        withClue(cuts) { cuts shouldHaveSize 13 }
+        withClue(cuts) { cuts shouldHaveSize 35 }
     }
 }

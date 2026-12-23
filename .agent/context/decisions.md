@@ -109,6 +109,17 @@ which cut a caption of eight rows, 24 px from each to the next, into four blocks
 has no rows of its own above or below; else they are two columns. Of 74 recorded
 pages of other titles the two rules change that caption only, on the 179 they join
 one sentence that was in two blocks, and the set gains one block (186 of 191).
+**In a bubble** a word alone beside a column is no piece of its row when the column's
+other rows stand on the axis of its own row and not on that of the two together
+(2026-12-23, `standsBeside`): "SEE?" beside "SHE'S CRYING, JUST AS I EXPECTED".
+**A sentence goes on in the block under it** (2026-12-23, `goingOn`) when the upper block
+ends without a mark and the lower starts right below, on its axis or edge. The rows were
+left apart for one box that was far too tall ("IS THE | BEST!!") or in a false bubble
+("danger- | ous."). Over a bubble's edge or ink only after a hyphen or a word no English
+sentence ends with (`OcrText.isUnfinished`); never between two bubbles, and not in
+Japanese or Chinese, where the marks are others and columns run down. Such a block has
+no bubble of its own any more (`BlockGrounds`): painting the shape left the row outside
+it on the page.
 **Don't:** compare a grown union box again. Don't assume block order equals
 reading order: a block's lines are put in reading order by row, and Japanese
 columns run right to left.
@@ -586,6 +597,9 @@ black strips, and further off is the white page.
   "CONTENT." and leaves the other two dots. Two or more alike on the line's foot, each
   within 0.6 of a letter of the last; small ones run together into one piece
   (*Kagurabachi* p1). One alone is a speck of the scan.
+- **Between two texts of one bubble** (`BubbleParts`): each part of the shape reaches
+  two pixels over the other. Parts that only touched left a slit, and in it slices of
+  the letters that stood on the joint (*Put Your Hands* p31).
 **Left as they are:** dots with a rim on a tone or a drawing ("CLATTER..." on *SPY x
 FAMILY* p5): they can't be told from the drawing.
 
@@ -770,13 +784,32 @@ askew.
   the lines above and below have to agree. On 202 pages it cuts three lines, all
   rightly; `LineCutsTest` holds it to that.
 - **Where the gap is as narrow as a word's, the axes decide** (2026-12-23,
-  `LineCuts.ownAxes`): a line is cut when each part is centred, to a third of a
-  letter, over or under a line of its own, and none is centred on the whole. The gap
-  must still be a third of a letter wide, or the parts at two heights: *Put Your
-  Hands* p5 has two pixels between "WHAT'S" and the "IS" of another speaker. It cuts
-  three columns on *Kagurabachi* p1, two joined bubbles on p9 and that line, and
-  nothing more on the 202 pages. **Don't** loosen the gap alone instead: spaces
-  between ordinary words are as wide.
+  `AxisCut`): a line is cut when each part is centred, to a third of a letter, over
+  or under a line of its own, and none is centred on the whole. The gap must still be
+  a third of a letter wide, or the parts at two heights: *Put Your Hands* p5 has two
+  pixels between "WHAT'S" and the "IS" of another speaker. Closer than that only where
+  every part is on its axis to a quarter of a letter and the whole on nobody's.
+  **Don't** loosen the gap alone instead: spaces between ordinary words are as wide.
+- **What may say so, and what may not:** the parts of a line cut in an earlier pass
+  ("SUN'S | CHIHIRO." under "THE | AT THAT,"), and the neighbours of a line that runs
+  across the same two texts ("I TOLD YOU | ORDERED A" over "NOT TO ORDER | BENTO!?"); such
+  a line itself says nothing of the whole. **Half a row says nothing alone:** where ML Kit
+  made two lines of one, "INCIDENT AND | SO, HE", up to a letter and a half apart, they
+  count as the row. Without that rule three whole captions were cut in mid-word.
+- **On a drawing** no column is free of ink. A gap ML Kit saw counts when the words on
+  one side stand on the axis of the lines above and below (`gapBesideText`). Where it ran
+  two words into one, the seam is where the one text would end by its axis and the other
+  begin, moved to the least ink near by. One narrow thing between two texts, a panel's
+  edge, is dropped; never two.
+- **A piece of a cut line** is read up to the middle of the gap only
+  (`FoundLine.columns`): the usual margin took in the other text's first letter
+  ("HER FATHER'SK"). And no two pieces of one line are joined again, by the row search
+  or in the layout (`TextItem.cutFrom`, kept in the fixtures).
+- **Checked** (2026-12-23) on 294 pages, 279 with text: 12 of them change, all
+  for the better. `LineCutsTest` holds the cuts on 215 pages: 17 lines. Not cut:
+  *Witch* p8, "I'll change jobs." beside "That's right.", whose words ML Kit ran together
+  on a drawing. Nothing but the step between "change" and "That's" tells them apart, and
+  the one other leaning line with such a gap, a "KEEP OUT" tape, is one text.
 - **A number only one reader has gives way to a common word** (2026-12-23,
   `WordVote.wordForNumber`): numbers cost nothing in the vote, so "MY INTEREST 15...
   GIRLS." on *World God* p14 stood against "IS" and "I5". Where the other two have
