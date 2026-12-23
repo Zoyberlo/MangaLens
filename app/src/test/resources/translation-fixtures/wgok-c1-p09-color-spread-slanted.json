@@ -28,7 +28,7 @@
     {"lines":[8],"box":[1774,1217,1832,1234],"text":"FLAG.1","repaired":null,"confident":true,"translation":"Прапор.1","dropped":null},
     {"lines":[9],"box":[1550,1250,1828,1265],"text":"LOVE MAKES THE WORLD GO 'ROUND.","repaired":null,"confident":true,"translation":"Любов змушує світ обертатися.","dropped":null}
   ],
-  "bubbleVersion": 5,
+  "bubbleVersion": 6,
   "bubbles": [
     {"outline":[1545,1239,1773,1239,1775,1241,1829,1241,1829,1273,1545,1273],"inner":[1545,1241,1830,1274],"second":true}
   ],

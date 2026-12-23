@@ -23,7 +23,7 @@
     {"lines":[1,2,3],"box":[381,8079,767,8266],"text":"FUCK IF I KNOW. HOW WOULD I KNOW?","repaired":null,"confident":true,"translation":"До біса, якщо я знаю. Звідки я можу знати?","dropped":null},
     {"lines":[4,5],"box":[166,9229,413,9352],"text":"YOU DID IT, HERO.","repaired":null,"confident":true,"translation":"Ти зробив це, герою.","dropped":null}
   ],
-  "bubbleVersion": 5,
+  "bubbleVersion": 6,
   "bubbles": [
     {"outline":[42,6579,465,6579,465,6744,42,6744],"inner":[42,6579,466,6745],"second":true},
     {"outline":[339,7956,818,7956,818,8392,339,8392],"inner":[339,7956,819,8393]},

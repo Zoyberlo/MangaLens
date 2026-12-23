@@ -52,6 +52,21 @@ class BubbleSearchTest {
     }
 
     @Test
+    fun `a caption let into a picture is no bubble of the picture's size`() {
+        // Within its box 243, round it 221: a step the search takes for one ground
+        fun caption(further: Int) = page(ground = 243) { it !in 40.0..46.0 }.let { drawn ->
+            val levels = ByteArray(400 * 400) { index ->
+                val level = drawn.atIndex(index)
+                val isIn = index % 400 in 155..245 && index / 400 in 168..230
+                (if (level == 243 && !isIn) further else level).toByte()
+            }
+            Luma(0, 0, 400, 400, levels)
+        }
+        search(caption(further = 221)).shouldBeEmpty()
+        search(caption(further = 235)) shouldHaveSize 1
+    }
+
+    @Test
     fun `text on an open page has none`() {
         search(page { false }).shouldBeEmpty()
         // Nor beside a mere arc

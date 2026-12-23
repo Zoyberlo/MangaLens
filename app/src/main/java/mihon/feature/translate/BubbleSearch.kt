@@ -686,10 +686,40 @@ internal object BubbleSearch {
             if (max(core.share, ofText) > LOOSE_RADIUS && solid < CLEAR_SOLID) {
                 return Verdict("loose %.2f".format(solid))
             }
+            // A caption let into a picture: its ground is one, the rest of the region another
+            val far = levelFarFrom(held, full, box)
+            if (far != null &&
+                abs(far - ground.level) >= OTHER_GROUND
+            ) {
+                return Verdict("ground %d further off".format(far))
+            }
             val shape = shapeOf(full, box) ?: return Verdict("nothing left")
             val notes = "ink %.2f, solid %.2f, room %.2f, ground %.0f"
                 .format(real, solid, room.toDouble() / around, ground.level)
             return Verdict(notes, held, shape)
+        }
+
+        /** The middle level of what [region], over [box], holds away from its lines [held]; null when that is little. */
+        private fun levelFarFrom(held: List<Int>, region: BooleanArray, box: TextBox): Int? {
+            val away = FAR_OFF * held.map { max(MIN_SIZE, sizes[it]) }.sorted()[held.size / 2]
+            val counts = IntArray(256)
+            var all = 0
+            var far = 0
+            for (index in region.indices) {
+                if (!region[index]) continue
+                all++
+                val x = box.left + index % box.width
+                val y = box.top + index / box.width
+                if (held.any { boxes[it].squaredDistance(x, y) <= away * away } || covered[y * width + x]) continue
+                far++
+                counts[grey[y * width + x]]++
+            }
+            if (far < MIN_FAR * all) return null
+            var seen = 0
+            return counts.indexOfFirst { count ->
+                seen += count
+                seen * 2 > far
+            }
         }
 
         private fun Field.touchesInk(x: Int, y: Int): Boolean {
@@ -773,6 +803,11 @@ internal object BubbleSearch {
     private const val SURROUND = 0.35
     private const val MIN_ROOM = 0.93
     private const val SOFT_LEVELS = 12
+
+    // The ground away from the text, in line heights: how much of a shape says something, and how different it may be
+    private const val FAR_OFF = 1.5
+    private const val MIN_FAR = 0.15
+    private const val OTHER_GROUND = 18
     private const val MAX_SOFT = 0.25
 
     /** A burst drawn tight round its word, on an even ground. */

@@ -131,7 +131,7 @@ object BubbleDetector {
      * the replay refuses another; rewrite them from the page images in the
      * same commit (`processes/verify.md`).
      */
-    const val VERSION = 5
+    const val VERSION = 6
 
     fun detect(luma: Luma, lines: List<TextBox>): PageInk = analyze(luma, lines).ink
 

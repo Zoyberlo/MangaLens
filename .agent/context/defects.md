@@ -47,7 +47,6 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 
 | Since | Who | Task | Files |
 |---|---|---|---|
-| 2026-12-23 | MangaLens side session (5cb5b685) | DEF-32: first the bits of letters left, then the leaked paint; where it stands is in its entry | `PlainGround.kt`, `BlockGrounds.kt`, `BoxGround.kt`, `BubbleSearch.kt`, `BubbleDetector.kt` (with the fixtures' cache), their tests, `decisions.md`, `features/translate.md`, `defects.md` |
 
 ## Known defects
 
@@ -643,14 +642,10 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 - **What:** bits of the original's letters beside the translation (6 of 12 titles, 8
   blocks); on *SPY x FAMILY* p1 the paint of a see-through box ran out of it, over the
   drawing.
-- **The leaked paint, found so far** (2026-12-23): the second search took the whole
-  panel for the bubble, not the see-through caption in it. Close round the letters
-  (0.15 to 0.5 of a letter) the middle grey level is 243, further than 1.5 letters off
-  it is 221. Of 808 shapes on 234 pages none of the other second ones differs by more
-  than 15; one of the first search does by 17, rightly. **Next:** let `BubbleSearch`
-  (`judge`) reject a shape that differs by 18 or more. The caption should then count as
-  plain ground, like others on the page; not tried yet. It needs a new
-  `BubbleDetector.VERSION` and the fixtures' cache rewritten.
+- **The leaked paint:** the second search took the whole panel for the bubble, not the
+  see-through caption in it, whose ground is 22 grey levels lighter.
+- **Fix for the paint** (2026-12-23): `BubbleSearch` rejects a shape of two grounds
+  (`decisions.md`, "A second search closes the gaps").
 - **The bits, found so far:** the joint of two bubbles (*Kagurabachi* p9) is right since
   DEF-29. Left are dots at a line's end outside its box (*Kagurabachi* p1, *SPY x FAMILY*
   p5) and first letters that reach past the box (*Inkya Joshi* p2, "NEW").
@@ -658,7 +653,7 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   (`decisions.md`, "No bits of letters beside a translation"). Dots on a tone or a
   drawing stay.
 - **Files a fix would touch:** `PlainGround.kt`, `BubbleDetector.kt`, `BubbleSearch.kt`.
-- **Status:** the bits: fixed, awaiting owner review. The leaked paint: open.
+- **Status:** fixed, awaiting owner review.
 
 ### DEF-33 — Slow large pages, and very small text (2026-12-23)
 

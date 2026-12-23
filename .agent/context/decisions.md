@@ -743,6 +743,12 @@ pink, grey or black.
   joins lines, and the shapes depend on the lines' boxes. It would be done twice.
 **Don't:** loosen a test for one missed bubble without the 179 pages
 (`BubbleSearchPagesTest`): text over a drawing passes most of them.
+**One ground only** (2026-12-23, version 6): a shape is rejected when the middle grey
+level of its ground further than 1.5 line heights from the text differs by 18 or more
+from the level next to it. On *SPY x FAMILY* p1 a see-through caption lay in a panel
+22 levels darker, and the search took the panel: its paint covered the drawing. Of the
+808 shapes on 234 pages this rejects that one; the next two of this search differ by 15
+and 9. Without a shape the caption counts as plain ground.
 
 ## One shape may hold several utterances
 
