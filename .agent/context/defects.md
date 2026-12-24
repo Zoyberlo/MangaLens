@@ -696,13 +696,11 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 - **Fix** (2026-12-23): `decisions.md`, the second finder ("A leaning text of several rows" and
   "Where lines and regions do not go one to one") and the reading rules ("Rows read more go
   through `TextSlips` too").
-- **Not checked on the phone:** the last build. The one before the handwritten page was mended
-  read what the PC does on four pages; on *cja01* p10 ML Kit has "WANT.OF" there, mended since.
-  - **Shots missing:** original, before and after of *cja14* p3, *cja00* p8, *cja01* p10, *zwitch* p7.
-  - **Times missing:** the last build against `c8d4ec1f5`, by turns. Of earlier builds, one round
-    each on the MI 9, in seconds: inkya 4.44 to 4.74, kagura 2.20 to 2.16, spy 1.74 to 1.67,
-    *cja14* p3 7.76 to 7.95, *cja00* p3 8.83 to 9.37. Inkya is over the 0.2 s allowed, though the
-    new steps took 0 to 1 ms there: to be measured again.
+- **On the MI 9** (2026-12-24, `c8d4ec1f5` against this, by turns, in seconds): *cja14* p3, *cja00* p8,
+  *cja01* p10 and *zwitch* p7 read what the PC does. Ordinary pages take as long as before: inkya 4.85
+  and 4.73, kagura 2.31 and 2.28, spy 1.74 and 1.86. Handwriting pays: *cja14* p3 6.5 and 8.6, 1.6 of
+  it the leaning step; *cja00* p3 9.3 and 9.6. That is over the 0.5 s the owner allows a hard page
+  since; part of making pages faster.
 - **Left:** a row that runs into the bubble beside it, words no finder has, lettering that
   runs up the page, and uncial letters, where a d is an s to both recognizers.
 - **Status:** fixed, awaiting owner review.

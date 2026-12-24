@@ -1,6 +1,8 @@
 package mihon.feature.translate
 
 import android.graphics.Rect
+import dev.icerock.moko.resources.StringResource
+import tachiyomi.i18n.MR
 
 /**
  * Source language of the manga being read. Determines which on-device
@@ -76,6 +78,12 @@ enum class TranslateResultDisplay {
     PANEL,
 }
 
+/** What the translations on the page are written in: a comic font lettered after the original, or the phone's own. */
+enum class TranslationFont(val label: StringResource) {
+    COMIC(MR.strings.translation_font_comic),
+    SYSTEM(MR.strings.translation_font_system),
+}
+
 /**
  * Display label for a provider; AUTO shows which backend it last used,
  * e.g. "Auto (Google)".
@@ -126,6 +134,8 @@ data class RecognizedBlock(
     val turned: TurnedBox? = null,
     /** See [TranslatedBlock.plain]. */
     val plain: PlainGround? = null,
+    /** See [TranslatedBlock.style]. */
+    val style: LetterStyle = LetterStyle.REGULAR,
 )
 
 /**
@@ -170,6 +180,8 @@ data class TranslatedBlock(
      * translation is written there without a box, if it fits.
      */
     val plain: PlainGround? = null,
+    /** How the original is lettered, for the comic font: shouting in bold, thoughts in italic. */
+    val style: LetterStyle = LetterStyle.REGULAR,
 ) {
     /** How far the drawn box reaches past [bounds]. */
     val margin: Int get() = if (bubble != null) 0 else boxMargin(lettering)

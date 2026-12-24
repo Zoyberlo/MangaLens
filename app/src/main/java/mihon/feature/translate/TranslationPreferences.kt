@@ -172,4 +172,10 @@ class TranslationPreferences(
         "pref_translate_result_display",
         TranslateResultDisplay.OVERLAY,
     )
+
+    /** Of the translations drawn on the page; the panel is the app's own text. */
+    val translationFont: Preference<TranslationFont> = preferenceStore.getEnum(
+        "pref_translation_font",
+        TranslationFont.COMIC,
+    )
 }

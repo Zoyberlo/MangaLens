@@ -268,11 +268,18 @@ class PageTranslator(
         )
         val keptClusters = layout.kept
         val started = System.nanoTime()
-        val grounds = seen.use { BlockGrounds.of(items, layout, ink, it) }
-        logcat(LogPriority.DEBUG) {
-            "Grounds of ${grounds.size} blocks: ${(System.nanoTime() - started) / 1_000_000} ms"
+        val (grounds, styles) = seen.use { page ->
+            val grounds = BlockGrounds.of(items, layout, ink, page)
+            val known = System.nanoTime()
+            val styles = page?.let { LetterStyles.of(items, layout, grounds, it) }
+            logcat(LogPriority.DEBUG) {
+                "Grounds of ${grounds.size} blocks: ${(known - started) / 1_000_000} ms, " +
+                    "their lettering ${(System.nanoTime() - known) / 1_000_000} ms: " +
+                    styles?.groupingBy { it }?.eachCount()?.entries?.joinToString { "${it.value} ${it.key}" }
+            }
+            grounds to styles
         }
-        val merged = grounds.map { block ->
+        val merged = grounds.mapIndexed { position, block ->
             RecognizedBlock(
                 text = layout.blocks[block.index].text,
                 bounds = block.box.toRect(),
@@ -285,6 +292,7 @@ class PageTranslator(
                 },
                 turned = block.turned,
                 plain = block.plain,
+                style = styles?.get(position) ?: LetterStyle.REGULAR,
             )
         }
 
@@ -482,6 +490,7 @@ class PageTranslator(
         ground = ground,
         turned = turned,
         plain = plain,
+        style = style,
     )
 
     /**

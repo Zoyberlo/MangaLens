@@ -100,6 +100,7 @@ more than a line.
 
 - No box on a plain ground: the letters painted out, the text on the page — `PlainGround.kt`, `BlockGrounds.kt`, `BlockWriter.kt`
 - What is drawn in a bubble stays when it is painted — `Drawings.kt`, `BlockWriter.kt`
+- Translations in a comic font, bold for shouting and italic for thoughts, or in the phone's own — `LetterStyles.kt`, `ComicLetters.kt`, `TranslationFonts.kt`, `TranslationPreferences.kt` (`translationFont`)
 - Overlay boxes stay pinned while zooming — `PageCoordinates.kt`, `TranslationOverlayView.kt`
 - Selected box's buttons: ✕ remove, + translate in place, pencil edit, ↻ cloud re-read — `TranslationOverlayView.kt`, `PageTranslationBinder.kt`
 - Taps outside the boxes reach the page — `TranslationOverlayView.kt` (`onTouchEvent`)

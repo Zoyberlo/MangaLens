@@ -16,6 +16,7 @@ import mihon.app.di.appGraph
 import mihon.feature.translate.PageTranslator
 import mihon.feature.translate.TARGET_LANGUAGES
 import mihon.feature.translate.TranslateResultDisplay
+import mihon.feature.translate.TranslationFont
 import mihon.feature.translate.TranslationPreferences
 import mihon.feature.translate.TranslationProvider
 import mihon.feature.translate.TranslationSourceLanguage
@@ -103,6 +104,16 @@ internal fun ColumnScope.TranslationSettingsPage(viewModel: ReaderSettingsViewMo
     }
 
     if (resultDisplay == TranslateResultDisplay.OVERLAY) {
+        val font by translationPreferences.translationFont.collectAsState()
+        SettingsChipRow(MR.strings.pref_translation_font) {
+            TranslationFont.entries.map {
+                FilterChip(
+                    selected = it == font,
+                    onClick = { translationPreferences.translationFont.set(it) },
+                    label = { Text(stringResource(it.label)) },
+                )
+            }
+        }
         CheckboxItem(
             label = stringResource(MR.strings.pref_translate_original_first),
             pref = translationPreferences.translateShowOriginalFirst,

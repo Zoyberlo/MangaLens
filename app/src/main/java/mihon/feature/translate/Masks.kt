@@ -268,42 +268,74 @@ internal object Masks {
     /** The 8-connected pieces of a mask: [of] each pixel, -1 outside any, and the bounds of each. */
     class Pieces(val of: IntArray, val boxes: List<TextBox>)
 
-    /** The pieces of [mask], corners touching counted as joined. */
+    /** The pieces of [mask], corners touching counted as joined, in the order their first pixels are read in. */
     fun pieces(mask: BooleanArray, width: Int, height: Int): Pieces {
-        val piece = IntArray(mask.size) { -1 }
-        val boxes = mutableListOf<TextBox>()
-        var queue = IntArray(1024)
-        for (start in mask.indices) {
-            if (!mask[start] || piece[start] >= 0) continue
-            var head = 0
-            var tail = 0
-            var left = width
-            var top = height
-            var right = 0
-            var bottom = 0
-            piece[start] = boxes.size
-            queue[tail++] = start
-            while (head < tail) {
-                val index = queue[head++]
-                val x = index % width
-                val y = index / width
-                left = minOf(left, x)
-                top = minOf(top, y)
-                right = maxOf(right, x + 1)
-                bottom = maxOf(bottom, y + 1)
-                for (ny in maxOf(y - 1, 0)..minOf(y + 1, height - 1)) {
-                    for (nx in maxOf(x - 1, 0)..minOf(x + 1, width - 1)) {
-                        val next = ny * width + nx
-                        if (!mask[next] || piece[next] >= 0) continue
-                        piece[next] = boxes.size
-                        if (tail == queue.size) queue = queue.copyOf(queue.size * 2)
-                        queue[tail++] = next
-                    }
-                }
+        // Run by run, not pixel by pixel: a run belongs with those of the row above it that touch it
+        var starts = IntArray(1024)
+        var ends = IntArray(1024)
+        var parents = IntArray(1024)
+        val rows = IntArray(height + 1)
+        var count = 0
+        fun rootOf(run: Int): Int {
+            var root = run
+            while (parents[root] != root) {
+                parents[root] = parents[parents[root]]
+                root = parents[root]
             }
-            boxes += TextBox(left, top, right, bottom)
+            return root
         }
-        return Pieces(piece, boxes)
+        for (y in 0 until height) {
+            val row = y * width
+            var above = if (y == 0) 0 else rows[y - 1]
+            var x = 0
+            while (x < width) {
+                if (!mask[row + x]) {
+                    x++
+                    continue
+                }
+                val start = x
+                while (x < width && mask[row + x]) x++
+                if (count == starts.size) {
+                    starts = starts.copyOf(count * 2)
+                    ends = ends.copyOf(count * 2)
+                    parents = parents.copyOf(count * 2)
+                }
+                starts[count] = start
+                ends[count] = x
+                parents[count] = count
+                while (above < rows[y] && ends[above] < start) above++
+                var touching = above
+                while (touching < rows[y] && starts[touching] <= x) {
+                    // The earlier of two roots stays: it has the piece's first pixel
+                    val one = rootOf(touching)
+                    val other = rootOf(count)
+                    if (one < other) parents[other] = one else parents[one] = other
+                    touching++
+                }
+                count++
+            }
+            rows[y + 1] = count
+        }
+
+        val piece = IntArray(mask.size) { -1 }
+        val numbers = IntArray(count)
+        val bounds = mutableListOf<IntArray>()
+        for (y in 0 until height) {
+            for (run in rows[y] until rows[y + 1]) {
+                val root = rootOf(run)
+                if (root == run) {
+                    numbers[run] = bounds.size
+                    bounds += intArrayOf(starts[run], y, ends[run], y + 1)
+                }
+                val number = numbers[root]
+                piece.fill(number, y * width + starts[run], y * width + ends[run])
+                val box = bounds[number]
+                box[0] = minOf(box[0], starts[run])
+                box[2] = maxOf(box[2], ends[run])
+                box[3] = y + 1
+            }
+        }
+        return Pieces(piece, bounds.map { (left, top, right, bottom) -> TextBox(left, top, right, bottom) })
     }
 
     /** The largest 4-connected piece of [mask], null when it is empty. */

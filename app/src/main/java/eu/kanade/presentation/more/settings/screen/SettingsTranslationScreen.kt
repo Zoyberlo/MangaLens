@@ -19,6 +19,7 @@ import mihon.feature.translate.ScaledIntPreference
 import mihon.feature.translate.TARGET_LANGUAGES
 import mihon.feature.translate.TextTranslator
 import mihon.feature.translate.TranslateResultDisplay
+import mihon.feature.translate.TranslationFont
 import mihon.feature.translate.TranslationPreferences
 import mihon.feature.translate.TranslationProvider
 import mihon.feature.translate.TranslationSourceLanguage
@@ -159,6 +160,12 @@ object SettingsTranslationScreen : SearchableSettings {
                         stringResource(MR.strings.pref_high_quality_renderer),
                     ),
                 ).takeIf { webGpuReader },
+                // The panel is written in the app's own font
+                Preference.PreferenceItem.ListPreference(
+                    preference = translationPreferences.translationFont,
+                    entries = TranslationFont.entries.associateWith { stringResource(it.label) },
+                    title = stringResource(MR.strings.pref_translation_font),
+                ).takeIf { resultDisplay == TranslateResultDisplay.OVERLAY },
                 // Only overlay mode can show an untranslated block, so the
                 // option is meaningless in panel mode
                 Preference.PreferenceItem.SwitchPreference(

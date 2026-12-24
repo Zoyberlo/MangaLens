@@ -500,3 +500,10 @@ androidComponents {
         it.packaging.resources.excludes.add("META-INF/*.version")
     }
 }
+
+// The fork's comic font is no dependency, so its licence is listed by hand (NOTICE)
+aboutLibraries {
+    collect {
+        configPath = file("licences")
+    }
+}

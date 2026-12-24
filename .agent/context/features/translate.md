@@ -386,6 +386,11 @@ the search to 179 pages of other titles (outside git).
 - **What is over what** (`OverlayPlan`): bubble shapes over boxes; a box with a
   tenth or more of its text inside a shape over that shape. A block's text keeps
   out of everything drawn over it, so no block hides another's text.
+- **The font** (`TranslationFonts`) is a comic one, `Balsamiq Sans`, in the original's
+  style: bold for shouting, italic for thoughts (`LetterStyles`, `TranslatedBlock.style`). Told once,
+  when the page is read, and kept with the block, so a restored overlay has it. A text with a letter the
+  font lacks is in the phone's own, and so is all with **Translation font: System**; a page
+  on screen changes at once.
 - **Text size** (`TextFitter`): the largest at which every line fits its row, up to
   1.8× the original's capitals, or 10 sp if that is more. Small text (under 10 sp)
   may break a word between
@@ -806,7 +811,7 @@ Everything lives in `TranslationPreferences` (moved out of upstream's
 (`SettingsTranslationScreen`), a top-level entry, with engines and keys one
 level deeper under **Text recognition**. The reader's own Translation dialog tab
 (`TranslationSettingsPage`) keeps only what is worth changing mid-chapter:
-language pair, provider, display mode. Limit sliders show live usage in their
+language pair, provider, display mode, font. Limit sliders show live usage in their
 subtitle once the matching key is set. See
 `context/features/reader-settings.md`.
 

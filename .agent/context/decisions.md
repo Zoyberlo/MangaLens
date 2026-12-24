@@ -634,6 +634,35 @@ JVM's own rules also break "...|ТАК?" and "сором’|язливим".
 **Don't:** find the pieces by splitting at spaces: Thai and Japanese have none.
 Don't fit again on zoom.
 
+## Translations are written in a comic font, lettered after the original
+
+**What** (2026-12-24, the owner's choice from samples): `Balsamiq Sans`, bold for
+shouting, italic for thoughts, both for both, and a switch back to the phone's font
+(`translationFont`). It has all Ukrainian letters, and is as wide as Roboto: the sizes
+stay (`TextFitPagesTest`: 2 to 4% of texts are over 4% smaller; of the 11 of 1,191 that are over
+10% smaller, ten have a word whole that Roboto had to break). Each block is measured and drawn in its own typeface.
+**How a style is told** (`LetterStyles`, on the widest lines of a block: four, or on a page of
+many blocks two, which give the same style as often):
+- **Weight** is twice the distance to the ground along the middles of the strokes, over the
+  letters' height, the line 64 px tall. Area over perimeter and the length of runs
+  found 14 of 39 heavy texts at best.
+- **Slant** is the shear, 0 to 24 degrees in steps of 4, at which the columns stand out
+  sharpest. A line that leans is laid flat first: that is no slant.
+- **Bold** from 1.35 times what is usual on the page, **italic** from 12 degrees and 8 more
+  than usual. Usual is the median of the bubbles with more than eight letters, when there are
+  four, else 0.157 and none. Some titles are lettered in heavy or slanted capitals all
+  through, and there that is plain speech. Lower limits were wrong every second time.
+- About 9 in 10 are right by eye (42 of each). A mistake costs only a look: "HEAVY" is mostly
+  slanted strokes, and came out italic. A selection of one or two bubbles doesn't know its page,
+  and may be styled otherwise than the whole page is.
+- **It takes** 13 to 25 ms a page on the MI 9 (11 to 33 blocks, debug build), up to 75 on the first
+  page after a start; it may take 30. That is why a full page has two lines a block measured.
+**Which letters the font has is a list** (`ComicLetters`, checked against the files by its
+test). `Paint.hasGlyph` looks into the phone's other fonts too (as Android has it; not tried
+here), so by it a Thai text would pass. One with a letter the font lacks (Vietnamese, Thai) is
+written in the phone's font whole. A mark may come from there by itself: "№" does on the MI 9.
+The word panel and the saved spots keep the app's font.
+
 ## Nothing drawn hides another block's text
 
 **What** (2026-12-22): `OverlayPlan` decides who is on top, and the text of a

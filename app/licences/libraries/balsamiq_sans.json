@@ -1,0 +1,15 @@
+{
+  "uniqueId": "balsamiq-sans",
+  "artifactVersion": "1.020",
+  "name": "Balsamiq Sans",
+  "description": "The comic font that translations are written in.",
+  "website": "https://github.com/balsamiq/balsamiqsans",
+  "developers": [
+    {
+      "name": "The Balsamiq Sans Project Authors"
+    }
+  ],
+  "licenses": [
+    "OFL-1.1"
+  ]
+}

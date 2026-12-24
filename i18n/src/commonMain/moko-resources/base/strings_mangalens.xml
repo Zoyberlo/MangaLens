@@ -142,6 +142,9 @@ Got:
     <string name="pref_translate_debug_view_summary">Draws the recognized lines, the merged blocks, the reading order and why blocks were dropped, instead of the translation</string>
     <string name="translate_display_overlay">On the page</string>
     <string name="translate_display_panel">Bottom panel</string>
+    <string name="pref_translation_font">Translation font</string>
+    <string name="translation_font_comic">Comic</string>
+    <string name="translation_font_system">System</string>
     <!-- Shown while the WebGPU reader is on; remove when it gets the overlay (specs/webgpu-translation.md, Part 2) -->
     <string name="translate_webgpu_panel_only">With “%1$s” on, translations always appear in the bottom panel</string>
     <string name="label_migrate_from_app">Migrate from another app</string>

@@ -10,6 +10,7 @@ import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.view.MotionEvent
 import android.view.View
 import androidx.core.graphics.createBitmap
@@ -255,6 +256,28 @@ class TranslationOverlayView(context: Context) : View(context) {
     // Subpixel and linear: laid out at one size and drawn at another when the page is zoomed
     private val textPaint = Paint(TEXT_FLAGS)
 
+    private val fonts = TranslationFonts(context)
+    private val fontPreference = context.translationGraph.translationPreferences.translationFont
+    private var font = fontPreference.get()
+
+    /** Follows the setting while the view is on screen: the page behind the settings sheet changes at once. */
+    private var watchingFont: Job? = null
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        watchingFont = scope.launch {
+            fontPreference.changes().collect {
+                font = it
+                invalidate()
+            }
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        watchingFont?.cancel()
+        super.onDetachedFromWindow()
+    }
+
     private val closeCirclePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFF424242.toInt()
         style = Paint.Style.FILL
@@ -484,9 +507,11 @@ class TranslationOverlayView(context: Context) : View(context) {
         var needsBox = false
 
         /** [text] laid out here; [onGround]: on the plain ground the block stands on, if it does. */
-        fun write(text: String, onGround: Boolean, writer: BlockWriter): WrittenText {
+        fun write(text: String, onGround: Boolean, writers: Writers): WrittenText {
             val plain = block.plain?.takeIf { onGround }
-            return written.getOrPut(text to (plain != null)) { writer.write(text, place, block.lettering, plain) }
+            return written.getOrPut(text to (plain != null)) {
+                writers.of(block.style, text).write(text, place, block.lettering, plain)
+            }
         }
 
         /** What the block fills, on the page. */
@@ -525,13 +550,30 @@ class TranslationOverlayView(context: Context) : View(context) {
         }
     }
 
+    /** Lays texts out in the typeface each is drawn in, on a plan [scale] times as large as its page. For one thread. */
+    private inner class Writers(private val font: TranslationFont, private val scale: Float) {
+        private val writers = HashMap<Typeface, BlockWriter>()
+
+        fun of(style: LetterStyle, text: String): BlockWriter {
+            val typeface = fonts.of(font, style, text)
+            return writers.getOrPut(typeface) {
+                val paint = Paint(TEXT_FLAGS).apply {
+                    textSize = MEASURED_SIZE
+                    this.typeface = typeface
+                }
+                BlockWriter(density, scale, TextFitter(density) { paint.measureText(it) / MEASURED_SIZE })
+            }
+        }
+    }
+
     /**
      * All [blocks] on a page [pageWidth] pixels wide, in the order they are
-     * drawn; those [needingBox] would meet another without one.
+     * drawn, in one [font]; those [needingBox] would meet another without one.
      */
     private class Plan(
         val blocks: List<TranslatedBlock>,
         val pageWidth: Int,
+        val font: TranslationFont,
         val inOrder: List<Shown>,
         val needingBox: Set<Shown>,
     )
@@ -544,13 +586,14 @@ class TranslationOverlayView(context: Context) : View(context) {
      */
     private fun currentPlan(): Plan? {
         val old = plan?.takeIf { it.pageWidth == width }
-        if (planning == null && old?.blocks != blocks) {
+        if (planning == null && (old?.blocks != blocks || old.font != font)) {
             val wanted = blocks.toList()
             val pageWidth = width
+            val font = font
             val scale = width.toFloat() / imageWidth
             planning = scope.launch {
                 val started = System.nanoTime()
-                val next = withContext(Dispatchers.Default) { planOf(wanted, pageWidth, scale, old) }
+                val next = withContext(Dispatchers.Default) { planOf(wanted, pageWidth, scale, font, old) }
                 fitReport?.took(System.nanoTime() - started)
                 next.inOrder.forEach { it.needsBox = it in next.needingBox }
                 plan = next
@@ -572,6 +615,7 @@ class TranslationOverlayView(context: Context) : View(context) {
         blocks: List<TranslatedBlock>,
         pageWidth: Int,
         scale: Float,
+        font: TranslationFont,
         old: Plan?,
     ): Plan {
         val layout = OverlayPlan.of(
@@ -590,11 +634,14 @@ class TranslationOverlayView(context: Context) : View(context) {
             val block = blocks[index]
             val place = layout.blocks[index]
             val cutBy = place.cutBy.map { blocks[it.index] }
-            old?.inOrder?.firstOrNull { it.block == block && it.cutBy == cutBy } ?: Shown(block, place, cutBy, scale)
+            old?.inOrder?.firstOrNull { old.font == font && it.block == block && it.cutBy == cutBy }
+                ?: Shown(block, place, cutBy, scale)
         }
-        val writer = BlockWriter(density, scale, newFitter())
-        fun write(shown: Shown, onGround: Boolean) = shown.write(shown.block.shownText, onGround, writer)
-        val needing = writer.needingBoxes(shown.map { write(it, onGround = true) }, shown.map { it.place })
+        val writers = Writers(font, scale)
+        fun write(shown: Shown, onGround: Boolean) = shown.write(shown.block.shownText, onGround, writers)
+        val written = shown.map { write(it, onGround = true) }
+        // Any of the writers can tell
+        val needing = writers.of(LetterStyle.REGULAR, text = "").needingBoxes(written, shown.map { it.place })
             .map(shown::get)
         needing.forEach { write(it, onGround = false) }
         val hidden = shown.count { write(it, onGround = it !in needing).isHidden }
@@ -603,15 +650,13 @@ class TranslationOverlayView(context: Context) : View(context) {
         ) {
             logcat(LogPriority.DEBUG) { "Overlay: no room of their own for $hidden of ${shown.size} blocks" }
         }
-        return Plan(blocks, pageWidth, shown, needing.toSet())
+        return Plan(blocks, pageWidth, font, shown, needing.toSet())
     }
 
     /** Has the original of each block ready for a tap on it: a long one takes 0.1 s. */
     private fun layOutOriginals(plan: Plan) {
-        val fitter = newFitter()
-        plan.inOrder.forEach { shown ->
-            shown.write(shown.block.sourceText, onGround = false, BlockWriter(density, shown.scale, fitter))
-        }
+        val writers = Writers(plan.font, plan.inOrder.firstOrNull()?.scale ?: return)
+        plan.inOrder.forEach { it.write(it.block.sourceText, onGround = false, writers) }
     }
 
     private fun isOnScreen(shown: Shown): Boolean {
@@ -634,19 +679,15 @@ class TranslationOverlayView(context: Context) : View(context) {
 
     private val TranslatedBlock.shownText get() = translatedText.ifBlank { sourceText }
 
-    /** With a paint of its own: a plan's fitter works on another thread than the view's. */
-    private fun newFitter(): TextFitter {
-        val paint = Paint(TEXT_FLAGS).apply { textSize = MEASURED_SIZE }
-        return TextFitter(density) { text -> paint.measureText(text) / MEASURED_SIZE }
-    }
-
-    private val fitter = newFitter()
-
     /** What stands in the block now, laid out. A selected one has its box, whatever it stands on. */
     private fun Shown.writtenText(): WrittenText {
         val onGround = !needsBox && block !== selectedBlock
-        return write(textOf(block), onGround, BlockWriter(density, scale, fitter))
+        return write(textOf(block), onGround, Writers(plan?.font ?: font, scale))
     }
+
+    /** What [shown]'s text is drawn in: what it was laid out in, not what was chosen since. */
+    private fun typefaceOf(shown: Shown): Typeface =
+        fonts.of(plan?.font ?: font, shown.block.style, textOf(shown.block))
 
     private fun isDark(colour: Int): Boolean = Luma.of(colour) < DARK_GROUND
 
@@ -708,6 +749,7 @@ class TranslationOverlayView(context: Context) : View(context) {
                 drawRoundRect(0f, 0f, frame.width, frame.height, radius, radius, border)
             }
             if (fitted == null) return@withSave
+            textPaint.typeface = typefaceOf(shown)
             textPaint.textSize = fitted.size
             textPaint.color = when {
                 plain != null -> if (plain.isDark) Color.WHITE else TEXT_COLOUR
@@ -749,7 +791,7 @@ class TranslationOverlayView(context: Context) : View(context) {
         }
     }
 
-    /** Marks the picked words. [textPaint] has [fitted]'s size. */
+    /** Marks the picked words. [textPaint] has [fitted]'s size and typeface. */
     private fun drawPhraseHighlight(canvas: Canvas, fitted: FittedText) {
         if (phraseStart < 0 || phraseEnd <= phraseStart) return
         for (line in fitted.lines) {
@@ -845,6 +887,7 @@ class TranslationOverlayView(context: Context) : View(context) {
         val fitted = written.fitted ?: return null
         val (x, y) = written.frame.toFrame((viewX - pageLeft) / pageZoom, (viewY - pageTop) / pageZoom)
         val line = fitted.lines.firstOrNull { y >= it.top && y < it.top + fitted.lineHeight } ?: return null
+        textPaint.typeface = typefaceOf(shown)
         textPaint.textSize = fitted.size
         val within = x - (line.centre - line.width / 2)
         val before = (1..line.end - line.start).count { textPaint.measureText(line.text, 0, it) <= within }

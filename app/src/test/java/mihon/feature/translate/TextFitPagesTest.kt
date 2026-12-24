@@ -1,6 +1,7 @@
 package mihon.feature.translate
 
 import io.kotest.assertions.withClue
+import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.doubles.shouldBeLessThanOrEqual
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -34,6 +35,20 @@ class TextFitPagesTest {
     private val context = FontRenderContext(null, true, true)
     private val fitter = TextFitter(DENSITY) { (font.getStringBounds(it, context).width / 200).toFloat() }
 
+    private fun measuring(file: File): TextFitter {
+        val font = Font.createFont(Font.TRUETYPE_FONT, file).deriveFont(200f)
+            .deriveFont(mapOf(TextAttribute.KERNING to TextAttribute.KERNING_ON))
+        return TextFitter(DENSITY) { (font.getStringBounds(it, context).width / 200).toFloat() }
+    }
+
+    private fun ratiosOf(
+        file: String,
+        comic: TextFitter,
+        fit: TextFitter.(String, FitArea, Float) -> FittedText?,
+    ): List<Double> = fitted(file) { case, area, size -> comic.fit(case.uk, area, size) }
+        .zip(fitted(file) { case, area, size -> fitter.fit(case.uk, area, size) })
+        .mapNotNull { (now, then) -> then?.let { ((now?.size ?: 0f) / then.size).toDouble() } }
+
     private class Score(sizes: List<Double>, ratios: List<Double>, broken: Int) {
         val under7 = sizes.count { it < 7 } * 100.0 / sizes.size
         val under9 = sizes.count { it < 9 } * 100.0 / sizes.size
@@ -45,15 +60,21 @@ class TextFitPagesTest {
                 .format(median, under7, under9, smaller, broken)
     }
 
-    private fun score(file: String, fit: (Case, FitArea, Float) -> FittedText?): Score {
-        val cases = FixtureJson.decodeFromString(ListSerializer(Case.serializer()), File(folder, file).readText())
-        val fitted = cases.map { case ->
+    private fun casesOf(file: String) =
+        FixtureJson.decodeFromString(ListSerializer(Case.serializer()), File(folder, file).readText())
+
+    private fun fitted(file: String, fit: (Case, FitArea, Float) -> FittedText?): List<FittedText?> =
+        casesOf(file).map { case ->
             val scale = SCREEN / case.W
             val left = case.poly.filterIndexed { index, _ -> index % 2 == 0 }.min()
             val top = case.poly.filterIndexed { index, _ -> index % 2 == 1 }.min()
             val shape = FloatArray(case.poly.size) { (case.poly[it] - if (it % 2 == 0) left else top) * scale }
             fit(case, areaOf(shape), case.h * scale)
         }
+
+    private fun score(file: String, fit: (Case, FitArea, Float) -> FittedText?): Score {
+        val cases = casesOf(file)
+        val fitted = fitted(file, fit)
         return Score(
             sizes = fitted.map { (it?.size ?: 0f) / DENSITY.toDouble() },
             ratios = fitted.zip(cases) { fit, case -> (fit?.size ?: 0f) / (case.h * SCREEN / case.W).toDouble() },
@@ -77,6 +98,33 @@ class TextFitPagesTest {
         withClue("bubbles, under 7 sp") { bubbles.under7 shouldBeLessThanOrEqual 3.5 }
         withClue("bubbles, under 9 sp") { bubbles.under9 shouldBeLessThanOrEqual 16.6 }
         withClue("bubbles, broken words") { bubbles.broken shouldBeLessThanOrEqual 9.5 }
+    }
+
+    /** The sizes in one of the comic font's files against the phone's font, for each bubble and box. */
+    private fun ratiosOf(file: String): List<Double> {
+        val comic = measuring(File("src/main/res/font/balsamiq_sans_$file.ttf"))
+        return ratiosOf("text-size-cases.json", comic, TextFitter::inBubble) +
+            ratiosOf("outside-bubbles-cases.json", comic, TextFitter::inBox)
+    }
+
+    /**
+     * Ten of the eleven that are a tenth smaller or more have a word whole that had to be
+     * broken in the phone's font: at 10 sp a text is easy to read, and nothing is broken for more.
+     */
+    @Test
+    fun `texts in the comic font are as large as in the phone's`() {
+        assumeTrue(folder.exists(), "no cases in ${folder.path}")
+        for (file in listOf("regular", "italic", "bold", "bold_italic")) {
+            val ratios = ratiosOf(file).sorted()
+            val smaller = ratios.count { it < 0.96 }
+            val muchSmaller = ratios.count { it < 0.9 }
+            println(
+                "$file: median ${ratios[ratios.size / 2]}, under 0.96 $smaller, under 0.9 $muchSmaller of ${ratios.size}",
+            )
+            withClue("$file, the middle one") { ratios[ratios.size / 2] shouldBeGreaterThanOrEqual 0.99 }
+            withClue("$file, over 4% smaller") { smaller * 100.0 / ratios.size shouldBeLessThanOrEqual 4.0 }
+            withClue("$file, over 10% smaller") { muchSmaller * 100.0 / ratios.size shouldBeLessThanOrEqual 1.0 }
+        }
     }
 
     private companion object {

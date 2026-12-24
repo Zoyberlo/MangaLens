@@ -131,7 +131,7 @@ conflict when syncing with upstream.
 
 | File | Fork change |
 |------|-------------|
-| `app/build.gradle.kts` | `applicationId`, fork `versionName`/`versionCode`, ABI filters and splits, the fork's ProGuard file; ML Kit, ONNX Runtime and `disklrucache` dependencies |
+| `app/build.gradle.kts` | `applicationId`, fork `versionName`/`versionCode`, ABI filters and splits, the fork's ProGuard file; ML Kit, ONNX Runtime and `disklrucache` dependencies; at the end the folder of licences that belong to no dependency (`app/licences/`, the comic font's) |
 | `app/proguard-rules.pro` | ML Kit keep rules (R8 strips its reflectively-loaded components in release builds) |
 | `app/src/main/AndroidManifest.xml` | `<queries>` for Mihon-family packages (migrate-from-app detection) |
 | `presentation/more/MoreScreen.kt`, `ui/more/MoreTab.kt` | Migrate from another app row |

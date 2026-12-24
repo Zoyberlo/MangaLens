@@ -49,6 +49,7 @@ one** — see below.
 | `autoTranslateSourceLanguage` | `pref_auto_translate_source_lang` | `TranslationSourceLanguage` enum; picks the ML Kit recognizer |
 | `autoTranslateTargetLanguage` | `pref_auto_translate_target_lang` | plain language code from `TARGET_LANGUAGES` |
 | `translationProvider` | `pref_translation_provider` | `TranslationProvider` enum |
+| `translationFont` | `pref_translation_font` | `TranslationFont` enum, comic by default; of the overlay only, so the row hides in panel mode |
 | `deeplApiKey` | `pref_deepl_api_key` | empty string = DeepL unavailable |
 
 The `pref_auto_translate_*` keys date from the removed auto-translate feature; they
@@ -64,9 +65,9 @@ it is not in the second (`decisions.md`, "A new reader button shows").
 
 | Surface | What it holds |
 |---------|---------------|
-| **Settings → Translation** (`SettingsTranslationScreen`) | Languages, provider, DeepL key and limit, result display, and a link onward to Text recognition |
+| **Settings → Translation** (`SettingsTranslationScreen`) | Languages, provider, DeepL key and limit, result display, font, and a link onward to Text recognition |
 | **Settings → Translation → Text recognition** (`SettingsRecognitionScreen`) | OCR engines, per-language overrides, every cloud key and quota |
-| **Reader → Settings dialog → Translation tab** (`TranslationSettingsPage`) | Language pair, provider, display mode only — for changing them mid-chapter |
+| **Reader → Settings dialog → Translation tab** (`TranslationSettingsPage`) | Language pair, provider, display mode and font only — for changing them mid-chapter |
 
 Translation is a **top-level** settings entry, not a group under Reader. Reader
 settings are about how pages are displayed; these are about languages, services
