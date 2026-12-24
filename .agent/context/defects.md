@@ -684,7 +684,8 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 - **Fix** (2026-12-24): `decisions.md`, the second finder ("A smaller lean", "A letter read twice
   goes") and the reading rules ("Slips the letters give away").
 - **Checked:** 847 pages on the PC, six texts change and all for the better; one has the small lean
-  and one the doubled letter, so both rules rest on one page each. Not checked on the phone.
+  and one the doubled letter, so both rules rest on one page each. Not checked on
+  the phone: no shots and no times.
 - **Status:** fixed, awaiting owner review.
 
 ### DEF-41 — Leaning texts and rows close together are mixed up (2026-12-23)
@@ -697,6 +698,11 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   through `TextSlips` too").
 - **Not checked on the phone:** the last build. The one before the handwritten page was mended
   read what the PC does on four pages; on *cja01* p10 ML Kit has "WANT.OF" there, mended since.
+  - **Shots missing:** original, before and after of *cja14* p3, *cja00* p8, *cja01* p10, *zwitch* p7.
+  - **Times missing:** the last build against `c8d4ec1f5`, by turns. Of earlier builds, one round
+    each on the MI 9, in seconds: inkya 4.44 to 4.74, kagura 2.20 to 2.16, spy 1.74 to 1.67,
+    *cja14* p3 7.76 to 7.95, *cja00* p3 8.83 to 9.37. Inkya is over the 0.2 s allowed, though the
+    new steps took 0 to 1 ms there: to be measured again.
 - **Left:** a row that runs into the bubble beside it, words no finder has, lettering that
   runs up the page, and uncial letters, where a d is an s to both recognizers.
 - **Status:** fixed, awaiting owner review.
