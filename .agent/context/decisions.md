@@ -366,9 +366,8 @@ effects for words. The tiny official one adds 15 at half the time.
   no mark after it, that only the second finder has. Before the finder looked at strips
   nothing was painted there either. "GRIT", "DROP" and "GLOW" are lettered over
   coloured art, and a white box hid more than it told; "GRIT" also came back as "a grain
-  of sand". "PHEW" in its bubble, "HEY!" and what ML Kit finds are translated. On pages
-  sound effects are translated as ever. **Open to change** if the owner wants the
-  effects of strips translated.
+  of sand". "PHEW" in its bubble, "HEY!" and what ML Kit finds are translated. Since
+  2026-12-24 this is only a part of "Sounds drawn over the art stay" (below).
 - **It says where ML Kit's lines end** (2026-12-23, `RegionFit`, before the missed rows):
   - A box that cuts through a letter is read again as wide as its region, where that goes
     0.3 of a line further: "ne..." was "me...", ".-..." was "M-...". Taken when both
@@ -662,6 +661,32 @@ test). `Paint.hasGlyph` looks into the phone's other fonts too (as Android has i
 here), so by it a Thai text would pass. One with a letter the font lacks (Vietnamese, Thai) is
 written in the phone's font whole. A mark may come from there by itself: "№" does on the MI 9.
 The word panel and the saved spots keep the app's font.
+
+## Sounds drawn over the art stay, those in bubbles are translated
+
+**What** (2026-12-24, the owner's decision, for pages and strips alike): a block outside every
+bubble that is nothing but sounds or cries is left as it is drawn
+(`OcrLayout.SOUND_ON_THE_DRAWING`), and counts as part of the drawing for the blocks beside it.
+On 847 pages 323 texts that had a box have none now.
+- **What a sound is** (`SoundWords`): at most two different words, each in `sound_words.txt` (287
+  words of six page sets and 11 of two more), with "-ing", "-ed" or "-s" or drawn out as well;
+  or a cry, "WAAAH", "KYA", "EEEEK", "SHHHH"; or laughter, "HA, HA, HA!". An end mark says nothing.
+- **What is said is translated wherever it stands:** "HEY!", "Phew", "AH!", "HMMM...", and drawn
+  out too, "NOOOO!", "Heeeey". So **don't** take every word with a letter three times. A
+  translator's note, "SFX: DASH", is plain print and is translated.
+- **In a bubble cries are read more** (`RowSearch.isSound`, `isCry`): both recognizers know "WAAA",
+  but no list of words does. A sound counts at 80% on the mean of both, and when they differ in how
+  long it is drawn out. Any other word needs a "!" or "?" and 90%, "AHM!", and a bubble round it
+  (`ReadLine.isCry`). None with digits: a Japanese sound is "70000" to both.
+- **In a small bubble of its own it is translated** (`SoundFrame`): the bubble searches pass over a
+  shape hardly larger than its letters. Light ground that ends all round in one bulging shape, 0.5 to
+  2.6 times the text's box. It brings back 8 of the 16 such sounds and one drawn one,
+  "CLENCH" on *dja14* p10. **Tried first and no good:** plain ground, level letters, up to 1.5 times
+  the usual size: none of the 16 and 17 of the others, for sounds in bubbles are large and lean.
+  Nor does closing gaps in the outline help: with one pixel three drawn ones come back, with two six.
+- **Not in the WebGPU reader:** it looks for no bubbles, so it can't tell the two apart.
+- **Not seen on a phone yet:** the test phone was locked. Shots to take: *wja04* p18 (six CLICKs, CRACK),
+  *wja09* p16 (WHEEZE!), *dja16* p14 (WAAA and STARE in bubbles).
 
 ## Nothing drawn hides another block's text
 

@@ -228,6 +228,30 @@ class RowSearchTest {
     }
 
     @Test
+    fun `a cry that no list of words has is read where both recognizers have it`() {
+        fun of(second: String, first: String = second, sure: Float = 0.95f, less: Float = sure): ReadLine? {
+            val both = CropReading(second, LineReading(first, less), LineReading(second, sure))
+            return search(letters(100, 80, 5), listOf(region(100, 80, 180))) { both }.linesOfRegions(emptyList())
+                .singleOrNull()
+        }
+        fun isCry(line: ReadLine?) = line?.isCry
+        // A sound, however many letters each saw, at 80% on the whole; that is text wherever it stands
+        isCry(of("WAAA", sure = 1f, less = 0.88f)) shouldBe false
+        isCry(of("EEEEEK!", first = "EEEK!", sure = 0.96f, less = 0.78f)) shouldBe false
+        isCry(of("AAAH", sure = 0.7f)) shouldBe null
+        isCry(of("AAAH", first = "AHOY")) shouldBe null
+        // Any other word needs a mark and 90%, and a bubble round it: over the drawing it is none
+        isCry(of("AHM!")) shouldBe true
+        of("AHM!")!!.isDoubtful shouldBe true
+        isCry(of("AHM")) shouldBe null
+        isCry(of("AHM!", sure = 0.85f)) shouldBe null
+        isCry(of("7000!")) shouldBe null
+        isCry(of("Qx!")) shouldBe null
+        // What the lists know is read as ever
+        isCry(of("STOP!")) shouldBe false
+    }
+
+    @Test
     fun `ink over a line read already is no row`() {
         // ML Kit's box of it lies too low, so the letters look missed
         val low = TextBox(100, 118, 180, 132)

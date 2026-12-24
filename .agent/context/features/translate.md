@@ -668,8 +668,9 @@ The default engine, *On-device (PaddleOCR)*, reads each line up to three times:
 Where ML Kit finds no line at all, the detector's are read all the same.
 
 A block outside bubbles that no reader is sure of is dropped later, in
-`OcrLayout.layOut`, as "ink of the drawing"; on a long strip so is a sound effect that only
-the detector has.
+`OcrLayout.layOut`, as "ink of the drawing"; and so are sounds and cries lettered over the art
+(`SoundWords`; `decisions.md`, "Sounds drawn over the art stay"), unless a small bubble of their
+own is round them (`SoundFrame`). A selection of nothing else says there is no text.
 
 The log gives the count and the time of each part: `Read 45 lines, 13 of them
 twice, in 2742 ms (crops 1, first reader 1514, second 992, vote 6, ink 47, its

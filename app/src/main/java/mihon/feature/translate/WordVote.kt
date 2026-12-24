@@ -7,13 +7,14 @@ package mihon.feature.translate
  * Two lists, because the big one ([listed], 370,000 entries) holds "andi", "zo"
  * and "astone": it calls a garble a word. [common] is 79,000 everyday ones,
  * [frequent] the 39,000 of them met most. All take a word in lower case, and
- * [startsCommon] the start of one.
+ * [startsCommon] the start of one. [sounds]: what no list has for a word.
  */
 class WordCosts(
     private val common: (String) -> Boolean,
     private val listed: (String) -> Boolean,
     private val frequent: (String) -> Boolean = common,
     private val startsCommon: (String) -> Boolean = { false },
+    val sounds: SoundWords = SoundWords(),
 ) {
 
     /** Whether a common word, two letters longer at least, starts with [part], which is in lower case. */

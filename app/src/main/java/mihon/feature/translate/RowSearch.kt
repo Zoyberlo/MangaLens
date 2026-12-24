@@ -48,14 +48,20 @@ class RowSearch(
             val text = when {
                 reading == null -> null
                 accepts(reading) || (mayBeSingle(region.textBox, lines) && accepts(reading, isSingle = true)) ||
-                    isSureWordBeside(reading, region.textBox, lines) -> reading.text
+                    isSureWordBeside(
+                        reading,
+                        region.textBox,
+                        lines,
+                    ) || isSound(reading) || isCry(reading) -> reading.text
                 mayBeBeside(region.textBox, lines) && wordOf(reading) != null -> wordOf(reading)
                 else -> endOfBrokenWord(box, reading.text, lines)
             }
             val letters = region.textBox.within(grey.right, grey.bottom) ?: return@mapNotNull null
             val isNone = text == null || isOtherScript(text, letters, lines) || holdsLineOf(letters, text, lines) ||
                 lines.any { isEndOf(it, letters, text) }
-            if (isNone) null else ReadLine(letters, text, found = null, reading!!.first, reading.second, region)
+            if (isNone) return@mapNotNull null
+            val isCry = isCry(reading!!) && !isSound(reading) && !accepts(reading)
+            ReadLine(letters, text, found = null, reading.first, reading.second, region, isCry)
         }
     }
 
@@ -401,6 +407,28 @@ class RowSearch(
             min(first.confidence, second.confidence) >= MIN_SURE_CONFIDENCE && mayBeBeside(box, lines)
     }
 
+    /**
+     * Whether both recognizers have a sound there, however long they draw it out: "WAAA",
+     * "EEEEK!" and "EEEEEK!". No list of words has these, and a bubble may have nothing
+     * else in it. Over the drawing `OcrLayout.layOut` leaves it alone.
+     */
+    private fun isSound(reading: CropReading): Boolean = isReadTwice(reading, MIN_SOUND_CONFIDENCE) &&
+        costs.sounds.areAll(reading.first!!.text) && costs.sounds.areAll(reading.text)
+
+    /**
+     * Whether both have the same word with a mark after it, whatever it is: "AHM!". Only for
+     * a bubble ([ReadLine.isCry]). A Japanese sound is "70000" to both, so none with digits.
+     */
+    private fun isCry(reading: CropReading): Boolean =
+        isReadTwice(reading, MIN_CRY_CONFIDENCE) && reading.isAgreed && reading.text.last() in "!?"
+
+    private fun isReadTwice(reading: CropReading, least: Float): Boolean {
+        val (first, second) = listOf(reading.first, reading.second).map { it ?: return false }
+        fun drawnIn(text: String) = plain(text).replace(DRAWN_OUT, "$1")
+        return drawnIn(first.text) == drawnIn(second.text) && (first.confidence + second.confidence) / 2 >= least &&
+            reading.text.count(Char::isLetter) >= MIN_CRY_LETTERS && reading.text.none(Char::isDigit)
+    }
+
     /** Whether [box] is right above or below one of [lines]. */
     private fun mayBeBeside(box: TextBox, lines: List<ReadLine>) = lines.any { line ->
         isNext(box, line.box, box.top - line.box.bottom) || isNext(box, line.box, line.box.top - box.bottom)
@@ -483,6 +511,12 @@ class RowSearch(
         private const val MIN_AGREED_CONFIDENCE = 0.6f
 
         private const val MIN_SINGLE_CONFIDENCE = 0.8f
+
+        // Of what no list of words has: how sure the two have to be, a sound being borne out by its own list
+        private const val MIN_SOUND_CONFIDENCE = 0.8f
+        private const val MIN_CRY_CONFIDENCE = 0.9f
+        private const val MIN_CRY_LETTERS = 3
+        private val DRAWN_OUT = Regex("""(\p{L})\1+""")
 
         /** Closer than this, in a letter's height, there is no space between two boxes. */
         private const val TOUCHING = 0.15

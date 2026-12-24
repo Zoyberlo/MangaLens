@@ -32,7 +32,15 @@ class EnglishLexicon(private val context: Context) {
         listed = ::contains,
         frequent = { frequent?.contains(it) == true },
         startsCommon = ::startsCommonWord,
+        sounds = SoundWords(::soundWords),
     )
+
+    private fun soundWords(): Set<String> = try {
+        context.assets.open(SoundWords.ASSET).bufferedReader().useLines { it.toSet() }
+    } catch (e: Exception) {
+        logcat(LogPriority.WARN, e) { "Word list ${SoundWords.ASSET} unavailable; sounds are translated" }
+        emptySet()
+    }
 
     /** Reads the list through: a filter can't tell, and it is asked about one row in many pages. */
     private fun startsCommonWord(part: String): Boolean = try {

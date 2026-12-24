@@ -1,0 +1,41 @@
+package mihon.feature.translate
+
+import io.kotest.matchers.collections.shouldBeEmpty
+import org.junit.jupiter.api.Test
+
+class SoundWordsTest {
+
+    private val sounds = RegressionSet.costs.sounds
+
+    private fun areSounds(vararg texts: String) = texts.filterNot(sounds::areAll).shouldBeEmpty()
+
+    private fun areSaid(vararg texts: String) = texts.filter(sounds::areAll).shouldBeEmpty()
+
+    @Test
+    fun `what the list has is a sound, in any form and with any mark`() {
+        areSounds("CLICK", "WHEEZE!", "BONK!", "SWAY...", "*Sip*", "tremble", "BA-DUMP")
+        areSounds("RATTLING", "GLANCING", "SLAMMED", "MURMURS", "STARTLED")
+        areSounds("CLICK CLICK CLICK", "DING DONG", "Ding dong Ding dong", "THUMPTHUMP THUMP")
+        // Drawn out
+        areSounds("CREEEAK", "BLUSHHH", "BOOOOM", "sighhhh")
+    }
+
+    @Test
+    fun `cries and laughter are sounds`() {
+        areSounds("WAAA", "WAAAH-", "AAAAHHHH!!", "KYAAA", "Kya", "GYAAA", "Uwahh", "WOAAAHH", "OHHH...")
+        areSounds("UOOOH", "EEK!", "EEEEEK!", "UUUGH", "fueee~", "NNN", "SHHHH", "GRRR", "miiin")
+        areSounds("HAHA...", "HA, HA, HA!", "EHEHE~", "HEH HEH", "GAHAHAHA", "UEHEHE...", "TEEHEE", "AH AH AH AH")
+    }
+
+    @Test
+    fun `what is said is none, however long it is drawn out`() {
+        areSaid("HEY!", "Heeeey, Senseeeey!", "NOOOO!", "YESSS", "WHYYY", "WHAAAT?!", "MOOOM", "SOOO...")
+        areSaid("Me too!", "Phew", "AH!", "OH...", "HA!", "Eh?", "Huh?", "HMMM...", "Aha!", "Uh huh")
+        areSaid("GET OUT", "CLICK THE BUTTON", "STEP BACK", "THUD THUD THUD WHAT", "CLICK CLACK BOOM")
+    }
+
+    @Test
+    fun `a translator's note, a number and nothing at all are none`() {
+        areSaid("SFX: DASH", "SFX:DSSSHH", "SFX, dash!", "BAM 2", "70000", "...", "")
+    }
+}

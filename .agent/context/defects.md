@@ -676,6 +676,16 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 - **Status:** the time: fixed, awaiting owner review. The small text: nothing to fix
   without a larger box, which is the owner's call.
 
+### DEF-43 — Sounds in some small bubbles are not translated (2026-12-24)
+
+- **What:** the bubble searches don't find a bubble hardly larger than its letters, and since
+  sounds outside bubbles stay on the drawing, the sound in it stays too. 16 on 847 pages;
+  `SoundFrame` knows 8 of them.
+- **Left:** "WHEEZE!" four times on *wja09* p16 (letters over the outline), "GYA!" on *uja09* p4 (a
+  black burst), "THUD" on *zinkya* p24, "VSH" and "KRAK" on *zspy* p42.
+- **What would do:** the bubble search itself finding such shapes, `BubbleSearch`.
+- **Status:** open.
+
 ### DEF-42 — A small lean mixes rows up, and a letter is read twice (2026-12-24)
 
 - **What:** on 100 unseen pages of 25 titles 8 to 10 of 739 texts were wrong. Three kinds had a

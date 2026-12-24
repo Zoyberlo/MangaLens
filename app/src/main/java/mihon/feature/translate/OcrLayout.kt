@@ -662,9 +662,10 @@ object OcrLayout {
      * The whole pure step between recognition and translation: drop band
      * repeats, group the lines into blocks ([ink], by line index: the bubbles
      * `BubbleDetector` found), then skip the blocks outside
-     * [selection] or without letters, those no reader is sure of outside a
-     * bubble, and those past the cap. `PageTranslator` runs this, and the
-     * regression fixtures replay it.
+     * [selection] or without letters, those outside a bubble that no reader is
+     * sure of or that are but [sounds] drawn there, in no small bubble of their own
+     * either ([isFramed], see [SoundFrame]), and those past the cap.
+     * `PageTranslator` runs this, and the regression fixtures replay it.
      *
      * Merge first, filter second. The other way round drops a bubble's first
      * line whenever the selection starts just below it — the line is discarded
@@ -678,6 +679,8 @@ object OcrLayout {
         selection: TextBox,
         ink: PageInk = PageInk.NONE,
         isStrip: Boolean = false,
+        sounds: SoundWords = SoundWords(),
+        isFramed: (TextBox) -> Boolean = { false },
     ): SelectionLayout {
         val deduped = dedupeIndices(lines)
         val position = deduped.withIndex().associate { it.value to it.index }
@@ -696,13 +699,13 @@ object OcrLayout {
         val skipped = blocks.map { block ->
             // The first search's bubbles hold speech; a shape round an address is a badge
             val spoken = ink.bubble(block.members.first())?.let(ink.bubbles::getOrNull)?.second == false
+            val isOutside = ink.bubble(block.members.first()) == null
             skipReason(TextItem(block.text, block.box), selection)
                 ?: "a site's address".takeIf { !spoken && OcrText.holdsSiteAddress(block.text) }
-                ?: INK_OF_THE_DRAWING.takeIf {
-                    ink.bubble(block.members.first()) == null && block.members.all { lines[it].isDoubtful }
-                }
+                ?: INK_OF_THE_DRAWING.takeIf { isOutside && block.members.all { lines[it].isDoubtful } }
                 ?: SOUND_ON_THE_DRAWING.takeIf {
-                    isStrip && ink.bubble(block.members.first()) == null && isSoundEffect(block, lines)
+                    isOutside && (sounds.areAll(block.text) || (isStrip && isLoneWord(block, lines))) &&
+                        !isFramed(block.box)
                 }
                 ?: "over the block limit".takeIf { ++translated > MAX_BLOCKS_PER_SELECTION }
         }
@@ -713,7 +716,7 @@ object OcrLayout {
      * Whether [block] is one word, said once or more, that ML Kit doesn't take for text,
      * and with no mark after it: "GRIT", "Tremble Tremble", but not "HEY!".
      */
-    private fun isSoundEffect(block: Cluster, lines: List<TextItem>): Boolean =
+    private fun isLoneWord(block: Cluster, lines: List<TextItem>): Boolean =
         block.members.all { lines[it].isByRegion } && !OcrText.endsSentence(block.text) &&
             block.text.split(' ').map(::plain).distinct().size == 1
 
@@ -762,7 +765,7 @@ object OcrLayout {
     /** A reason to skip a block, see [SelectionLayout.drawn]. */
     const val INK_OF_THE_DRAWING = "ink of the drawing"
 
-    /** The same of a long strip's sound effects: a box over the art hides more than it tells. */
+    /** The same of sounds and cries lettered over the art: a box there hides more than it tells. */
     const val SOUND_ON_THE_DRAWING = "a sound effect on the drawing"
 
     /** A line on its side holds at least this many letters or digits to count as vertical lettering. */

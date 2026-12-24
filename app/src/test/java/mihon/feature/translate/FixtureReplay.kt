@@ -51,6 +51,8 @@ object FixtureReplay {
             trace.selection.toTextBox(),
             trace.ink(),
             isStrip = RegionReader.stripWidth(trace.imageWidth, trace.imageHeight) != null,
+            sounds = RegressionSet.costs.sounds,
+            isFramed = { box -> trace.clusters.any { it.framed == true && it.box.toTextBox() == box } },
         )
         val captured = trace.clusters.associateBy { it.repaired ?: it.text }
         val translation = translationOf ?: { text: String -> captured[text]?.translation }

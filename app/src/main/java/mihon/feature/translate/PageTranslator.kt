@@ -259,12 +259,18 @@ class PageTranslator(
                 isByRegion = it.trace?.detector == true,
             )
         }
+        val framed = mutableSetOf<TextBox>()
         val layout = OcrLayout.layOut(
             items,
             recognizedLanguage,
             selection,
             ink,
             isStrip = RegionReader.stripWidth(imageWidth, imageHeight) != null,
+            // Without the bubbles nobody knows what is drawn and what is said
+            sounds = if (seen == null) SoundWords() else lexicon.costs.sounds,
+            isFramed = { box ->
+                (seen != null && SoundFrame.isRound(box, seen.luma)).also { if (it) framed += box }
+            },
         )
         val keptClusters = layout.kept
         val started = System.nanoTime()
@@ -317,6 +323,7 @@ class PageTranslator(
                         box = cluster.box.toTrace(),
                         text = cluster.text,
                         dropped = layout.skipped[index],
+                        framed = true.takeIf { cluster.box in framed },
                     )
                 },
             )

@@ -35,6 +35,7 @@ class FoundLine(
  * place the second finder has it, null for one read from ink. [first] and
  * [second] are the recognizers' own readings, [second] null when it was not
  * asked, or for a [text] taken from ink beside the line both of the wider crop.
+ * [isCry]: no list has its words, "AHM!", and only a bubble round it bears it out.
  */
 class ReadLine(
     val box: TextBox,
@@ -43,6 +44,7 @@ class ReadLine(
     val first: LineReading?,
     val second: LineReading?,
     val region: TextRegion? = null,
+    val isCry: Boolean = false,
 ) {
     /** Its text's corners, as [FoundLine.corners], when known. */
     val corners: List<Float>? get() = found?.corners ?: region?.textCorners
@@ -51,14 +53,15 @@ class ReadLine(
     val isRead: Boolean get() = first != null || second != null
 
     /** The same line in another [box]. */
-    fun withBox(box: TextBox) = ReadLine(box, text, found, first, second, region)
+    fun withBox(box: TextBox) = ReadLine(box, text, found, first, second, region, isCry)
 
     /**
      * Whether this may be no text but the drawing: no two of the three readers
-     * have the same letters, and neither recognizer is sure of its own.
+     * have the same letters, and neither recognizer is sure of its own. Or it [isCry].
      */
     val isDoubtful: Boolean
         get() {
+            if (isCry) return true
             if (first == null || second == null || max(first.confidence, second.confidence) >= SURE) return false
             val readings = listOf(found?.mlKit.orEmpty(), first.text, second.text)
                 .map { plain(TextSlips.lettered(it)) }

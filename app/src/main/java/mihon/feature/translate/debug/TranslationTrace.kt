@@ -164,7 +164,8 @@ data class TraceLine(
 /**
  * One merged block: its [lines] in reading order, and what became of it.
  * [repaired] is its text after the dictionary repair, when that changed it;
- * [dropped] is why it was not shown, or null when it was.
+ * [dropped] is why it was not shown, or null when it was. [framed]: a sound that
+ * was, for the small bubble it stands in (`SoundFrame`).
  */
 @Serializable
 data class TraceCluster(
@@ -175,6 +176,7 @@ data class TraceCluster(
     val confident: Boolean = true,
     val translation: String? = null,
     val dropped: String? = null,
+    val framed: Boolean? = null,
 )
 
 /** A bubble `BubbleDetector` found: its outline as x, y pairs, and the rectangle the text goes in. */
@@ -219,6 +221,8 @@ fun TranslationTrace.toFixtureJson(): String {
                 // by hand, and most lines neither lean nor grew
                 val shown = if (key in SPARSE_ROWS && row is JsonObject) {
                     JsonObject(row.filterValues { it != JsonNull })
+                } else if (row is JsonObject) {
+                    JsonObject(row.filterNot { (name, value) -> name == "framed" && value == JsonNull })
                 } else {
                     row
                 }

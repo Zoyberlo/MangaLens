@@ -108,6 +108,7 @@ object RegressionSet {
             startsCommon = { part ->
                 File("src/main/assets/${EnglishLexicon.COMMON_ASSET}").useLines { EnglishLexicon.startsWord(it, part) }
             },
+            sounds = SoundWords { File("src/main/assets/${SoundWords.ASSET}").readLines().toSet() },
         )
     }
 

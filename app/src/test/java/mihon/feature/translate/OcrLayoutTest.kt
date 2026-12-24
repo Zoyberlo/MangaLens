@@ -120,6 +120,32 @@ class OcrLayoutTest {
     }
 
     @Test
+    fun `sounds outside bubbles stay on the drawing, on a page as on a strip`() {
+        val shape = BubbleShape(listOf(0, 0, 200, 0, 200, 90, 0, 90), TextBox(0, 0, 200, 90))
+        fun layOut(
+            vararg texts: String,
+            bubble: Int? = null,
+            sounds: SoundWords = RegressionSet.costs.sounds,
+            isFramed: Boolean = false,
+        ) = texts.mapIndexed { row, text -> item(text, 0, row * 25) }.let { lines ->
+            val ink = PageInk(listOf(shape), lines.map { bubble }, emptySet())
+            val page = TextBox(0, 0, 1000, 1000)
+            OcrLayout.layOut(lines, TranslationSourceLanguage.ENGLISH, page, ink, sounds = sounds) { isFramed }
+        }
+        val left = layOut("CLICK", "CLICK!")
+        left.skipped shouldBe listOf(OcrLayout.SOUND_ON_THE_DRAWING)
+        // No text for the blocks round it, but a part of the drawing
+        left.drawn shouldBe setOf(0, 1)
+        layOut("WAAAH!").skipped shouldBe listOf(OcrLayout.SOUND_ON_THE_DRAWING)
+        // In a bubble, said, or with no list to tell
+        layOut("WAAAH!", bubble = 0).skipped shouldBe listOf(null)
+        layOut("WAAAH!", isFramed = true).skipped shouldBe listOf(null)
+        layOut("HEY!").skipped shouldBe listOf(null)
+        layOut("SFX: DASH").skipped shouldBe listOf(null)
+        layOut("CLICK", sounds = SoundWords()).skipped shouldBe listOf(null)
+    }
+
+    @Test
     fun `a note on a sound does not go on with the line above, but may have a next line`() {
         val lines = listOf(
             item("THE PAGE'S TITLE", 0, 0, width = 200),
