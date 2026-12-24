@@ -41,9 +41,9 @@ class TextRegion(val corners: List<Float>, val score: Float) {
     /** The box round the letters, to put in the place of an ML Kit line's. */
     val textBox: TextBox = boxAround(textCorners)
 
-    private companion object {
+    companion object {
         /** In the region's heights. */
-        const val AROUND_TEXT = 0.15f
+        private const val AROUND_TEXT = 0.15f
 
         fun boxAround(corners: List<Float>) = TextBox(
             min(min(corners[0], corners[2]), min(corners[4], corners[6])).roundToInt(),

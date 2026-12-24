@@ -707,8 +707,9 @@ class PageTranslator(
             page,
             found.map { FoundLine(it.bounds.asTextBox(), it.corners, it.text, it.words) },
             selection,
+            find = { piece -> detector.find(piece) },
             // Not waited for before the first look at the lines, which takes longer
-            { runBlocking { regions.await() } },
+            regions = { runBlocking { regions.await() } },
         )
         logcat(LogPriority.DEBUG) {
             val added = read.lines.count { it.found == null }

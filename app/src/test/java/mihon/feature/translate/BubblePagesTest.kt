@@ -183,7 +183,7 @@ class BubblePagesTest {
          * Blocks marked as outside bubbles that it puts in a shape: caption
          * boxes, plates and a message window the second search finds, as it should.
          */
-        const val MAX_FALSE_BUBBLES = 9
+        const val MAX_FALSE_BUBBLES = 8
     }
 
     private fun render(image: BufferedImage, trace: TranslationTrace, boxes: List<TextBox>, ink: PageInk, file: File) {

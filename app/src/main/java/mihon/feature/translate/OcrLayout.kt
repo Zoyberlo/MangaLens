@@ -348,7 +348,9 @@ object OcrLayout {
     private fun canJoinLeaning(a: TextItem, b: TextItem): Boolean {
         val (short, long) = listOf(a, b).sortedBy { it.box.width }
         if (kotlin.math.abs(long.angle) !in MIN_LEAN..MAX_LEAN_ACROSS) return false
-        if (kotlin.math.abs(short.angle) < LineReader.MIN_ANGLE) return false
+        // A word of a few letters hardly shows a small lean
+        val mayLean = kotlin.math.abs(long.angle) < SMALL_LEAN && short.text.count(Char::isLetter) <= FEW_LETTERS
+        if (kotlin.math.abs(short.angle) < LineReader.MIN_ANGLE && !mayLean) return false
         if (kotlin.math.abs(short.angle - long.angle) > MAX_LEAN_ALIKE) return false
         val lean = Math.toRadians(long.angle.toDouble())
         val (x, y) = listOf(a, b).map { item ->
@@ -813,10 +815,12 @@ object OcrLayout {
     private const val MAX_LEAN = 80f
     private const val MAX_LEAN_SPREAD = 15f
 
-    private val LOW_LETTERS = Regex("""[acemnorsuvwxz]+[.,…]*""")
+    private val LOW_LETTERS = Regex("""[acemnorsuvwxz]+[.,…]*""", RegexOption.IGNORE_CASE)
 
     // Two lines to be laid level together: how alike they lean, and how much at most to be read across the page
     private const val MAX_LEAN_ALIKE = 9f
+    private const val SMALL_LEAN = 9f
+    private const val FEW_LETTERS = 5
     private const val MAX_LEAN_ACROSS = 45f
 
     /** Shorter readings lean by chance: "38", "I". */

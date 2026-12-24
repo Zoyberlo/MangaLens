@@ -209,13 +209,21 @@ object OcrText {
     )
 
     /**
-     * [text] without two slips no recognizer is above, whatever the words are: "..."
-     * where two dots were read, as they run close ones together, and "O'CLOCK" without
-     * its apostrophe.
+     * [text] without slips no recognizer is above: "..." where two dots were read, as
+     * they run close ones together, "O'CLOCK" without its apostrophe, and "IF 1 | MAY",
+     * whose words are on two lines.
      */
     fun mended(text: String): String =
-        OCLOCK.replace(TWO_DOTS.replace(text, "...")) { "${it.groupValues[1]}'${it.groupValues[2]}" }
+        OCLOCK.replace(TWO_DOTS.replace(text, "...").replace(LONE_ONE, "I")) {
+            "${it.groupValues[1]}'${it.groupValues[2]}"
+        }
 
+    /** A 1 between two words that nobody counts between. */
+    private val LONE_ONE = Regex(
+        """(?<=\b(?:if|when|because|as|do|did|should|can)\s)1""" +
+            """(?=\s(?:may|might|must|would|could|should|can|don't|know|think|want)\b)""",
+        RegexOption.IGNORE_CASE,
+    )
     private val OCLOCK = Regex("""\b(o)(clock)\b""", RegexOption.IGNORE_CASE)
     private val TWO_DOTS = Regex("""(?<!\.)\.\.(?!\.)""")
 

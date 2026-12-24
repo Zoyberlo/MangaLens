@@ -8,7 +8,7 @@
   "imageWidth": 830,
   "imageHeight": 1300,
   "selection": [0,0,830,1300],
-  "readingsVersion": 14,
+  "readingsVersion": 15,
   "lines": [
     {"box":[78,410,428,433],"mlKit":"TO THE GOD OF CONQUEST","paddle":"TO THE GOD OF CONQUEST","confidence":0.9953634,"read":"TO THE GOD OF CONQUEST"},
     {"box":[116,476,656,496],"mlKit":"I HAVE HEARD RUMORS THAT YOU CAN CONQUER ANY","paddle":"I HAVE HEARD RUMORS THAT YOU CAN CONQUER ANY","confidence":0.99771017,"read":"I HAVE HEARD RUMORS THAT YOU CAN CONQUER ANY","wide":[107,476,656,496]},

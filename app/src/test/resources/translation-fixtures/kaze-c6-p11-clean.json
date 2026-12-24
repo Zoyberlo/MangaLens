@@ -8,7 +8,7 @@
   "imageWidth": 840,
   "imageHeight": 1200,
   "selection": [0,0,840,1200],
-  "readingsVersion": 14,
+  "readingsVersion": 15,
   "lines": [
     {"box":[106,148,188,176],"corners":[106.0,150.7,188.0,148.7,188.0,174.0,106.0,176.0],"mlKit":"DIDNTHE","paddle":"DIDN'THE","confidence":0.9224728,"second":"DIDN'T HE","read":"DIDN'T HE","wide":[106,149,188,174]},
     {"box":[118,174,179,198],"mlKit":"PICK/ME","paddle":"PICK ME","confidence":0.91580087,"read":"PICK ME","wide":[113,174,179,198]},

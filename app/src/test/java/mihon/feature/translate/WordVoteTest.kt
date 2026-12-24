@@ -20,7 +20,10 @@ class WordVoteTest {
 
         @Test
         fun `common words, numbers and stammers cost nothing`() {
-            listOf("INVOLVED.", "don't", "WE'RE", "I'LL", "W-WHAT?!", "11:29:35.", "6TH", "I", "...", "senpai", "M-...")
+            listOf(
+                "INVOLVED.", "don't", "WE'RE", "I'LL", "W-WHAT?!", "11:29:35.",
+                "6TH", "I", "...", "senpai", "M-...", "I-I'LL", "W-W-WHAT",
+            )
                 .filter { costs.of(it) != 0.0 }.shouldBeEmpty()
         }
 

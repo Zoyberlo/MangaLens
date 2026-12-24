@@ -646,7 +646,9 @@ The default engine, *On-device (PaddleOCR)*, reads each line up to three times:
    mends what the letters give away: a lone dot, "ASI", "S0".
 4. `MissedInk` looks for letters beside each line that its box misses. A box that
    grew past what was read is read again (OpenOCRv2 waits for that reading).
-5. `RegionFit` fits the lines to the detector's regions of them: one that ends in the
+5. `LeaningTexts` turns a leaning text of several rows level, has the detector and the
+   recognizers go over it once more, and keeps what reads better.
+   `RegionFit` fits the lines to the detector's regions of them: one that ends in the
    middle of a letter, two texts in one line, a box far too tall.
    `RowSearch` takes what only the detector has and reads it: a region with less
    than 30% of it under lines is a line of its own if it reads as text. Then a line
@@ -654,6 +656,8 @@ The default engine, *On-device (PaddleOCR)*, reads each line up to three times:
    reaches, or as wide as the lines around it. Then the rows of letters above
    and below the lines, up to six rounds until nothing new turns up. A wider
    reading counts only when both models agree on it or PaddleOCR is sure.
+   Last, where lines and regions still do not go one to one, `RegionRows` reads the
+   regions and keeps the better half.
 
 Where ML Kit finds no line at all, the detector's are read all the same.
 
@@ -663,7 +667,7 @@ the detector has.
 
 The log gives the count and the time of each part: `Read 45 lines, 13 of them
 twice, in 2742 ms (crops 1, first reader 1514, second 992, vote 6, ink 47, its
-reading 171, waiting 0, regions 40, rows 90); 1 boxes widened, 0 lines added, 0
+reading 171, waiting 0, leaning 0, fitting 30, regions 40, rows 90, tangles 20); 1 boxes widened, 0 lines added, 0
 halves joined`; before it `ML Kit: 45 lines after 320 ms` and `Detector: 47
 regions after 900 ms`. Why it is done this way and what it costs: `decisions.md`
 ("English lines: three readers", "A second finder of lines helps ML Kit"). If the second model

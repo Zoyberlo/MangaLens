@@ -8,7 +8,7 @@
   "imageWidth": 830,
   "imageHeight": 1300,
   "selection": [0,0,830,1300],
-  "readingsVersion": 14,
+  "readingsVersion": 15,
   "lines": [
     {"box":[73,176,140,188],"mlKit":"MY NAME","paddle":"MY NAME","confidence":0.9903031,"read":"MY NAME"},
     {"box":[76,192,137,204],"mlKit":"15 KEIMA","paddle":"I5 KEIMA","confidence":0.9175277,"second":"IS KEIMA","read":"IS KEIMA"},

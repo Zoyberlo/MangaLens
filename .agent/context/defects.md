@@ -676,6 +676,20 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 - **Status:** the time: fixed, awaiting owner review. The small text: nothing to fix
   without a larger box, which is the owner's call.
 
+### DEF-41 — Leaning texts and rows close together are mixed up (2026-12-23)
+
+- **What:** on 100 unseen pages of 25 titles about 31 texts were wrong, nearly all by ML Kit's
+  boxes: where a text leans or its rows stand close, they lie over each other. "And let us
+  too!" for "And let us write in yours too!", "BE PO WITH TAR MASSES", "change That's jobs.right".
+- **Fix** (2026-12-23): `decisions.md`, the second finder ("A leaning text of several rows" and
+  "Where lines and regions do not go one to one") and the reading rules ("Rows read more go
+  through `TextSlips` too").
+- **Not checked on the phone:** the last build. The one before the handwritten page was mended
+  read what the PC does on four pages; on *cja01* p10 ML Kit has "WANT.OF" there, mended since.
+- **Left:** a row that runs into the bubble beside it, words no finder has, lettering that
+  runs up the page, and uncial letters, where a d is an s to both recognizers.
+- **Status:** fixed, awaiting owner review.
+
 ### DEF-40 — A letter stays in its bubble, a bubble is found twice, and huge pages are slow (2026-12-23)
 
 - **What:** an "F" grown together with the outline stood before the translation (*wja00* p8);

@@ -169,7 +169,7 @@ class MissedInk(private val luma: Luma) {
                 if (box.bottom - line.top < 0.5 * box.height) {
                     isOverLine = true
                     val offAxis = abs(box.left + box.right - line.left - line.right) / 2.0
-                    if (offAxis < 0.5 * size && gap < 0.9 * size && box.height > 0.6 * size) isOverMiddle = true
+                    if (offAxis < 0.5 * size && gap < 0.9 * size) isOverMiddle = true
                 }
             }
             when {

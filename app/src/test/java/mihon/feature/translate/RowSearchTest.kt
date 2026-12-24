@@ -172,6 +172,9 @@ class RowSearchTest {
         // Two that read the same bear each other out
         ofRegion(two("IT IS", "IT IS", 0.81f, 0.55f)) shouldBe listOf("IT IS")
         ofRegion(two("IT IS", "IT IS", 0.6f, 0.5f)).shouldBeEmpty()
+        // Of two words too, as long as they have the same letters
+        ofRegion(two("IT I5", "IT IS", 0.7f)) shouldBe listOf("IT IS")
+        ofRegion(two("IT AT", "IT IS", 0.7f)).shouldBeEmpty()
         // A number, no common word, two words, and by itself
         ofRegion(two("15", "15", 0.9f)).shouldBeEmpty()
         ofRegion(two("Q5", "QS", 0.9f)).shouldBeEmpty()

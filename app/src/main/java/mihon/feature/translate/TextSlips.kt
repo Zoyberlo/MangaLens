@@ -9,12 +9,13 @@ internal object TextSlips {
 
     /** One line's [text] without them. [mlKit]: another reading of it, which may bear a mark out. */
     fun mended(text: String, mlKit: String, costs: WordCosts): String {
-        val marked = withLostDots(withoutLooseMarks(withStammeredI(text.replace(COMMA_I, ", I")), mlKit))
+        val withI = withStammeredI(text.replace(SOUND, "SFX:").replace(COMMA_I, ", I"))
+        val marked = withLostDots(withoutLooseMarks(withI, mlKit))
         val apart = GLUED.replace(marked) { match ->
             val at = BREAKS.getValue(match.value.lowercase())
             match.value.take(at) + " " + match.value.drop(at)
         }
-        val words = apart.split(' ')
+        val words = NO_END.replace(apart, " ").split(' ')
         return words.indices.joinToString(" ") { index ->
             withOwnLetters(words[index], words.getOrNull(index - 1), mlKit, costs)
         }
@@ -35,7 +36,7 @@ internal object TextSlips {
 
     /** "I-I-I'M" for "1-1-I'M": a stammer's "I" read as a number. */
     private fun withStammeredI(text: String): String =
-        STAMMERED_I.replace(text) { it.value.replace('1', 'I').replace('l', 'I') }
+        STAMMERED_I.replace(text) { it.value.replace('1', 'I').replace('l', 'I') }.replace(STAMMERED_IM, "$1I'M")
 
     /** [text] with "..." for one dot where no sentence has one: before its first letter, after a space, before a "?". */
     private fun withLostDots(text: String): String = LONE_DOT.replace(text, "...")
@@ -94,9 +95,15 @@ internal object TextSlips {
 
     private val SPACES = Regex("\\s+")
 
+    /** A translator's note on a sound, "SFX: DASH", and a dot after a word no sentence ends with: "INTO.THE". */
+    private val SOUND = Regex("""^S[EF]X(?:\s?:|E(?=\p{Lu}{3}))""")
+    private val NO_END = Regex("""(?<=\b(?i:the|a|an|into|of|to|and|from|with|my|your|our))\.(?=\p{L}{2})""")
+
     /** An "I" at a line's end, read as a mark: nothing is shouted after a comma. */
     private val COMMA_I = Regex(""",\s?!(?=\s|$)""")
-    private val STAMMERED_I = Regex("""(?<![\p{L}\p{N}])([1l]-)+(?=I(['’]|\b))""")
+
+    private val STAMMERED_I = Regex("""(?<![\p{L}\p{N}])([1l]-)+(?=I(['’]|M\b|\b))""")
+    private val STAMMERED_IM = Regex("""\b((?:I-)+)IM\b""")
     private val LOOSE_MARK = Regex("""(?<=^|\s)[,;'’`]+(?=\s|$)|^[,;](?=\p{L})""")
     private val LONE_DOT = Regex("""(?<=^|\s)\.(?=\p{L}|[?!]|$)|(?<=\p{L})\.(?=[?!])""")
     private val LETTER_LIKE = mapOf('0' to 'O', '1' to 'I', '4' to 'Y', '5' to 'S', '8' to 'B')

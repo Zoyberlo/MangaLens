@@ -65,20 +65,66 @@ internal class RowJudge(private val costs: WordCosts) {
             words.any { costs.of(it) == 0.0 || isBroken(it) }
     }
 
-    /** What the first recognizer made of a piece; null: it could not tell. */
-    fun lookAt(first: LineReading?): Look = when {
-        first == null -> Look.ASK
-        first.confidence < MIN_FIRST_CONFIDENCE -> Look.DROP
-        first.confidence >= WordVote.SURE && hasKnownWords(first.text, isSame = true) &&
-            !WordVote.hasStuckMark(first.text) && first.text.split(' ').none(costs::isGlued) -> Look.TAKE
-        else -> Look.ASK
+    /**
+     * What the first recognizer made of a piece; null: it could not tell. When it is
+     * sure of known words that is enough, and of common ones when it is [nearlySure].
+     */
+    fun lookAt(first: LineReading?, nearlySure: Float = WordVote.SURE): Look {
+        if (first == null) return Look.ASK
+        if (first.confidence < MIN_FIRST_CONFIDENCE) return Look.DROP
+        val words = first.text.split(' ')
+        val isSure = first.confidence >= WordVote.SURE ||
+            (first.confidence >= nearlySure && words.all { costs.of(it) == 0.0 })
+        val isClean = !WordVote.hasStuckMark(first.text) && words.none(costs::isGlued)
+        return if (isSure && isClean && hasKnownWords(first.text, isSame = true)) Look.TAKE else Look.ASK
     }
 
     /** The same for a wider reading, which has to be a better one. */
     fun lookAt(first: LineReading?, isBetter: (String) -> Boolean): Look =
         if (first == null || !isBetter(first.text)) Look.DROP else lookAt(first)
 
+    /**
+     * Whether a text reads better as [now] than as it did [before]: more of its letters
+     * are of known words, hardly any are gone and none came that no word explains.
+     */
+    fun isBetter(now: List<String>, before: List<String>): Boolean {
+        val (words, had) = wordsOf(now) to wordsOf(before)
+        return known(words) - known(had) >= MIN_GAIN && unknown(words) <= unknown(had) + 1 &&
+            words.sumOf { it.length } >= MIN_KEPT * had.sumOf { it.length }
+    }
+
+    /** Whether a first glance at a text, [now], has more than it had [before], though a word of it may be wrong. */
+    fun mayBeBetter(now: List<String>, before: List<String>): Boolean {
+        val (words, had) = wordsOf(now) to wordsOf(before)
+        return known(words) >= known(had) + MIN_GAIN || words.sumOf { it.length } >= had.sumOf { it.length } + MIN_GAIN
+    }
+
+    /** Whether [now] is [before] without scraps of words that are still there. */
+    fun isTidier(now: List<String>, before: List<String>): Boolean {
+        val (words, had) = wordsOf(now) to wordsOf(before)
+        val gone = had.toMutableList().also { left -> words.forEach { left.remove(it) } }
+        val isNew = words.toMutableList().also { left -> had.forEach { left.remove(it) } }.isNotEmpty()
+        val isStammer = before.any { STAMMER.containsMatchIn(it) }
+        return !isNew && !isStammer && gone.isNotEmpty() &&
+            gone.all { scrap -> scrap != "i" && scrap != "a" && words.any { scrap in it } }
+    }
+
+    private fun wordsOf(texts: List<String>) = texts.flatMap { it.split(' ') }.map(::plain).filter { it.isNotEmpty() }
+
+    // "O" is a word to the list, but on a page rather a piece of one, as the rare "es" is
+    private fun isKnown(word: String) = costs.of(word) == 0.0 && word.any(Char::isLetter) &&
+        (word.length > 1 || word == "i" || word == "a")
+
+    private fun known(words: List<String>) = words.filter(::isKnown).sumOf { it.length }
+
+    private fun unknown(words: List<String>) = words.filterNot(::isKnown).sumOf { it.length }
+
     private companion object {
+        /** Of a text's letters: "No,r" for "No," is no gain. */
+        const val MIN_GAIN = 2
+        val STAMMER = Regex("""(?<!\p{L})\p{L}-""")
+        const val MIN_KEPT = 0.85
+
         /** Below it, the first recognizer saw the drawing: of the rows of text on 85 pages the lowest had 0.58. */
         const val MIN_FIRST_CONFIDENCE = 0.5f
     }

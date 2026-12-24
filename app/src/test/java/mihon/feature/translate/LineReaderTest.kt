@@ -50,7 +50,7 @@ class LineReaderTest {
             second = { crops -> crops.map { null } },
         )
         val page = Pixels(IntArray(400 * 200) { -1 }, 400, 200)
-        fun read(selection: TextBox?) = reader.read(page, lines, selection).lines.map { it.text }
+        fun read(selection: TextBox?) = reader.read(page, lines, selection, find = null).lines.map { it.text }
         read(TextBox(0, 0, 400, 40)) shouldBe listOf("NEAR", "NEXT", "FAR")
         asked.first() shouldBe 2
         asked.clear()
@@ -96,12 +96,14 @@ class LineReaderTest {
             RegressionSet.costs,
             first = { crops -> crops.map { surely(text) } },
             second = { crops -> crops.map { surely(text) } },
-        ).read(page, emptyList()) { listOf(region) }.lines
+        ).read(page, emptyList(), find = null) { listOf(region) }.lines
 
         val line = linesReadAs("WHAT").single()
         line.text shouldBe "WHAT"
         line.found shouldBe null
         line.corners shouldBe region.textCorners
         linesReadAs("VEARNQ") shouldHaveSize 0
+        // Mended as any line is
+        linesReadAs("1-I'LL").single().text shouldBe "I-I'LL"
     }
 }

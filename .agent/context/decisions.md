@@ -395,6 +395,36 @@ effects for words. The tiny official one adds 15 at half the time.
   On 650 pages no drawing was read so. Not the start of a longer word: "prope" is a piece of
   "properly". "I5" and "1S" are the same reading, "IS" (`TextSlips.lettered`), and two that
   agree are judged by the mean of both, 81% and 55% for "IS".
+- **A leaning text of several rows is turned level and read once more** (2026-12-23,
+  `LeaningTexts`, `LevelPiece`): the boxes of leaning rows lie over each other, and both
+  finders mix them up. Two lines or more that lean alike by 5 to 60 degrees and touch, or a
+  region 1.7 times as tall as the line under it, are turned level by the longest one, their
+  letters enlarged to 40 px, and the second finder and the recognizers go over the piece.
+  - **Taken only where it reads better** (`RowJudge.isBetter`: two more letters of known
+    words, hardly any gone, none new that no word explains), or where the words are the same
+    and only their order was wrong. Of 118 such texts on 752 pages 11 were better.
+  - **It costs little where nothing is to be won.** Where both finders have the same rows of
+    known words it isn't tried at all, a third of them; otherwise the second recognizer is
+    asked only when the first has more on the level piece than the lines had, and then not
+    for rows of common words the first is 93% sure of. A page without leaning texts pays
+    nothing. On the MI 9 a page of eleven handwritten rows and a leaning note paid 1.5 s of
+    8, half of it the second recognizer's; its log line says how long the finder took.
+  - **How much of a line lies under a level row is measured by its own length and height,**
+    not by a box round its turned corners: one that leans 8 degrees less than its text was
+    under its row by 0.44 where 0.45 is wanted, and "minute ago" stayed "minute".
+  - **A level box may be a scrap of the leaning text itself:** "I had you" of "awesome because
+    I had you", or "My i doe", which no two readers read alike. Taken for level speech beside
+    it, they cost a whole handwritten page its first two rows.
+  - Not taken: a row of which level speech beside it has a part, a row no line had unless both
+    are sure of it, and one that is flat and at the piece's upper or lower edge. "BUT Y" was half
+    of "BUT YOU'RE" beyond it.
+- **Where lines and regions do not go one to one, the regions are read** (2026-12-23,
+  `RegionRows`): ML Kit had a box over two rows, or half a row and a scrap, "BE PO | WITH TAR".
+  The better half stays, by the same measure; or the same words without the scraps that lay over
+  other lines, "THAN | HAN"; or what both are sure of where letters were read twice; or one line
+  parted that was two texts at two heights. **Not** where the regions cut a row in two
+  themselves, "I mea | ean", nor a stammer's "Y-" or a second "bye": those stand beside
+  their word, not on it.
 - **What was read once is not a row** (`isLineOf`, `holdsLineOf`, `isTwiceRead`): a region or ink a
   little off a line's box brought "AH I | AH, I SAW". And a wider reading that has the words
   of the row above took in its feet: "MY UMBREL-FOR A WHILE" (`repeats`).
@@ -721,6 +751,8 @@ none. And outside bubbles "an" between
 "What" and "idiot..." counts as tall as they are: it has no tall letter (`tallBox`).
 **Two level lines at two heights are no halves of one row** (`LineCuts.HALVES_STEP`): "ALLY A" and
 "TOLD ME" kept two texts of one bubble together.
+**A word of up to five letters shows no small lean** (2026-12-23): under a line that leans by less
+than 9 degrees it may be level, "very | reliable...".
 **Lines that lean alike are compared laid level** (`canJoinLeaning`), by the longer one's
 angle: their boxes on the page are far taller than the letters.
 **Columns run bottom to top:** page 6's side columns are lettered on their side,
@@ -937,6 +969,10 @@ askew.
   (`TextSlips.isNumbered`): without that "80TH" was "BOTH", "4AM" "YAM", "PART5" "PARTS", "R18" "RIB",
   on no page we have. "15" alone on its line is asked of the second reader, and is "IS" when that
   one is 95% sure.
+- **Rows read more go through `TextSlips` too** (2026-12-23), as every line does: "1-I'LL" had
+  stayed. "SEX:" and "SEXEDASH" are a translator's "SFX:", and a dot after a word no sentence ends
+  with is none ("INTO.THE").
+  "IF 1 | MAY" is mended on the block (`OcrText.mended`), its words being on two lines.
 - **A bracket without its other one, and a "/" or "|" in front, go before translating**
   (`OcrText.withoutOutline`): a bubble's outline beside the text was read so.
 - **"DON'TDO" comes apart whatever the space costs** (`WordVote.withSpaces`): no name has an

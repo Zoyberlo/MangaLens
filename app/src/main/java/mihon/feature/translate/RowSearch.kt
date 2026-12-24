@@ -336,7 +336,10 @@ class RowSearch(
         if (isSingle) {
             return reading.confidence >= MIN_SINGLE_CONFIDENCE && text.filter(Char::isLetterOrDigit) in SINGLE_LETTERS
         }
-        val isSame = reading.first != null && ReadWords.of(reading.first.text) == ReadWords.of(text)
+        val isSame = reading.first != null && (
+            ReadWords.of(reading.first.text) == ReadWords.of(text) ||
+                plain(TextSlips.lettered(reading.first.text)) == plain(TextSlips.lettered(text))
+            )
         // Two that read the same bear each other out: "IS" at 81% and 55%
         val confidence = if (isSame && reading.second != null) {
             (reading.first.confidence + reading.second.confidence) / 2

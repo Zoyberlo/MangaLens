@@ -81,8 +81,8 @@ class TextSlipsTest {
 
     @Test
     fun `a stammered I is no number`() {
-        all("1-1-I'M SORRY" to "I-I-I'M SORRY", "l-I" to "I-I")
-        unchanged("1-1", "1-1-2", "A 1-0 WIN", "11-IN")
+        all("1-1-I'M SORRY" to "I-I-I'M SORRY", "l-I" to "I-I", "1-I'LL" to "I-I'LL", "1-1-IM" to "I-I-I'M")
+        unchanged("1-1", "1-1-2", "A 1-0 WIN", "11-IN", "1-IMAGE", "IM")
     }
 
     @Test
@@ -99,5 +99,17 @@ class TextSlipsTest {
     fun `one dot before a question mark is an ellipsis`() {
         all("TODAY.?" to "TODAY...?", "ALL.!?" to "ALL...!?")
         unchanged("TODAY.", "TODAY...?", "3.?")
+    }
+
+    @Test
+    fun `a translator's note on a sound is SFX`() {
+        all("SEX:PEEHH" to "SFX:PEEHH", "SEXEDASH" to "SFX:DASH", "SEX : BAM" to "SFX: BAM")
+        unchanged("SFX: DASH", "SEX", "SEXY!", "SAME SEX: NO", "SEX ED")
+    }
+
+    @Test
+    fun `no sentence ends with an article or a preposition`() {
+        all("INTO.THE WORLD" to "INTO THE WORLD", "IT IS A.RESPECTFUL WAY" to "IT IS A RESPECTFUL WAY")
+        unchanged("IT IS.THE END", "INTO. THE", "OF...COURSE", "A.M.", "U.S.A.", "WHAT'S IT TO.")
     }
 }

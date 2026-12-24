@@ -33,7 +33,7 @@ class RegionFit(
 
     private fun textsOf(line: ReadLine, lines: List<ReadLine>): List<ReadLine>? {
         val found = line.found ?: return null
-        if (found.cutFrom != null || ' ' !in line.text || !line.isRead) return null
+        if (found.cutFrom != null || (found.words.size < 2 && ' ' !in line.text) || !line.isRead) return null
         val parts = regions.filter { region ->
             val letters = region.textBox
             across(letters, line.box) > 0.8 * letters.width && along(letters, line.box) > 0.8 * letters.height
@@ -154,9 +154,6 @@ class RegionFit(
 
     private fun leans(line: ReadLine) =
         line.corners?.let { abs(LineReader.angleOf(it)) >= LineReader.MIN_ANGLE } == true
-
-    /** Not left out for being off the selection. */
-    private val ReadLine.isRead get() = first != null || second != null
 
     private companion object {
         /** Between the middles of two texts in one line, in the height of the smaller one's letters. */

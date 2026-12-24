@@ -88,6 +88,8 @@ class OcrLayoutTest {
                 it.text
             }
         texts(row("an", 40, 13)) shouldBe listOf("What an idiot...")
+        // Read in capitals, for they look alike
+        texts(row("SO", 40, 13)) shouldBe listOf("What SO idiot...")
         // With a tall letter the box is as it should be: that is small print
         texts(row("at", 40, 13)).size shouldBe 3
     }
@@ -579,6 +581,10 @@ class OcrLayoutTest {
             texts(long, leaning("ME...", 110f, row = 1, length = 40f, angle = -7.0)).size shouldBe 1
             texts(long, leaning("ME...", 110f, row = 1, length = 40f, angle = 10.0)).size shouldBe 2
             texts(long, leaning("ME...", 110f, row = 3, length = 40f)).size shouldBe 2
+            // Of a small lean a short word hardly shows any, a longer one would
+            val little = leaning("THAT SURPRISED", 0f, row = 0, length = 260f, angle = -7.0)
+            texts(little, leaning("ME...", 110f, row = 1, length = 40f, angle = -1.0)).size shouldBe 1
+            texts(long, leaning("ME...", 110f, row = 1, length = 40f, angle = -1.0)).size shouldBe 2
         }
 
         @Test

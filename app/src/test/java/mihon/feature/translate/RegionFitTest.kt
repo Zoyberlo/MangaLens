@@ -115,6 +115,16 @@ class RegionFitTest {
             }.map { it.text }
         texts(12.0) shouldBe listOf("EARTH", "OH!")
         texts(4.0) shouldBe listOf("EARTH OH!")
+        // Though it was read without a space, when ML Kit has two words there
+        fun ofWords(vararg words: String): List<String> {
+            val found = FoundLine(both.box, null, "EARTH OH!", words.map { FoundWord(it, both.box) })
+            val glued = ReadLine(both.box, "EARTHOH!", found, LineReading("EARTHOH!", 0.9f), null)
+            return fitted(listOf(glued), region(TextBox(20, 80, 110, 100)), TextRegion(aslant(slanted, 12.0), 0.9f)) {
+                if (it.left < 60) "EARTH" else "OH!"
+            }.map { it.text }
+        }
+        ofWords("EARTH", "OH!") shouldBe listOf("EARTH", "OH!")
+        ofWords("EARTHOH!") shouldBe listOf("EARTHOH!")
     }
 
     @Test

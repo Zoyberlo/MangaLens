@@ -47,6 +47,9 @@ class ReadLine(
     /** Its text's corners, as [FoundLine.corners], when known. */
     val corners: List<Float>? get() = found?.corners ?: region?.textCorners
 
+    /** Not left out for being off the selection. */
+    val isRead: Boolean get() = first != null || second != null
+
     /** The same line in another [box]. */
     fun withBox(box: TextBox) = ReadLine(box, text, found, first, second, region)
 
@@ -97,12 +100,15 @@ class LineReader(
      * second finder's [regions] are; those are asked for once the lines are read.
      * With a [selection], what is too far from it to be of a block it touches is
      * not read: such lines keep ML Kit's reading, for the bubbles and the layout to
-     * know them.
+     * know them. [find]: the second finder on a piece of the page, for the texts that
+     * lean; null leaves them as they are. Name it and [regions]: both are lambdas, and
+     * the one passes for the other.
      */
     fun read(
         page: Pixels,
         found: List<FoundLine>,
         selection: TextBox? = null,
+        find: ((Pixels) -> List<TextRegion>)?,
         regions: () -> List<TextRegion> = { emptyList() },
     ): Result {
         val grey by lazy { Luma.of(page) }
@@ -168,10 +174,28 @@ class LineReader(
         fun readMore(crops: List<RowCrop>, look: (Int, LineReading?) -> Look) = readCrops(page, crops, look = look)
             .also { readTwice += it.count { reading -> reading?.second != null } }
         val known = timed("waiting", regions).filter { reach.reaches(it.textBox) }
-        val fitted = timed("fitting") { RegionFit(grey, costs, known, ::readMore).fitted(whole) }
+        var pieces = 0
+        var findingMs = 0L
+        val level = timed("leaning") {
+            if (find == null) return@timed whole
+            fun findOn(piece: Pixels): List<TextRegion> {
+                val started = System.nanoTime()
+                return find(piece).also {
+                    pieces++
+                    findingMs += (System.nanoTime() - started) / 1_000_000
+                }
+            }
+            LeaningTexts(page, costs, ::findOn) { piece, rows, isWorthIt, look ->
+                readCrops(piece, rows, isWorthIt = isWorthIt, look = { _, first -> look(first) })
+                    .also { readTwice += it.count { reading -> reading?.second != null } }
+            }.straightened(whole, known)
+        }
+        if (pieces > 0) times.append("of it finding $findingMs on $pieces pieces, ")
+        val fitted = timed("fitting") { RegionFit(grey, costs, known, ::readMore).fitted(level) }
         val rows = RowSearch(grey, ink, costs, known, reach, ::readMore)
         val withRegions = timed("regions") { fitted + rows.linesOfRegions(fitted) }
-        val all = timed("rows") { rows.withMissedRows(rows.withWholeRows(withRegions)) }
+        val withRows = timed("rows") { rows.withMissedRows(rows.withWholeRows(withRegions)) }
+        val all = timed("tangles") { RegionRows(grey, costs, known, ::readMore).untangled(withRows) }
         return Result(all, readTwice, times.removeSuffix(", ").toString())
     }
 
@@ -214,12 +238,14 @@ class LineReader(
     /**
      * [places] of [page], each read by the first recognizer and then as the
      * [look] at that says, given its place's index; null for those dropped, or
-     * where the second gave nothing.
+     * where the second gave nothing, and for all when the first's texts are not
+     * worth going on with.
      */
     private fun readCrops(
         page: Pixels,
         places: List<RowCrop>,
         mlKit: List<String> = places.map { "" },
+        isWorthIt: ((List<String>) -> Boolean)? = null,
         look: (Int, LineReading?) -> Look = { _, _ -> Look.ASK },
     ): List<CropReading?> {
         if (places.isEmpty()) return emptyList()
@@ -230,14 +256,21 @@ class LineReader(
                     .let(page::crop)
         }
         val firsts = first(crops)
+        fun mended(text: String, index: Int) = TextSlips.mended(text, mlKit[index], costs)
+        if (isWorthIt != null) {
+            val glance = firsts.mapIndexedNotNull { index, reading -> reading?.let { mended(it.best.text, index) } }
+            if (!isWorthIt(glance)) return places.map { null }
+        }
         val looks = firsts.mapIndexed { index, reading -> look(index, reading?.best) }
         val asked = crops.indices.filter { looks[it] == Look.ASK }
         val seconds = asked.zip(second(asked.map(crops::get))).toMap()
         return crops.indices.map { index ->
-            if (looks[index] == Look.TAKE) return@map firsts[index]!!.best.let { CropReading(it.text, it, null) }
+            if (looks[index] == Look.TAKE) {
+                return@map firsts[index]!!.best.let { CropReading(mended(it.text, index), it, null) }
+            }
             val sure = seconds[index] ?: return@map null
             val text = firsts[index]?.let { vote.decide(it, sure, mlKit[index]) } ?: sure.best.text
-            CropReading(text, firsts[index]?.best, sure.best)
+            CropReading(mended(text, index), firsts[index]?.best, sure.best)
         }
     }
 

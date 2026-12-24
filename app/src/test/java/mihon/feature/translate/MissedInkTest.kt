@@ -78,6 +78,13 @@ class MissedInkTest {
         rowsWith(140).single().isFirst shouldBe true
         // Over its end
         rowsWith(172).shouldBeEmpty()
+        // A little smaller than those below, but not a speck
+        fun rowsOf(height: Int): List<MissedInk.Row> {
+            val small = TextBox(142, 100 - height, 150, 100)
+            return MissedInk(page(letters(100, 106, 6) + small)).find(listOf(line)).rows
+        }
+        rowsOf(12).single().isFirst shouldBe true
+        rowsOf(8).shouldBeEmpty()
     }
 
     @Test

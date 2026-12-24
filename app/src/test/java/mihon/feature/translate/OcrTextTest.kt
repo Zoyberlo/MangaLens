@@ -480,4 +480,11 @@ class OcrTextTest {
                 it
         }
     }
+
+    @Test
+    fun `a one between words that count nothing is an I`() {
+        OcrText.mended("IF 1 MAY SIT HERE...") shouldBe "IF I MAY SIT HERE..."
+        OcrText.mended("as 1 think") shouldBe "as I think"
+        listOf("AND 1 WAS HURT", "IF 1 OF THEM", "1 MAY", "WHEN 11 CAN").forEach { OcrText.mended(it) shouldBe it }
+    }
 }

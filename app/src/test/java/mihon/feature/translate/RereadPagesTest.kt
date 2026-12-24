@@ -90,6 +90,7 @@ class RereadPagesTest {
             val read = reader.read(
                 page,
                 found.map { FoundLine(it.box.toTextBox(), it.corners, it.mlKit.orEmpty()) },
+                find = { detector.find(it) },
                 regions = { regionsOf(page, trace.selection.toTextBox()) },
             )
             read.lines.filter { it.found == null }.forEach { line ->
@@ -143,7 +144,7 @@ class RereadPagesTest {
                     ?: RegressionSet.pageImage(name) ?: continue
                 val found = page.lines.map { FoundLine(it.box.toTextBox(), it.quad, it.mlKit) }
                 val pixels = imageOf(image)
-                val result = reader.read(pixels, found) { regionsOf(pixels) }
+                val result = reader.read(pixels, found, find = { detector.find(it) }) { regionsOf(pixels) }
                 result.lines.filter { it.found == null }.forEach { line ->
                     val by = if (line.region == null) "from ink" else "by the detector"
                     println("$name added $by: '${line.text}' ${line.box}")
