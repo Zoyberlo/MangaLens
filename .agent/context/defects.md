@@ -684,8 +684,9 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 - **Fix** (2026-12-24): `decisions.md`, the second finder ("A smaller lean", "A letter read twice
   goes") and the reading rules ("Slips the letters give away").
 - **Checked:** 847 pages on the PC, six texts change and all for the better; one has the small lean
-  and one the doubled letter, so both rules rest on one page each. Not checked on
-  the phone: no shots and no times.
+  and one the doubled letter, so both rules rest on one page each. On the MI 9 the dessert and
+  "... BY THE WAY" read right; "I THOUGHT I WAS BETTER NOW" did before too, ML Kit has no
+  second "I" there. No times: the small lean is tried on one page of 847.
 - **Status:** fixed, awaiting owner review.
 
 ### DEF-41 — Leaning texts and rows close together are mixed up (2026-12-23)
