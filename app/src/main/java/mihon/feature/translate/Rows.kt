@@ -99,6 +99,10 @@ internal class RowJudge(private val costs: WordCosts) {
         return known(words) >= known(had) + MIN_GAIN || words.sumOf { it.length } >= had.sumOf { it.length } + MIN_GAIN
     }
 
+    /** Whether [now] has every longer word that it had [before]. */
+    fun keepsWords(now: List<String>, before: List<String>): Boolean =
+        wordsOf(now).containsAll(wordsOf(before).filter { it.length >= LONG_WORD })
+
     /** Whether [now] is [before] without scraps of words that are still there. */
     fun isTidier(now: List<String>, before: List<String>): Boolean {
         val (words, had) = wordsOf(now) to wordsOf(before)
@@ -122,6 +126,7 @@ internal class RowJudge(private val costs: WordCosts) {
     private companion object {
         /** Of a text's letters: "No,r" for "No," is no gain. */
         const val MIN_GAIN = 2
+        const val LONG_WORD = 4
         val STAMMER = Regex("""(?<!\p{L})\p{L}-""")
         const val MIN_KEPT = 0.85
 

@@ -418,6 +418,13 @@ effects for words. The tiny official one adds 15 at half the time.
   - Not taken: a row of which level speech beside it has a part, a row no line had unless both
     are sure of it, and one that is flat and at the piece's upper or lower edge. "BUT Y" was half
     of "BUT YOU'RE" beyond it.
+  - **A smaller lean, from 2.5 degrees, counts only where it lays two rows' boxes over each
+    other** (2026-12-24), and after the larger ones, whose crooked boxes may look like it. Such
+    boxes are nearly right and so are their words: every word of four letters or more has to be
+    there still (`RowJudge.keepsWords`), or "Miinya" became "inya". One text of 847 pages is
+    tried, and it is better: "a with 100 straw- chocolate" is "a chocolate cake with 100 straw-".
+  - **The hyphen at a row's end stays from the line that had it** where the words are the same:
+    on the level piece both recognizers read "100 straw", surely, and "straw-berries" is two words.
 - **Where lines and regions do not go one to one, the regions are read** (2026-12-23,
   `RegionRows`): ML Kit had a box over two rows, or half a row and a scrap, "BE PO | WITH TAR".
   The better half stays, by the same measure; or the same words without the scraps that lay over
@@ -428,6 +435,11 @@ effects for words. The tiny official one adds 15 at half the time.
 - **What was read once is not a row** (`isLineOf`, `holdsLineOf`, `isTwiceRead`): a region or ink a
   little off a line's box brought "AH I | AH, I SAW". And a wider reading that has the words
   of the row above took in its feet: "MY UMBREL-FOR A WHILE" (`repeats`).
+- **A letter read twice goes** (2026-12-24, `RowSearch.withoutDoubledLetters`): ML Kit had "I" as a
+  line of its own, and the line beside it was cut out with that "I" in its margin: "I THOUGHT I |
+  I WAS BETTER NOW". It goes when the two boxes touch, or when ML Kit has it not in the longer
+  line, and what regions and ink bring beside a line is held to that line's ends the same way.
+  Two real ones have a space between them. Of two lines of one letter each, both stay.
 - **The ends of a row say what is between them** when a region runs over both, "MA" and
   "TH?" of "MACBETH?", whatever the word lists say. But not where the two are texts side by
   side, each on the axis of its own lines (`LineCuts.standApart`): one region ran over
@@ -956,7 +968,8 @@ askew.
   recognizers run close dots together, in about one ellipsis of four. Nothing else
   on these pages is written with two.
 - **Slips the letters give away** (2026-12-23, `TextSlips`, on each line as it is read; the
-  models' odds don't tell these): one dot before the first letter or after a space is "...";
+  models' odds don't tell these): one dot before the first letter or after a space is "...",
+  and so is one by itself at the start of a line, ". BY THE WAY";
   a comma between two spaces goes, unless ML Kit has it too; "!" after a comma is an "I"
   ("AFTER ALL, I"), and where only ML Kit has such a stroke the second reader is asked;
   "ASI" and "AMIA" are "AS I" and "AM I A", the I in capitals only, for "Andi" is a name;

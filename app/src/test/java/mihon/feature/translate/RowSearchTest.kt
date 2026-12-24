@@ -196,6 +196,38 @@ class RowSearchTest {
     }
 
     @Test
+    fun `a letter the line beside it was read with too goes`() {
+        fun found(text: String, left: Int, right: Int, mlKit: String = text) = TextBox(left, 80, right, 100).let {
+            ReadLine(it, text, FoundLine(it, null, mlKit), LineReading(text, 0.9f), null)
+        }
+        fun texts(
+            vararg lines: ReadLine,
+        ) = search(emptyList()) { null }.withoutDoubledLetters(lines.toList()).map { it.text }
+        val alone = found("I", 100, 106)
+        // The boxes touch, or ML Kit has it not in the line
+        texts(alone, found("I WAS BETTER", 107, 300)) shouldBe listOf("I WAS BETTER")
+        texts(alone, found("I WAS BETTER", 112, 300, mlKit = "WAS BETTER")) shouldBe listOf("I WAS BETTER")
+        texts(found("SO DO I", 100, 200, mlKit = "SO DO"), found("I", 204, 210)) shouldBe listOf("SO DO I")
+        texts(alone, found("I", 107, 113)) shouldBe listOf("I", "I")
+        // Two real ones, one the line has not, a longer word, and one on another row
+        texts(alone, found("I WAS BETTER", 112, 300)) shouldBe listOf("I", "I WAS BETTER")
+        texts(alone, found("WAS BETTER", 107, 300)) shouldBe listOf("I", "WAS BETTER")
+        texts(found("SO", 100, 124), found("SO WAS I", 125, 300)) shouldBe listOf("SO", "SO WAS I")
+        texts(line("I", 100, 106, 106), found("I WAS BETTER", 107, 300)) shouldBe listOf("I", "I WAS BETTER")
+    }
+
+    @Test
+    fun `a row of one letter that the line beside it has is none`() {
+        // "I WAS" was read with the I its box does not reach
+        val read = line("I WAS", 116, 80, 180)
+        val place = region(100, 80, 112)
+        fun of(text: String) = search(letters(100, 80, 5), listOf(place)) { reading(text, 0.97f) }
+            .linesOfRegions(listOf(read, line("SO", 100, 54, 130), line("NOW", 90, 106, 130))).map { it.text }
+        of("I").shouldBeEmpty()
+        of("A") shouldBe listOf("A")
+    }
+
+    @Test
     fun `ink over a line read already is no row`() {
         // ML Kit's box of it lies too low, so the letters look missed
         val low = TextBox(100, 118, 180, 132)

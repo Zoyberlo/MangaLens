@@ -37,8 +37,6 @@ class LeaningTexts(
         val size = hypot(corners[6] - corners[0], corners[7] - corners[1])
         val length = hypot(corners[2] - corners[0], corners[3] - corners[1])
 
-        val isLeaning get() = abs(angle) in MIN_ANGLE..MAX_ANGLE && length > size
-
         /** By their middles and lengths: the boxes of leaning rows lie over their neighbours' too. */
         fun isSameRowAs(other: Seed): Boolean {
             val offX = (corners[0] + corners[4] - other.corners[0] - other.corners[4]) / 2
@@ -53,9 +51,27 @@ class LeaningTexts(
 
     /** [lines], those of leaning texts as they read level, where that is better. */
     fun straightened(lines: List<ReadLine>, regions: List<TextRegion>): List<ReadLine> {
-        val seeds = lines.filter { it.isRead }.mapNotNull { line -> line.corners?.let { Seed(it, line) } } +
-            regions.map { Seed(it.textCorners, line = null) }
-        return textsOf(seeds.filter { it.isLeaning }).fold(lines) { now, text -> readLevel(text, now) ?: now }
+        fun textsAt(angles: ClosedFloatingPointRange<Float>, among: List<ReadLine>): List<List<Seed>> {
+            val seeds = among.filter { it.isRead }.mapNotNull { line -> line.corners?.let { Seed(it, line) } } +
+                regions.map { Seed(it.textCorners, line = null) }
+            return textsOf(seeds.filter { abs(it.angle) in angles && it.length > it.size })
+        }
+        val leaning = textsAt(MIN_ANGLE..MAX_ANGLE, lines).fold(lines) { now, text -> readLevel(text, now) ?: now }
+        // Those that lean little come second: they may be but the crooked boxes of the others. They do no harm
+        // unless the rows' boxes lie over each other
+        return textsAt(MIN_SMALL_ANGLE..MIN_ANGLE, leaning).filter(::areOver)
+            .fold(leaning) { now, text -> readLevel(text, now) ?: now }
+    }
+
+    /** Whether two rows of [text] have boxes that lie over each other. */
+    private fun areOver(text: List<Seed>): Boolean {
+        val rows = text.filter { it.line != null }.map { it.box }
+        return rows.indices.any { i ->
+            rows.drop(i + 1).any { other ->
+                along(rows[i], other) > 0.3 * min(rows[i].height, other.height) &&
+                    across(rows[i], other) > 0.3 * min(rows[i].width, other.width)
+            }
+        }
     }
 
     /** The [seeds] that touch and lean alike together, where they may be more than one row. */
@@ -95,8 +111,8 @@ class LeaningTexts(
     /** [lines] with those of one leaning [text] as they read level; null when that is no better. */
     private fun readLevel(text: List<Seed>, lines: List<ReadLine>): List<ReadLine>? {
         val sizes = text.filter { it.line != null }.ifEmpty { text }.map { it.size }.sorted()
-        val piece = LevelPiece.of(page, text.map { it.corners }, text.maxBy { it.length }.angle, sizes[sizes.size / 2])
-            ?: return null
+        val angle = text.maxBy { it.length }.angle
+        val piece = LevelPiece.of(page, text.map { it.corners }, angle, sizes[sizes.size / 2]) ?: return null
         val rows = rowsOf(piece, lines)
 
         fun isAt(line: ReadLine, row: Row) = coveredOf(piece.boxOf(line), listOf(row)) > MIN_TOUCHED / 2
@@ -119,6 +135,8 @@ class LeaningTexts(
         val isPart = covered.any { (line, share) -> share < MIN_COVERED && !isScrap(line) }
         if (inside.isEmpty() || isPart || inside.any { !it.isRead }) return null
         val (now, before) = found.map { it.reading.text } to inside.map { it.text }
+        // The boxes of a text that leans little are nearly right, and so are its words
+        if (abs(angle) < MIN_ANGLE && !judge.keepsWords(now, before)) return null
         val isSame = now.map(::plain).sorted() == before.map(::plain).sorted()
         if (!judge.isBetter(now, before) && !(isSame && isOutOfOrder(inside, piece))) return null
         return lines - inside + found.map { lineOf(it, piece, inside) ?: return null }
@@ -185,10 +203,14 @@ class LeaningTexts(
             .maxByOrNull { across(it.box, box) * along(it.box, box) }?.found
             ?.let { FoundLine(it.box, corners, it.mlKit, it.words) }
         val region = if (known == null) TextRegion(corners, row.region.score) else null
-        return ReadLine(box, row.reading.text, known, row.reading.first, row.reading.second, region)
+        // The end of a word the next row goes on with is easily lost: "100 straw" where the line had "100 straw-"
+        val text = row.reading.text
+        val isBroken = text.last().isLetter() && lines.any { it.text.endsWith('-') && plain(it.text) == plain(text) }
+        return ReadLine(box, if (isBroken) "$text-" else text, known, row.reading.first, row.reading.second, region)
     }
 
     private companion object {
+        const val MIN_SMALL_ANGLE = 2.5f
         const val MIN_ANGLE = 5f
         const val MAX_ANGLE = 60f
 

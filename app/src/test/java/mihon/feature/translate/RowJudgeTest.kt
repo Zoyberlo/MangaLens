@@ -53,4 +53,14 @@ class RowJudgeTest {
         judge.lookAt(LineReading("WITH THE", 0.94f)) shouldBe Look.ASK
         judge.lookAt(LineReading("WITH THE", 0.99f)) shouldBe Look.TAKE
     }
+
+    @Test
+    fun `the longer words are all still there`() {
+        judge.keepsWords(
+            listOf("a chocolate cake", "with 100 straw-"),
+            listOf("chocolate", "is a", "100 straw-"),
+        ) shouldBe
+            true
+        judge.keepsWords(listOf("inya will come"), listOf("Miinya will come")) shouldBe false
+    }
 }

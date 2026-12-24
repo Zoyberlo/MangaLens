@@ -80,7 +80,7 @@ class LeaningTextsTest {
         ).straightened(lines, regions)
     }
 
-    private fun isLean(corners: List<Float>) = abs(LineReader.angleOf(corners)) in 5f..60f
+    private fun isLean(corners: List<Float>) = abs(LineReader.angleOf(corners)) in 2.5f..60f
 
     private fun level(x: Float, y: Float): Pair<Double, Double> {
         val turn = Math.toRadians(LEAN)
@@ -235,6 +235,34 @@ class LeaningTextsTest {
         // Letters of a word are not words
         straightened(leaning + level("rite"), better).map { it.text } shouldBe
             listOf("And let us", "rite", "in yours too!")
+    }
+
+    @Test
+    fun `a hyphen at a row's end is kept from the line that had it`() {
+        fun now(first: String, vararg texts: String) =
+            straightened(listOf(line(first, upper), line("too!", lower)), better.keys.zip(texts).toMap()).map {
+                it.text
+            }
+        now("And let us-", "And let us", "in yours too!") shouldBe listOf("And let us-", "in yours too!")
+        // Not where the row has more words than the line, nor where there was none
+        now("And let-", "And let us", "in yours too!") shouldBe listOf("And let us", "in yours too!")
+        now("And let us", "And let us", "in yours too!") shouldBe listOf("And let us", "in yours too!")
+    }
+
+    /** Two rows as [upper] and [lower], but all leaning by [degrees], which lays their boxes over each other or not. */
+    private fun little(degrees: Double, first: String, second: String): List<ReadLine> {
+        fun row(top: Int, right: Int) = corners(0, top, right, top + 20, degrees)
+        return listOf(line(first, row(160, 380)), line(second, row(182, 380)))
+    }
+
+    @Test
+    fun `a small lean counts where it lays the rows' boxes over each other`() {
+        fun pieces(lines: List<ReadLine>) = Seen().also { seen -> straightened(lines, emptyMap(), seen = seen) }.pieces
+        pieces(little(-4.0, "dessert is with 100", "chocolate Berries")) shouldBe 1
+        // Of short rows the boxes hardly touch, and with less of a lean nothing is wrong
+        val short = listOf(line("And let", corners(0, 160, 60, 180, -4.0)), line("us", corners(0, 182, 60, 202, -4.0)))
+        pieces(short) shouldBe 0
+        pieces(little(-1.5, "dessert is with 100", "chocolate Berries")) shouldBe 0
     }
 
     @Test

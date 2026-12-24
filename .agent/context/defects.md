@@ -676,6 +676,17 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 - **Status:** the time: fixed, awaiting owner review. The small text: nothing to fix
   without a larger box, which is the owner's call.
 
+### DEF-42 — A small lean mixes rows up, and a letter is read twice (2026-12-24)
+
+- **What:** on 100 unseen pages of 25 titles 8 to 10 of 739 texts were wrong. Three kinds had a
+  cheap cure: "a with 100 straw- chocolate Berries" of a text that leans 4 degrees, "I THOUGHT I I
+  WAS BETTER NOW", and ". BY THE WAY" for "... BY THE WAY".
+- **Fix** (2026-12-24): `decisions.md`, the second finder ("A smaller lean", "A letter read twice
+  goes") and the reading rules ("Slips the letters give away").
+- **Checked:** 847 pages on the PC, six texts change and all for the better; one has the small lean
+  and one the doubled letter, so both rules rest on one page each. Not checked on the phone.
+- **Status:** fixed, awaiting owner review.
+
 ### DEF-41 — Leaning texts and rows close together are mixed up (2026-12-23)
 
 - **What:** on 100 unseen pages of 25 titles about 31 texts were wrong, nearly all by ML Kit's

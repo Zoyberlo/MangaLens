@@ -196,7 +196,7 @@ class LineReader(
         val withRegions = timed("regions") { fitted + rows.linesOfRegions(fitted) }
         val withRows = timed("rows") { rows.withMissedRows(rows.withWholeRows(withRegions)) }
         val all = timed("tangles") { RegionRows(grey, costs, known, ::readMore).untangled(withRows) }
-        return Result(all, readTwice, times.removeSuffix(", ").toString())
+        return Result(rows.withoutDoubledLetters(all), readTwice, times.removeSuffix(", ").toString())
     }
 
     private fun choose(first: LineScores?, second: LineScores?, line: FoundLine): String {

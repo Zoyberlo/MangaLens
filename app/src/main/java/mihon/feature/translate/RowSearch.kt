@@ -53,8 +53,9 @@ class RowSearch(
                 else -> endOfBrokenWord(box, reading.text, lines)
             }
             val letters = region.textBox.within(grey.right, grey.bottom) ?: return@mapNotNull null
-            text?.takeUnless { isOtherScript(it, letters, lines) || holdsLineOf(letters, it, lines) }
-                ?.let { ReadLine(letters, it, found = null, reading!!.first, reading.second, region) }
+            val isNone = text == null || isOtherScript(text, letters, lines) || holdsLineOf(letters, text, lines) ||
+                lines.any { isEndOf(it, letters, text) }
+            if (isNone) null else ReadLine(letters, text, found = null, reading!!.first, reading.second, region)
         }
     }
 
@@ -108,7 +109,9 @@ class RowSearch(
                 val whole = wholeRow(row.box, reading.text, all)
                 val text = when {
                     whole != null -> null
-                    all.any { it.found != null && isTwiceRead(row.box, it.box) } -> continue
+                    all.any {
+                        it.found != null && (isTwiceRead(row.box, it.box) || isEndOf(it, row.box, reading.text))
+                    } -> continue
                     accepts(reading, row.isSingle) && (!row.isFirst || isAgreedI(reading)) -> reading.text
                     isSureWordBeside(reading, row.box, all) -> reading.text
                     mayBeBeside(row.box, all) && wordOf(reading) != null -> wordOf(reading)
@@ -350,6 +353,36 @@ class RowSearch(
             judge.hasKnownWords(text, isSame)
     }
 
+    /**
+     * [lines] without a letter ML Kit has by itself that the line beside it was read with
+     * too: "I | I WAS BETTER NOW". Two real ones have a space between them, and ML Kit
+     * has the one in the line as well.
+     */
+    fun withoutDoubledLetters(lines: List<ReadLine>): List<ReadLine> = lines.filterNot { letter ->
+        plain(letter.text).length == 1 && lines.any { line ->
+            val isTouching = -across(line.box, letter.box) < TOUCHING * letter.box.height
+            // Of two lines of one letter neither is the whole of the other: both would go
+            plain(line.text).length > 1 && isEndOf(line, letter.box, letter.text) &&
+                (isTouching || isNotIn(line.found, plain(letter.text)))
+        }
+    }
+
+    /** Whether ML Kit [found] the line without [letter] at either end; false when it found none. */
+    private fun isNotIn(found: FoundLine?, letter: String): Boolean {
+        val words = found?.mlKit?.split(' ')?.map(::plain) ?: return false
+        return letter != words.first() && letter != words.last()
+    }
+
+    /** Whether [text] in [box] is the first or last letter of the [line] beside it, which its crop had in it. */
+    private fun isEndOf(line: ReadLine, box: TextBox, text: String): Boolean {
+        val letter = plain(text)
+        if (letter.length != 1 || along(line.box, box) <= 0.6 * box.height) return false
+        val gap = max(line.box.left - box.right, box.left - line.box.right)
+        val words = line.text.split(' ').map(::plain)
+        return gap < 0.4 * box.height && gap > -box.width &&
+            letter == (if (box.left < line.box.left) words.first() else words.last())
+    }
+
     /** Whether [row] lies over a [line] that was read already, all along it. */
     private fun isTwiceRead(row: TextBox, line: TextBox) =
         along(row, line) > 0.4 * min(row.height, line.height) && across(row, line) > 0.8 * line.width
@@ -450,6 +483,9 @@ class RowSearch(
         private const val MIN_AGREED_CONFIDENCE = 0.6f
 
         private const val MIN_SINGLE_CONFIDENCE = 0.8f
+
+        /** Closer than this, in a letter's height, there is no space between two boxes. */
+        private const val TOUCHING = 0.15
 
         /** Of a word no list has to vouch for, and what it looks like. */
         private const val MIN_SURE_CONFIDENCE = 0.93f

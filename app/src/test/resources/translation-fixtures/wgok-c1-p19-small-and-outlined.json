@@ -8,7 +8,7 @@
   "imageWidth": 830,
   "imageHeight": 1300,
   "selection": [0,0,830,1300],
-  "readingsVersion": 15,
+  "readingsVersion": 16,
   "lines": [
     {"box":[56,218,178,277],"mlKit":"GOb","paddle":"GOD","confidence":0.9389197,"second":"GOD","read":"GOD"},
     {"box":[26,282,226,343],"mlKit":"OETHE","paddle":"OFTHE","confidence":0.99566215,"second":"OF THE","read":"OF THE"},

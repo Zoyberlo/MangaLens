@@ -21,8 +21,9 @@ class TextSlipsTest {
             "WHAT IS THIS ." to "WHAT IS THIS ...",
             "ARE WE .?" to "ARE WE ...?",
             "TWO TAKES .AND SUCH" to "TWO TAKES ...AND SUCH",
+            ". BY THE WAY" to "... BY THE WAY",
         )
-        unchanged("THIS IS IT.", "WAIT. WHAT?", "...SO", "NO. 5", ".5 LITRES", "AT 3.30", "SITE.COM")
+        unchanged("THIS IS IT.", "WAIT. WHAT?", "WAIT . WHAT?", "...SO", "NO. 5", ".5 LITRES", "AT 3.30", "SITE.COM")
     }
 
     @Test

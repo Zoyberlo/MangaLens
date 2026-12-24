@@ -647,7 +647,8 @@ The default engine, *On-device (PaddleOCR)*, reads each line up to three times:
 4. `MissedInk` looks for letters beside each line that its box misses. A box that
    grew past what was read is read again (OpenOCRv2 waits for that reading).
 5. `LeaningTexts` turns a leaning text of several rows level, has the detector and the
-   recognizers go over it once more, and keeps what reads better.
+   recognizers go over it once more, and keeps what reads better. One that leans under 5°
+   only where its rows' boxes lie over each other.
    `RegionFit` fits the lines to the detector's regions of them: one that ends in the
    middle of a letter, two texts in one line, a box far too tall.
    `RowSearch` takes what only the detector has and reads it: a region with less
@@ -657,7 +658,7 @@ The default engine, *On-device (PaddleOCR)*, reads each line up to three times:
    and below the lines, up to six rounds until nothing new turns up. A wider
    reading counts only when both models agree on it or PaddleOCR is sure.
    Last, where lines and regions still do not go one to one, `RegionRows` reads the
-   regions and keeps the better half.
+   regions and keeps the better half, and a letter two lines were read with goes from one.
 
 Where ML Kit finds no line at all, the detector's are read all the same.
 

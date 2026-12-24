@@ -105,7 +105,7 @@ internal object TextSlips {
     private val STAMMERED_I = Regex("""(?<![\p{L}\p{N}])([1l]-)+(?=I(['’]|M\b|\b))""")
     private val STAMMERED_IM = Regex("""\b((?:I-)+)IM\b""")
     private val LOOSE_MARK = Regex("""(?<=^|\s)[,;'’`]+(?=\s|$)|^[,;](?=\p{L})""")
-    private val LONE_DOT = Regex("""(?<=^|\s)\.(?=\p{L}|[?!]|$)|(?<=\p{L})\.(?=[?!])""")
+    private val LONE_DOT = Regex("""^\.(?=\s)|(?<=^|\s)\.(?=\p{L}|[?!]|$)|(?<=\p{L})\.(?=[?!])""")
     private val LETTER_LIKE = mapOf('0' to 'O', '1' to 'I', '4' to 'Y', '5' to 'S', '8' to 'B')
     private val LETTERS_AND_DIGITS = Regex("""[\p{L}\p{N}]+""")
     private val NUMBER_WITH_UNIT = Regex("""[1-9]\d+\p{L}+|[1-9](?i:am|pm|st|nd|rd|th|d|k|x)""")

@@ -8,7 +8,7 @@
   "imageWidth": 840,
   "imageHeight": 1200,
   "selection": [0,0,840,1200],
-  "readingsVersion": 15,
+  "readingsVersion": 16,
   "lines": [
     {"box":[164,266,226,302],"mlKit":"LOSE,","paddle":"LOSE,","confidence":0.9944581,"read":"LOSE,"},
     {"box":[120,486,265,525],"mlKit":"WEL AIM","paddle":"WELL AIM","confidence":0.9523875,"second":"WE'LL AIM","read":"WE'LL AIM","wide":[120,486,280,525]},
