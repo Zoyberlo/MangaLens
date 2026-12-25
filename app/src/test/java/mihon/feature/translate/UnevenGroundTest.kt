@@ -134,6 +134,25 @@ class UnevenGroundTest {
     }
 
     @Test
+    fun `letters outside the shape go too, but not its outline nor the art`() {
+        val lettered = drawn(letters = true) {
+            color = Color.BLACK
+            fillRect(100, 60, 6, 200)
+        }
+        // The shape found ends in the middle of the line
+        val half = listOf(200, 40, 360, 40, 360, 260, 200, 260)
+        val patch = UnevenGround.outsideOf(half, listOf(line), emptyList(), page, lettered::crop).shouldNotBeNull()
+        fun at(x: Int, y: Int) = with(patch.box) {
+            if (x in left until right && y in top until bottom) patch.pixels[(y - top) * width + x - left] else 0
+        }
+        at(125, 140) and 0xFF shouldBe 0xFF
+        // Inside the shape it is painted anyway
+        at(285, 140) shouldBe 0
+        at(103, 140) shouldBe 0
+        UnevenGround.outsideOf(outline, listOf(line), emptyList(), page, lettered::crop).shouldBeNull()
+    }
+
+    @Test
     fun `no letters, no patch`() {
         UnevenGround.patchOf(outline, listOf(line), page, read = drawn(letters = false) { }::crop).shouldBeNull()
         UnevenGround.patchOf(outline, emptyList(), page, read = drawn(letters = true) { }::crop).shouldBeNull()

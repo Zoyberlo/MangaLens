@@ -8,7 +8,7 @@
   "imageWidth": 830,
   "imageHeight": 1300,
   "selection": [0,0,830,1300],
-  "readingsVersion": 21,
+  "readingsVersion": 22,
   "lines": [
     {"box":[68,68,416,90],"mlKit":"THE WORLD GOD ONLY KNOWS 1","paddle":"THE WORLD GOD ONLY KNOWS 1","confidence":0.9938656,"read":"THE WORLD GOD ONLY KNOWS 1"},
     {"box":[74,98,249,114],"mlKit":"SFX: DoRO, DORO, DORO","paddle":"SFX: DORO, DORO, DORO","confidence":0.9762145,"second":"SFX: DORO, DORO, DORO","read":"SFX: DORO, DORO, DORO","wide":[69,98,249,114]},

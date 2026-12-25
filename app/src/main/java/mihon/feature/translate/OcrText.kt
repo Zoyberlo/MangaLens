@@ -193,7 +193,11 @@ object OcrText {
         reading.count { !it.isWhitespace() } * 2 >= mlKit.count { !it.isWhitespace() }
 
     /** Whether [text] names a web site: a scanlator's mark on the page, not something to read. */
-    fun holdsSiteAddress(text: String): Boolean = SITE_ADDRESS.containsMatchIn(text)
+    fun holdsSiteAddress(text: String): Boolean =
+        SITE_ADDRESS.containsMatchIn(text) || SITE_OF_WORDS.matches(text.trim())
+
+    /** Whether [text] is but the name of a group of scanlators: "ZERO SCANS". */
+    fun isGroupMark(text: String): Boolean = GROUP_MARK.matches(text.trim())
 
     /** Whether [line] ends as a sentence does: with a mark, a quotation closed after it or not. */
     fun endsSentence(line: String): Boolean = ENDS_SENTENCE.containsMatchIn(line.trim())
@@ -404,7 +408,18 @@ object OcrText {
 
     private val WORD_LIKE = Regex("""[\p{L}\p{Nd}'’-]+""")
     private val SITE_ADDRESS =
-        Regex("""(?i)\b[\w-]{2,}\.(?:com|net|org|xyz|gg|io|co|info|moe|site|club|online)\b""")
+        Regex(
+            """(?i)\b[\w-]{2,}\.(?:com|net|org|xyz|gg|io|co|info|moe|site|club|online|bid|cc|tv|jp|kr|ru|app)\b|""" +
+                """\bhttps?:/|\bwww\.""",
+        )
+
+    /** With an ending that is a word too: only a long name by itself, for a full stop may lack its space. */
+    private val SITE_OF_WORDS =
+        Regex("""(?i)(?:\S+\s+)?[\w-]{8,}\.(?:today|me|to|in|live|top|fun|vip|link|wiki)\W*""")
+    private val GROUP_MARK = Regex(
+        """(?i)(?!(?:the|a|my|your|his|her|our|their|more|no|these|those|brain|body)\b)\W*""" +
+            """(?:[\w'’-]+\s+){0,2}[\w'’-]*(?:scans|scanlations?|scanlators?)\W*""",
+    )
     private val WHITESPACE = Regex("""\s+""")
     private val SENTENCE_END = charArrayOf('.', '!', '?', '…')
 

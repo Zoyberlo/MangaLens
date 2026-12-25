@@ -490,7 +490,7 @@ was these models on the processor. On the MI 9 (Adreno 640), ms:
 | second reader, a line of 64 / 128 / 256 | 56 / 82 / 150 | 15 / 21 / 44 |
 
 Whole pages, the app's build without the debuggable flag, warm, screen lit, translation cached, medians of mirrored
-rounds, before → after in ms (reading alone in brackets). The last column is the same evening's end (`e3274d360`), with the faster loops
+rounds, before → after in ms (reading alone in brackets). The last column is the same evening's end (`14c7b9c56`), with the faster loops
 and the ink looked for beside the reader:
 
 | Page | Processor | The chip | And after |
@@ -587,6 +587,20 @@ badly on it — words get dropped or invented. Sentence case fixed a translation
 had lost an adjective and produced a non-word.
 **Don't:** Remove it, and keep the standalone-"I" re-capitalization: lowercasing
 English "I" is a real quality loss.
+
+## Small slips of comic fonts, each with its rule
+
+**A full stop, not a comma, at a text's end** (2026-12-25, `LineReader.withFullStops`): many fonts draw both
+slanted, and the recognizers then say ",". ML Kit's "." is taken where no line of the text follows. Of 74 such lines
+on 847 pages the 37 last ones change, by eye 34 rightly; in the middle of a text the comma is right as a rule.
+**Words evenly far apart are one line** (2026-12-25, `LineCuts.isUsual`): a gap is between two texts only when 1.5
+times as wide as the line's others, if there are four. "Jitsu ha dekiai sareteita" was five texts.
+**A font that mixes capitals** (2026-12-25, `EnglishText.withoutStrayCapitals`): with two common words or more that
+have capitals inside, a fifth of the longer ones, words in capitals whole become small too: "onE WiLL BE OUR heRO".
+Elsewhere a word in capitals is stressed, and stays.
+**Marks of sites and groups are left alone** outside speech (`OcrText.holdsSiteAddress`, `isGroupMark`): also
+".bid", ".cc", ".jp", "http:"; ".today" or ".me" only after a long name by itself, for "HELP.ME" lacks a space; and
+"ZERO SCANS", but not "THE SCANS".
 
 ## Names get their capitals back, and some hyphens at a line's end stay
 
@@ -787,6 +801,8 @@ On 847 pages 323 texts that had a box have none now.
 - **What is said is translated wherever it stands:** "HEY!", "Phew", "AH!", "HMMM...", and drawn
   out too, "NOOOO!", "Heeeey". So **don't** take every word with a letter three times. A
   translator's note, "SFX: DASH", is plain print and is translated.
+- **Since 2026-12-25** also one "HA" or "HEH" without a mark, of many drawn about a laughing head, and what growls:
+  k, r, g or z four times, "GURRRR", "ERKKKK". Not every letter: "STOPPPP" is said.
 - **In a bubble cries are read more** (`RowSearch.isSound`, `isCry`): both recognizers know "WAAA",
   but no list of words does. A sound counts at 80% on the mean of both, and when they differ in how
   long it is drawn out. Any other word needs a "!" or "?" and 90%, "AHM!", and a bubble round it
@@ -892,6 +908,15 @@ black strips, and further off is the white page.
 - **Between two texts of one bubble** (`BubbleParts`): each part of the shape reaches
   two pixels over the other. Parts that only touched left a slit, and in it slices of
   the letters that stood on the joint (*Put Your Hands* p31).
+- **Letters beside a line's end that its box leaves out whole** (2026-12-25, `EndLetters`): "A" of "A FEW", "I"
+  of "I SHOULD". The reader has them, for a line is cut out with room, and they stayed beside the answer. On plain
+  ground: a piece as tall as a letter, on the line's foot, up to 0.75 of a line away, two at the most, with nothing
+  drawn over or under it and no outline between. Of 26 such on 847 pages 16 go, and no drawing.
+- **Letters outside the shape found for their bubble** (2026-12-25, `UnevenGround.outsideOf`): one that touches the
+  drawn outline cuts itself off, and a shape may end before its text does. Each is painted out in what is round it.
+  Nothing that goes on past the line's room: that is the outline, or art. By eye on all 60 places it changes.
+  **Tried and dropped:** letters merged with the outline, a bay in the shape ("STUDYING"): two pages of 847, half
+  mended, and without a least width it ate every spiky outline.
 **Left as they are:** dots with a rim on a tone or a drawing ("CLATTER..." on *SPY x
 FAMILY* p5): they can't be told from the drawing.
 
@@ -912,6 +937,9 @@ full size": that rule is what sent the text over the drawing.
 lettering, that is, neither half in the room of any line of the page nor inside its
 own block and letter-sized. Lines dropped as "ink of the drawing" are not counted as
 lines, or a face read as "oo" would be painted out.
+**What of a drawing goes with the letters written across it** is 0.25 of a line beside them and 0.2 over and under
+(2026-12-25; it was a whole line, and a small head lost half its hair). The text near it gets smaller for that: at
+the least 0.57 of its size alone, which is still the original's.
 **Of 905 shapes** 49 hold one; a tested Python version kept something in 67. The
 difference is slivers of the bubble's own outline, which here lie outside the painted
 shape anyway.

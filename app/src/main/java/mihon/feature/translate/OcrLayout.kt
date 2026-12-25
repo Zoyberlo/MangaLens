@@ -685,6 +685,7 @@ object OcrLayout {
             val isOutside = ink.bubble(block.members.first()) == null
             skipReason(TextItem(block.text, block.box), selection)
                 ?: "a site's address".takeIf { !spoken && OcrText.holdsSiteAddress(block.text) }
+                ?: "a group's mark".takeIf { !spoken && OcrText.isGroupMark(block.text) }
                 ?: INK_OF_THE_DRAWING.takeIf { isOutside && block.members.all { lines[it].isDoubtful } }
                 ?: SOUND_ON_THE_DRAWING.takeIf {
                     isOutside && (sounds.areAll(block.text) || (isStrip && isLoneWord(block, lines))) &&

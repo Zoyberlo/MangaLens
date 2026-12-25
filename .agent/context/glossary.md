@@ -34,7 +34,7 @@ Terms that mean something specific in this repo. Ambiguous ones are marked.
 | **Free area** | The cells of a block's place its text may use (`FitArea`): the bubble or box minus whatever is drawn over it. |
 | **Drawing** (in a bubble) | Ink inside a shape that is no lettering: a small head, a heart, a button's frame (`Drawings`, a `PixelMask`). It is not painted over. |
 | **Plain ground** | One colour behind and round a block outside bubbles, so its letters can be painted out and it needs no box (`PlainGround`). |
-| **Uneven ground** | A bubble's inside of more than one colour: art shows through, or the shape is no bubble. Only the letters are painted out there, with a **patch**: the page made up under them (`UnevenGround`, `GroundPatch`). |
+| **Uneven ground** | A bubble's inside of more than one colour: art shows through, or the shape is no bubble. Only the letters are painted out there, with a **patch**: the page made up under them (`UnevenGround`, `GroundPatch`). The same for letters outside the bubble's shape. |
 | **Turned box** | A box outside bubbles that leans with its text, or runs up a column (`TurnedBox`). |
 | **Ink between** | Between two lines outside bubbles: a chain of pixels unlike both lines' backgrounds crossing the gap from side to side (a panel border, a bubble's outline). Such lines never join. |
 | **Page translation** | `PageTranslation` — the block list plus the image dimensions its bounds are relative to. The overlay needs both to scale correctly. |

@@ -20,7 +20,8 @@ internal object BlockGrounds {
      * is in, [drawings][BubbleShape.drawings] known. [boxColour]: outside one, as
      * [BoxGround] has it. [box]: round its text, with the letters its lines' boxes cut
      * ([CutLetters]). [patch]: the page under its letters, which alone are painted out in
-     * a bubble whose inside is not one colour ([UnevenGround]).
+     * a bubble whose inside is not one colour ([UnevenGround]). [outside]: the same for those
+     * of its letters that stand outside the bubble's shape.
      */
     class Block(
         val index: Int,
@@ -31,6 +32,7 @@ internal object BlockGrounds {
         val plain: PlainGround?,
         val boxColour: Int? = null,
         val patch: GroundPatch? = null,
+        val outside: GroundPatch? = null,
     )
 
     /** For the blocks [layout] keeps of [lines], in order. Without a [page] no drawing and no plain ground is known. */
@@ -50,6 +52,7 @@ internal object BlockGrounds {
 
         // Several utterances in one shape: a part of it for each
         val patches = ConcurrentHashMap<Int, GroundPatch>()
+        val cutOff = ConcurrentHashMap<Int, GroundPatch>()
         val bubbles = SideBySide.map(
             layout.blocks.indices.groupBy(::bubbleOf).filterValues { held -> held.any(layout.kept::contains) }.toList(),
         ) { (bubble, held) ->
@@ -63,6 +66,12 @@ internal object BlockGrounds {
             val region = with(page.luma) { TextBox(left, top, right, bottom) }
             val lines = held.map { block -> linesOf(block).map(TextItem::box) }
             val isUneven = UnevenGround.isUneven(shape, lines.flatten(), lettering, region, page::read)
+            for ((position, block) in held.withIndex()) {
+                val own = layout.blocks[block].members
+                val others = texts.filterIndexed { index, _ -> index !in own }.filterNotNull()
+                UnevenGround.outsideOf(found.outline, lines[position], others, region, page::read)
+                    ?.let { cutOff[block] = it }
+            }
             held.zip(BubbleParts.split(shape, boxes)).onEachIndexed { position, (block, part) ->
                 if (!isUneven || part == null) return@onEachIndexed
                 val others = lines.filterIndexed { other, _ -> other != position }.flatten()
@@ -82,6 +91,7 @@ internal object BlockGrounds {
                 turned,
                 plain = null,
                 patch = patches[index],
+                outside = cutOff[index].takeIf { bubble != null },
             )
         }
         if (page == null) return blocks

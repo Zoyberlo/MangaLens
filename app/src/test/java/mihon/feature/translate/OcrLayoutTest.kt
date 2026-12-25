@@ -204,12 +204,24 @@ class OcrLayoutTest {
         fun `a site's address outside speech is left alone`() {
             skipped("SOMESCANS.COM", second = null) shouldBe "a site's address"
             skipped("support me: some-fan.net/page", second = true) shouldBe "a site's address"
+            skipped("READSOMEMANGA.TODAY", second = null) shouldBe "a site's address"
+            skipped("http://www.some-zenon.jp/", second = null) shouldBe "a site's address"
+        }
+
+        @Test
+        fun `so is the name of a group, but not what is said of scans`() {
+            skipped("ZERO SCANS", second = null) shouldBe "a group's mark"
+            skipped("Somescans", second = true) shouldBe "a group's mark"
+            skipped("THE SCANS", second = null) shouldBe null
+            skipped("ZERO SCANS", second = false) shouldBe null
+            skipped("HE LOOKED AT ALL OF THE SCANS", second = null) shouldBe null
         }
 
         @Test
         fun `said in a bubble it is translated, and so is a sentence with no space after its stop`() {
             skipped("GO TO SOMESCANS.COM!", second = false) shouldBe null
             skipped("HELP.ME", second = null) shouldBe null
+            skipped("I WAITED FOR YOU ALL DAY YESTERDAY.TODAY TOO", second = null) shouldBe null
         }
     }
 

@@ -53,6 +53,22 @@ class LineCutsTest {
     }
 
     @Test
+    fun `not where all the words of a line stand as far apart`() {
+        val spaced = line(
+            75,
+            "Jitsu" to 20..60,
+            "ha" to 82..100,
+            "dekiai" to 120..170,
+            "sareteita" to 192..250,
+            "nano" to 270..310,
+        )
+        cut(listOf(line(50, "SOME-" to 20..60), spaced)) shouldBe listOf("SOME-", "Jitsu ha dekiai sareteita nano")
+        // One much wider than they are is between two texts all the same
+        val across = line(75, "IT" to 20..40, "IS" to 46..66, "NOT" to 72..100, "ME" to 106..130, "WHO?" to 154..200)
+        cut(listOf(line(50, "SO" to 40..110), across)) shouldBe listOf("SO", "IT IS NOT ME", "WHO?")
+    }
+
+    @Test
     fun `not where a neighbour crosses the gap, nor without one, unless it is nearly two lines wide`() {
         val across = line(75, "THING" to 20..80, "HAIR?" to 104..160)
         cut(listOf(line(50, "SOMETHING" to 20..150), across)) shouldBe listOf("SOMETHING", "THING HAIR?")

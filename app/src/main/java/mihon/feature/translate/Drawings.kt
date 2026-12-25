@@ -42,6 +42,7 @@ internal object Drawings {
 
         // Where a line's letters are, missed ones at its ends too, and where a block's could be
         val ofLines = BooleanArray(grey.size)
+        val written = BooleanArray(grey.size)
         val ofBlocks = BooleanArray(grey.size)
         fun BooleanArray.mark(area: TextBox, sideways: Double, upAndDown: Double) {
             for (y in max((area.top - upAndDown).toInt() - box.top, 0) until
@@ -55,6 +56,7 @@ internal object Drawings {
         for (line in lines) {
             val size = min(line.width, line.height)
             ofLines.mark(line, BESIDE_LINE * size, ABOVE_LINE * size)
+            written.mark(line, WRITTEN_BESIDE * size, WRITTEN_ABOVE * size)
         }
         for (block in blocks) ofBlocks.mark(block, ROUND_BLOCK * lettering, ROUND_BLOCK * lettering)
 
@@ -80,7 +82,7 @@ internal object Drawings {
         if (kept.none { it }) return null
         // A line written across a drawing is painted out with what is under it
         val mask = BooleanArray(grey.size) { index ->
-            pieces.of[index].let { it >= 0 && kept[it] } && inside[index] && !ofLines[index]
+            pieces.of[index].let { it >= 0 && kept[it] } && inside[index] && !written[index]
         }
         return PixelMask(box, mask).takeUnless { it.isEmpty }
     }
@@ -114,5 +116,9 @@ internal object Drawings {
     // By a line, in its sizes; by a block, in its letters'
     private const val BESIDE_LINE = 1.0
     private const val ABOVE_LINE = 0.35
+
+    // Closer: what of a drawing goes with the letters written across it
+    private const val WRITTEN_BESIDE = 0.25
+    private const val WRITTEN_ABOVE = 0.2
     private const val ROUND_BLOCK = 0.3
 }

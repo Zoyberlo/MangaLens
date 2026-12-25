@@ -47,6 +47,7 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 
 | Since | Who | Task | Files |
 |---|---|---|---|
+| 2026-12-25 | MangaLens side session (5cb5b685) | How much memory the app takes, then the reviewers' findings, DEF-20 and DEF-45, and 60 more pages looked at | `mihon/feature/translate/` and its tests; the docs of the feature |
 
 ## Known defects
 
@@ -845,34 +846,36 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 
 ### DEF-48 — Letters of the original stay, or art beside them goes (2026-12-25)
 
-- **What, on the MI 9:** a letter the reader's box left out stays beside the answer: the "A" of "All" on *qja04* p17,
-  the "S" of "SHE" on *aja02* p8, an "N" in a bubble the panel cuts on *xja03* p4. So do the "..." under two
-  captions of *xja10* p10. Where letters with a rim
-  stand on art, a wide white patch takes hair, dots or lines with it: *aja02* p8, *czh24* p3. A small head over a
-  bubble's edge loses a part of its hair on *dja03* p7. "UBB" on brown earth is painted in the sky's colour,
-  only its white rim lying in the shape that was found (*dja10* p4).
-- **Files a fix would touch:** `PlainGround.kt`, `Drawings.kt`.
-- **Status:** open, no safe rule yet.
+- **Mended the same day, awaiting owner review:** a letter the reader's box left out beside a line ("A" of "All" on *qja04*
+  p17) and letters outside the shape found for their bubble (`EndLetters`, `UnevenGround.outsideOf`; `decisions.md`, "No
+  bits of letters"); a small head over a bubble's edge that lost half its hair (*dja03* p7, `Drawings`).
+- **Left:** on a sparse screen of dots, taken for plain ground, the dots and hair in the lines' own room go with the
+  letters, and a white patch as large as the text stays (*aja02* p8, *czh24* p3). Kept, the dots would count as art, and
+  the text would get a white box, which is no better. The "..." under two captions of *xja10* p10 stay. "UBB" on brown earth
+  is still painted in the sky's colour (*dja10* p4). Letters merged with a bubble's outline stay ("STUDYING", *aja13* p7).
+- **Files a fix would touch:** `PlainGround.kt`.
+- **Status:** open for what is left, no safe rule.
 
 ### DEF-49 — Texts in pieces, joined, or misread (2026-12-25)
 
-- **What, on the MI 9:** lettering set wide apart is several texts, "Character | Design" (*dja13* p6); the leaning
-  "Miinya will come too!" is two on the phone, on the PC it is one (*aja05* p21); "GARBAGE" and "NOT DANGEROUS..."
-  are read as one (*vzh17* p11). "SHUT UP." is "SHUT HP." (*aja03* p5); the full stops of four bubbles are commas
-  (*uja08* p15); a decorative font comes out in mixed capitals (*czh24* p3); a counter cut by the screen's
-  edge is "00" and loses its large figures (*cko17* p10); "Ngh..." stays in its bubble (*cko18* p14, as DEF-43).
-  And in how it is written: the heaviest shout of a page is not bold (*uja13* p7, few bubbles to compare it with),
-  "Добре!" in a tiny bubble is smaller than the original (*t1201* p0).
-- **Files a fix would touch:** `RegionRows.kt`, `LeaningTexts.kt`, `WordVote.kt`.
-- **Status:** open, each seen once.
+- **Mended the same day, awaiting owner review:** full stops read as commas at a text's end (37 texts on 847 pages); words
+  evenly far apart cut into several texts (*dja13* p6); a font that mixes capitals (*czh24* p3) (`decisions.md`, "Small
+  slips of comic fonts").
+- **Left, each seen once:** the title "Character | Design" set wide apart is two texts (*dja13* p6); "Miinya will come too!" is two
+  on the phone, whose ML Kit finds other lines there than on the PC (*aja05* p21); "GARBAGE" and "NOT DANGEROUS..." are one
+  (*vzh17* p11); "SHUT UP." is "SHUT HP." on the phone, "UP" on the PC (*aja03* p5); "Ngh..." is not found on the phone
+  (*cko18* p14, as DEF-43); the heaviest shout of a page is not bold, for its bubbles are too few to compare with (*uja13* p7).
+  "Добре!" in a bubble 13 pixels wider than it is smaller than the original (*t1201* p0): broken as "до-бре" it would be larger,
+  but on 979 bubbles that rule mends next to nothing.
+- **Status:** open for what is left.
 
 ### DEF-50 — Marks and cries on the art are translated (2026-12-25)
 
-- **What, on the MI 9:** scanlators' and sites' marks get a box, "ZERO SCANS" (*qzh19* p5), "readmanga" (*xzh18* p13), the
-  end of ".com" (*yzh20* p15), a copyright line (*dja10* p4). So do cries no list knows, "ERKKKKK!" with a box over a
-  girl's hair (*uja04* p17), six small "HA" with a white rim (*vzh17* p11), and "BREATHE" (*dko17* p3).
-- **Files a fix would touch:** `OcrText.kt` (`holdsSiteAddress`), `SoundWords.kt`, `SoundFrame.kt`.
-- **Status:** open. A list of site and group names would do for the first; it is the owner's to want.
+- **Mended the same day, awaiting owner review:** sites' addresses and groups' names (`OcrText.holdsSiteAddress`,
+  `isGroupMark`); one "HA" of many and "GURRRR", "ERKKKK" (`SoundWords`).
+- **Left:** a copyright line, whose "©" is not read (*dja10* p4), the end of an address the screen cuts (*yzh20* p15), and "BREATHE"
+  (*dko17* p3), which is said as well.
+- **Status:** open for what is left.
 
 ### DEF-35 — Texts side by side are mixed, sentences are cut in two (2026-12-23)
 

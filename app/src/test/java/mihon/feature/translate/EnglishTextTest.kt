@@ -93,6 +93,8 @@ class EnglishTextTest {
         tidied("so I'Ll go, he said") shouldBe "so I'll go, he said"
         // Letters that look the same in both cases
         tidied("it is SO late. IF you say") shouldBe "it is so late. If you say"
+        // Lettering that mixes both: words in capitals whole say no more there
+        tidied("onE wiLL BE OUR heRO") shouldBe "One will be our hero"
     }
 
     @Test

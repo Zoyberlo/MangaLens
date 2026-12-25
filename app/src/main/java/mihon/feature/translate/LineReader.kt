@@ -52,8 +52,9 @@ class ReadLine(
     /** Not left out for being off the selection. */
     val isRead: Boolean get() = first != null || second != null
 
-    /** The same line in another [box]. */
+    /** The same line in another [box], or with another [text]. */
     fun withBox(box: TextBox) = ReadLine(box, text, found, first, second, region, isCry)
+    fun withText(text: String) = ReadLine(box, text, found, first, second, region, isCry)
 
     /**
      * Whether this may be no text but the drawing: no two of the three readers
@@ -202,7 +203,22 @@ class LineReader(
         val withRegions = timed("regions") { fitted + rows.linesOfRegions(fitted) }
         val withRows = timed("rows") { rows.withMissedRows(rows.withWholeRows(withRegions)) }
         val all = timed("tangles") { RegionRows(grey, costs, known, ::readMore).untangled(withRows) }
-        return Result(rows.withoutDoubledLetters(all), readTwice, times.removeSuffix(", ").toString())
+        val lettered = withFullStops(rows.withoutDoubledLetters(all))
+        return Result(lettered, readTwice, times.removeSuffix(", ").toString())
+    }
+
+    /**
+     * [lines] with the full stop ML Kit has at the end of a text where the recognizers have a comma: many comic fonts
+     * draw both slanted. Only on a last line; in the middle of a text the comma is right as a rule.
+     */
+    private fun withFullStops(lines: List<ReadLine>): List<ReadLine> = lines.map { line ->
+        val isStop = line.text.endsWith(',') && line.found?.mlKit?.trimEnd()?.let(FULL_STOP::containsMatchIn) == true
+        val box = line.box
+        val goesOn = isStop && lines.any { other ->
+            other.box.top < box.bottom + box.height && other.box.bottom > box.bottom + box.height / 3 &&
+                other.box.left < box.right && other.box.right > box.left && other.box.height < 2 * box.height
+        }
+        if (isStop && !goesOn) line.withText(line.text.dropLast(1) + ".") else line
     }
 
     private fun choose(first: LineScores?, second: LineScores?, line: FoundLine): String {
@@ -297,6 +313,8 @@ class LineReader(
         text.split(' ').filter { it.isNotEmpty() }.maxOfOrNull(costs::of) ?: Double.MAX_VALUE
 
     companion object {
+        private val FULL_STOP = Regex("""\p{L}\.$""")
+
         /**
          * [lines] with those ML Kit cut in two made whole: two boxes on one row
          * that overlap. Read apart, each crop would take in letters of the

@@ -186,8 +186,9 @@ class BlockGroundsPagesTest {
         )
         println(shares.sortedBy { it.first }.joinToString { it.second })
         withClue("shapes with a drawing") { drawn shouldBeInRange 45..55 }
-        // Smaller only for the drawing's sake: over one the text stays where the original's letters were
-        withClue("the smallest text") { shares.minOf { it.first } shouldBeGreaterThanOrEqual 0.69 }
+        // Smaller only for the drawing's sake: over one the text stays where the original's letters were, and is no
+        // smaller than they, for alone it is up to 1.8 times as large
+        withClue("the smallest text") { shares.minOf { it.first } shouldBeGreaterThanOrEqual 0.56 }
         // Against a text with a word broken, which grows further where nothing is in its way
         withClue("texts under 0.85") { shares.count { it.first < 0.85 } shouldBeLessThanOrEqual 5 }
     }

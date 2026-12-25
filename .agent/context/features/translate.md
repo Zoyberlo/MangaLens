@@ -392,7 +392,8 @@ the search to 179 pages of other titles (outside git).
 - **Not where its inside is more than one colour** (`UnevenGround`, `TranslatedBlock.patch`): there
   only the letters are painted out, in the colours round them, and the text goes round the
   original's place. See-through bubbles keep what shows in them, and a drawing taken for a
-  bubble loses nothing.
+  bubble loses nothing. Letters that stand outside the shape found are painted out the same way
+  (`TranslatedBlock.outside`).
 - **What is drawn in a bubble stays** (`Drawings`): a small head, a heart, a
   button's frame. The text keeps 2 dp off it. Where that makes it much
   smaller than the original's letters' own place does, it goes there, and only the

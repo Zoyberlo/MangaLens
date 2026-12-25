@@ -77,11 +77,23 @@ class EnglishText(private val isCommon: (String) -> Boolean) {
      * [sentence], which is not shouted, without the capitals inside its common
      * words: "sUPport", "He USes". Some letters look the same in both cases, and
      * the recognizers then give either; a translator takes such a word for a name.
+     * Where many words are so, the lettering mixes both, and one in capitals whole says
+     * no more: "onE WiLL BE OUR heRO".
      */
-    fun withoutStrayCapitals(sentence: String): String = WORD.replace(sentence) { match ->
+    fun withoutStrayCapitals(sentence: String): String {
+        val long = WORD.findAll(sentence).map { it.value }.filter { it.length >= LONG_ENOUGH }.toList()
+        val mixed = long.count { isMixed(it) && !PLURAL_OF_LETTERS.matches(it) && isWord(plain(it.lowercase())) }
+        val isMixedAll = mixed >= MANY_MIXED && mixed * FEW_WORDS_EACH >= long.size
+        return withoutStrayCapitals(sentence, isMixedAll)
+    }
+
+    private fun isMixed(word: String) = word.any(Char::isLowerCase) && word.drop(1).any(Char::isUpperCase)
+
+    private fun withoutStrayCapitals(sentence: String, isMixedAll: Boolean) = WORD.replace(sentence) { match ->
         val word = match.value
         val small = word.lowercase()
-        val isStray = (word.any(Char::isLowerCase) && word.drop(1).any(Char::isUpperCase)) || word in SMALL_AS_CAPITALS
+        val isStray = isMixed(word) || word in SMALL_AS_CAPITALS ||
+            (isMixedAll && word.length > 1 && word.none(Char::isLowerCase))
         if (!isStray || PLURAL_OF_LETTERS.matches(word) || !isWord(plain(small))) return@replace word
         val before = sentence.take(match.range.first).lastOrNull { it.isLetterOrDigit() || it in SENTENCE_END }
         val isCapital = before == null || before in SENTENCE_END || isI(small)
@@ -218,6 +230,11 @@ class EnglishText(private val isCommon: (String) -> Boolean) {
         private const val SENTENCE_END = ".!?…"
 
         /** Everyday words whose letters look the same in both cases, or nearly; nobody stresses them. */
+        // Words with capitals inside: so many of them, and one in so many of the longer words
+        private const val LONG_ENOUGH = 3
+        private const val MANY_MIXED = 2
+        private const val FEW_WORDS_EACH = 5
+
         private val SMALL_AS_CAPITALS = setOf("SO", "IF", "IS", "OF", "OR", "AS")
 
         /** "TVs" */

@@ -160,6 +160,96 @@ internal object UnevenGround {
     }
 
     /**
+     * The ground under the letters of [lines] that stand outside the shape [outline] found for their bubble: one that
+     * touches the drawn outline cuts itself off, and a shape may end before its text does. Letters of other lines,
+     * strokes of the art and the outline itself stay. Null when there are none.
+     */
+    fun outsideOf(
+        outline: List<Int>,
+        lines: List<TextBox>,
+        others: List<TextBox>,
+        region: TextBox,
+        read: (TextBox) -> Pixels,
+    ): GroundPatch? {
+        val zones = lines.map { zoneOf(it, OUTSIDE) }
+        val round = zones.reduceOrNull { a, b ->
+            TextBox(min(a.left, b.left), min(a.top, b.top), max(a.right, b.right), max(a.bottom, b.bottom))
+        } ?: return null
+        val box = clip(round, region) ?: return null
+        val (width, height) = box.width to box.height
+        val inside = Masks.ofPolygon(outline, box.left, box.top, width, height)
+        fun isOut(line: TextBox) = clip(line, box)?.let { at ->
+            var out = 0
+            at.forEach { x, y -> if (!inside[box.index(x, y)]) out++ }
+            out > MIN_OUT * at.width * at.height
+        } == true
+        val cut = lines.zip(zones).filter { (line, _) ->
+            line.height <= MAX_UPRIGHT * line.width && isOut(zoneOf(line, BESIDE))
+        }
+        if (cut.isEmpty()) return null
+
+        val pixels = read(box).pixels
+        val letters = BooleanArray(pixels.size)
+        val isDrawn = BooleanArray(pixels.size)
+        for ((line, zone) in cut) {
+            val at = clip(zone, box) ?: continue
+            val levels = IntArray(at.width * at.height)
+            var count = 0
+            at.forEach { x, y -> if (!line.has(x, y)) levels[count++] = pixels[box.index(x, y)] }
+            if (count == 0) continue
+            val ground = middleOf(levels, count)
+            val strong = BooleanArray(at.width * at.height) {
+                distance(pixels[box.index(at.left + it % at.width, at.top + it / at.width)], ground) > STRONG_LEVELS
+            }
+            val pieces = Masks.pieces(strong, at.width, at.height)
+            val all = IntArray(pieces.boxes.size)
+            val inLine = IntArray(all.size)
+            val own = zoneOf(line, CLOSE)
+            at.forEach { x, y ->
+                val piece = pieces.of[at.index(x, y)]
+                if (piece >= 0) {
+                    all[piece]++
+                    if (own.has(x, y)) inLine[piece]++
+                }
+            }
+            val shifted = TextBox(line.left - at.left, line.top - at.top, line.right - at.left, line.bottom - at.top)
+            val atEnds = EndLetters.of(pieces.boxes, all, listOf(shifted)).filter { piece ->
+                val x = pieces.boxes[piece].run { (left + right) / 2 } + at.left
+                val y = pieces.boxes[piece].run { (top + bottom) / 2 } + at.top
+                others.none { it.has(x, y) }
+            }
+            val isLetter = pieces.boxes.mapIndexed { piece, bounds ->
+                // The outline or a stroke of the art goes on past the line's room
+                val goesOn = (bounds.left == 0 && at.left > region.left) || (bounds.top == 0 && at.top > region.top) ||
+                    (bounds.right == at.width && at.right < region.right) ||
+                    (bounds.bottom == at.height && at.bottom < region.bottom)
+                !goesOn && (
+                    piece in atEnds || (
+                        inLine[piece] >= MOSTLY * all[piece] && all[piece] >= LEAST_INK * line.height * line.height &&
+                            max(bounds.width, bounds.height) <= LONGEST * line.height
+                        )
+                    )
+            }
+            at.forEach { x, y ->
+                val piece = pieces.of[at.index(x, y)]
+                if (piece >= 0) (if (isLetter[piece]) letters else isDrawn)[box.index(x, y)] = true
+            }
+        }
+        val soft = max(1, (SOFT * cut.minOf { (line, _) -> line.height }).roundToInt())
+        val drawn = Masks.grown(isDrawn, width, height, 1)
+        val out = Masks.grown(letters, width, height, soft).also { grown ->
+            for (index in grown.indices) if (inside[index] || (drawn[index] && !letters[index])) grown[index] = false
+        }
+        if (out.none { it }) return null
+        val near = Masks.grown(letters, width, height, soft + 1)
+        val isGround = BooleanArray(pixels.size) { !near[it] && !drawn[it] }
+        for (other in others) clip(other.grownBy(1), box)?.forEach { x, y -> isGround[box.index(x, y)] = false }
+        if (isGround.none { it }) return null
+        val filled = filled(pixels, isGround, width, height)
+        return GroundPatch(box, IntArray(pixels.size) { if (out[it]) filled[it] else 0 })
+    }
+
+    /**
      * Which pixels of [part] are letters, with their rim: those far [apart] from the ground, but for a stroke of the
      * art that goes on past [room] and is mostly outside the [line]; and close to them what is a little apart too, a
      * glow. What is a little apart by itself is another tone of the ground.
@@ -311,6 +401,16 @@ internal object UnevenGround {
     private val CLOSE = 0.2f to 0.15f
     private val LETTERS = 1.2f to 0.3f
     private val WHOLE_LINE = 0.3f to 0.2f
+
+    // Letters outside the shape: how far to look for them, how much of a line has to be there, and what of a piece
+    // of ink in the line, how long at the most and how much at least in its heights, for a letter
+    private val OUTSIDE = 1.3f to 0.35f
+    private val BESIDE = 0.8f to 0.1f
+    private const val MIN_OUT = 0.04
+    private const val MOSTLY = 0.7
+    private const val LONGEST = 1.6
+    private const val LEAST_INK = 0.01
+    private const val MAX_UPRIGHT = 1.5
 
     /** A JPEG's noise away from the letters stays under it. */
     private const val EVEN_LEVELS = 6

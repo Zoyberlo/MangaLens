@@ -59,6 +59,27 @@ class LineReaderTest {
     }
 
     @Test
+    fun `a comma at a text's end is the full stop ML Kit read, but not in the middle of a text`() {
+        fun read(text: String) = LineScores.fromProbabilities(text.length * 2) { step, index ->
+            val char = if (index == 0) null else LineScores.ALPHABET[index - 1]
+            if ((if (step % 2 == 0) text[step / 2] else null) == char) 0.97f else 0f
+        }
+        val answers = mapOf(120 to read("WAIT,"), 121 to read("STOP,"))
+        val reader = LineReader(
+            RegressionSet.costs,
+            first = { crops -> crops.map { answers[it.pixels[0] and 0xFF] } },
+            second = { crops -> crops.map { answers[it.pixels[0] and 0xFF] } },
+        )
+        // The upper half of the page says which line a crop is of
+        val page = Pixels(IntArray(400 * 200) { if (it / 400 < 41) 0x787878 else 0x797979 }, 400, 200)
+        val lines = listOf(
+            line(TextBox(50, 20, 130, 40), "WAIT."),
+            line(TextBox(50, 45, 130, 65), "STOP."),
+        )
+        reader.read(page, lines, null, find = null).lines.map { it.text } shouldBe listOf("WAIT,", "STOP.")
+    }
+
+    @Test
     fun `which way a line runs`() {
         LineReader.angleOf(listOf(0f, 0f, 100f, 0f, 100f, 20f, 0f, 20f)) shouldBe 0f
         // From the foot of a column up

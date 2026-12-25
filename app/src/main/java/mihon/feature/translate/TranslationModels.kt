@@ -136,6 +136,8 @@ data class RecognizedBlock(
     val plain: PlainGround? = null,
     /** See [TranslatedBlock.patch]. */
     val patch: GroundPatch? = null,
+    /** See [TranslatedBlock.outside]. */
+    val outside: GroundPatch? = null,
     /** See [TranslatedBlock.style]. */
     val style: LetterStyle = LetterStyle.REGULAR,
 )
@@ -187,6 +189,8 @@ data class TranslatedBlock(
      * colour: they are painted out with it, not the whole bubble (`UnevenGround`).
      */
     val patch: GroundPatch? = null,
+    /** The same for those of its letters that stand outside the [bubble]'s shape. */
+    val outside: GroundPatch? = null,
     /** How the original is lettered, for the comic font: shouting in bold, thoughts in italic. */
     val style: LetterStyle = LetterStyle.REGULAR,
 ) {

@@ -462,6 +462,7 @@ class PageTranslator(
                 turned = ground.turned,
                 plain = ground.plain,
                 patch = ground.patch,
+                outside = ground.outside,
                 style = styles?.get(position) ?: LetterStyle.REGULAR,
             )
         }
@@ -578,6 +579,7 @@ class PageTranslator(
         turned = turned,
         plain = plain,
         patch = patch,
+        outside = outside,
         style = style,
     )
 

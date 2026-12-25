@@ -45,13 +45,13 @@ class DrawingsTest {
     }
 
     @Test
-    fun `where a line runs over a drawing all is painted`() {
+    fun `where a line runs over a drawing all is painted, but not further beside it`() {
         // From above the line to below it, at its end
-        val doodle = TextBox(200, 40, 260, 160)
+        val doodle = TextBox(194, 40, 260, 160)
         val kept = drawings(doodle).shouldNotBeNull()
-        kept.at(201, 60).shouldBeTrue()
-        kept.at(201, 100).shouldBeFalse()
-        kept.at(258, 100).shouldBeTrue()
+        kept.at(195, 60).shouldBeTrue()
+        kept.at(195, 100).shouldBeFalse()
+        drawings(TextBox(203, 40, 260, 160)).shouldNotBeNull().at(204, 100).shouldBeTrue()
     }
 
     @Test

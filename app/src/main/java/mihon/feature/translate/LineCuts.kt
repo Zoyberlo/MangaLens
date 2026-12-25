@@ -108,6 +108,7 @@ internal object LineCuts {
                 if (neighbours.any { it.crosses(left.right, right.left, size) }) continue
                 seconded = neighbours.any { it.agreesOn(left.right, right.left, size) }
             }
+            if (wide <= CLEAR_GAP && isUsual(right.left - left.right, line)) continue
             val strip = emptyStrip(grey(), left, right) ?: continue
             val measured = (strip.last + 1 - strip.first) / size
             if (measured >= CLEAR_GAP || (measured >= MIN_STRIP && seconded)) {
@@ -115,6 +116,12 @@ internal object LineCuts {
             }
         }
         return null
+    }
+
+    /** Whether a gap [wide] pixels wide is as the others of [line], whose words all stand far apart. */
+    private fun isUsual(wide: Int, line: FoundLine): Boolean {
+        val gaps = line.words.zipWithNext { a, b -> b.box.left - a.box.right }
+        return gaps.size >= ENOUGH_GAPS && wide < WIDER * median(gaps)
     }
 
     /**
@@ -294,6 +301,10 @@ internal object LineCuts {
     private const val HALVES_GAP = 1.5
     private const val HALVES_STEP = 0.33
     private const val CLEAR_GAP = 1.8
+
+    /** So many gaps tell what is usual in a line, and one between two texts is that much wider. */
+    private const val ENOUGH_GAPS = 4
+    private const val WIDER = 1.5
 
     /** Two lines on one row: between them, and at most off the axis of their own texts. */
     private const val MIN_APART = 0.35

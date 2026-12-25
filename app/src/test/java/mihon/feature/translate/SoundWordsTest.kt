@@ -26,12 +26,15 @@ class SoundWordsTest {
         areSounds("WAAA", "WAAAH-", "AAAAHHHH!!", "KYAAA", "Kya", "GYAAA", "Uwahh", "WOAAAHH", "OHHH...")
         areSounds("UOOOH", "EEK!", "EEEEEK!", "UUUGH", "fueee~", "NNN", "SHHHH", "GRRR", "miiin")
         areSounds("HAHA...", "HA, HA, HA!", "EHEHE~", "HEH HEH", "GAHAHAHA", "UEHEHE...", "TEEHEE", "AH AH AH AH")
+        // One of many drawn about a laughing head, and what no list can have
+        areSounds("HA", "heh", "GURRRR...", "ERKKKKK!")
     }
 
     @Test
     fun `what is said is none, however long it is drawn out`() {
         areSaid("HEY!", "Heeeey, Senseeeey!", "NOOOO!", "YESSS", "WHYYY", "WHAAAT?!", "MOOOM", "SOOO...")
         areSaid("Me too!", "Phew", "AH!", "OH...", "HA!", "Eh?", "Huh?", "HMMM...", "Aha!", "Uh huh")
+        areSaid("STOPPPP", "YESSSS!", "Heh.", "THANKKK")
         areSaid("GET OUT", "CLICK THE BUTTON", "STEP BACK", "THUD THUD THUD WHAT", "CLICK CLACK BOOM")
     }
 

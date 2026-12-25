@@ -17,6 +17,8 @@ class SoundWords(list: () -> Set<String> = { emptySet() }) {
     fun areAll(text: String): Boolean {
         val said = text.lowercase().split(' ', ':').map(::lettersOf).filter { it.isNotEmpty() }
         if (said.isEmpty() || said.any { word -> word.any(Char::isDigit) }) return false
+        // One "HA" of many; with a mark, "HA!", it is said
+        if (said.all(HA::matches) && END_MARKS.none(text::contains)) return true
         return isLaughter(text) || (said.distinct().size <= MAX_WORDS && said.all(::isSound))
     }
 
@@ -61,7 +63,7 @@ class SoundWords(list: () -> Set<String> = { emptySet() }) {
     private fun lettersOf(word: String) = word.filter(Char::isLetterOrDigit)
 
     private fun isSound(word: String): Boolean =
-        isListed(word) || CRY.matches(word) || LAUGHTER.matches(word) ||
+        isListed(word) || CRY.matches(word) || LAUGHTER.matches(word) || GROWL.matches(word) ||
             (THRICE.containsMatchIn(word) && isDrawnOut(word)) ||
             REPEATED.matchEntire(word)?.let { isListed(it.groupValues[1]) } == true
 
@@ -100,6 +102,11 @@ class SoundWords(list: () -> Set<String> = { emptySet() }) {
                 "(u|gu|ku|w)?o{3,}h*|o+h{3,}|([kgh]y|[wfk]|[fhw]u)?e{3,}h*|e+h{3,}|k?y?e{2,}k+|" +
                 "([kgfmv]|[kg]y)?u{3,}h*|[au]{2,}r*g+h+|[au]+r+g+h+|[pkg]i{3,}|mi{2,}n+",
         )
+
+        /** "GURRRR", "ERKKKK". Not every letter: "YESSSS", "NOOOO" and "STOPPPP" are said. */
+        private val GROWL = Regex("""\p{L}{0,3}?([krgz])\1{3,}h*""")
+        private val HA = Regex("hah?|heh")
+        private const val END_MARKS = "!?,."
         private val LAUGHTER = Regex("(ga|gya|ba|bwa|mwa|wa|nya|ue|[aeou])?(h[aeiou]+h?){2,}|te+he+|(fu|ku|mu){2,}")
     }
 }

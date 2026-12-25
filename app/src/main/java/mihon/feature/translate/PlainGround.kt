@@ -149,8 +149,8 @@ internal object PlainGrounds {
                 whole[piece]++
                 if (zone[index]) inZone[piece]++
             }
-            val dots = dotsAtEnds(pieces.boxes)
-            fun isLetter(piece: Int) = inZone[piece] >= MIN_IN_ZONE * whole[piece] || piece in dots
+            val atEnds = dotsAtEnds(pieces.boxes) + lettersAtEnds(pieces.boxes, whole, lines)
+            fun isLetter(piece: Int) = inZone[piece] >= MIN_IN_ZONE * whole[piece] || piece in atEnds
             fun isLetterAt(index: Int) = pieces.of[index].let { it >= 0 && isLetter(it) }
             val letters = Masks.grown(BooleanArray(ground.size, ::isLetterAt), width, height, by = 1)
 
@@ -263,6 +263,19 @@ internal object PlainGrounds {
                 }
             }
             return dots
+        }
+
+        /** Of [pieces] the letters a level line's box leaves out, but for those in the box of another of the page's [lines]. */
+        private fun lettersAtEnds(pieces: List<TextBox>, whole: IntArray, lines: List<TextBox>): Set<Int> {
+            if (block.isVertical || block.leaning.isNotEmpty()) return emptySet()
+            fun inWindow(box: TextBox) =
+                TextBox(box.left - area.left, box.top - area.top, box.right - area.left, box.bottom - area.top)
+            val others = lines.map(::inWindow)
+            return EndLetters.of(pieces, whole, own.map(::inWindow)).filterTo(mutableSetOf()) { index ->
+                val x = pieces[index].run { (left + right) / 2 }
+                val y = pieces[index].run { (top + bottom) / 2 }
+                others.none { x in it.left until it.right && y in it.top until it.bottom }
+            }
         }
 
         /** The room of a leaning line, in the window: its [corners] moved out along the text and across it. */

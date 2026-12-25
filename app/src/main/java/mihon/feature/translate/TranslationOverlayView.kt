@@ -525,6 +525,7 @@ class TranslationOverlayView(context: Context) : View(context) {
 
         /** The page's ground where the original's letters are, when they alone are painted out. */
         val patch: PlacedPatch? = block.patch?.let { PlacedPatch(it, scale) }
+        val outside: PlacedPatch? = block.outside?.let { PlacedPatch(it, scale) }
 
         /** The bubbles over it with their drawn outlines, which are not painted over. */
         val shapesOver: List<Path> = place.cutBy.filter { it.distance > 0 }.map { cut ->
@@ -737,6 +738,7 @@ class TranslationOverlayView(context: Context) : View(context) {
         canvas.withSave {
             shown.shapesOver.forEach { clipOutPath(it) }
             if (shown.place.inBubble) {
+                shown.outside?.let { drawBitmap(it.bitmap, null, it.where, patchPaint) }
                 fillBubble(this, shown, written, fill)
                 // The bubble's own outline frames it; only a guess gets a border
                 if (!block.confident) drawPath(shown.outline, uncertainBorderPaint)
