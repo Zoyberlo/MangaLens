@@ -1,11 +1,13 @@
 package mihon.feature.translate
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
 import android.graphics.Canvas
 import android.graphics.ColorSpace
 import android.graphics.Rect
+import com.davemorrissey.labs.subscaleview.decoder.Decoder
 import java.io.Closeable
 import ca.mpreg.imagedecoder.ImageDecoder as NativeImageDecoder
 
@@ -64,6 +66,23 @@ class BitmapRegionPageImage(private val bytes: ByteArray) : PageImage {
 }
 
 /**
+ * A page of the paged reader with "Crop borders" on: the decoder the reader itself shows it with, so that the
+ * same borders are gone. All that is found is in the pixels of what is left, as the view's coordinates are.
+ */
+class CroppedPageImage(context: Context, bytes: ByteArray) : PageImage {
+
+    private val decoder = Decoder(cropBorders = true)
+    private val size = decoder.init(context, bytes::inputStream)
+
+    override val width: Int get() = size.x
+    override val height: Int get() = size.y
+
+    override fun decodeRegion(region: Rect): Bitmap? = decoder.decodeRegion(region, 1).asArgb()
+
+    override fun close() = decoder.recycle()
+}
+
+/**
  * [page] at half its size: a very large one reads as well so, at a quarter of the
  * pixels (`OcrLayout.shrinkOf`, `decisions.md`). All that is found on it is in
  * these pixels, up to the [PageTranslation], whose size says so to the overlay.
@@ -101,24 +120,20 @@ class GpuDecoderPageImage(bytes: ByteArray) : PageImage {
     /** Animated pages are not translated, as in the classic readers. */
     val isAnimated: Boolean get() = decoder.isAnimated
 
-    override fun decodeRegion(region: Rect): Bitmap? {
-        val decoded = decoder.decodeToBitmap(region, 1)
-        if (decoded.config == Bitmap.Config.ARGB_8888) return decoded
-        // An HDR page comes back as RGBA_F16; the recognizers expect 8-bit sRGB
-        return try {
-            Bitmap.createBitmap(
-                decoded.width,
-                decoded.height,
-                Bitmap.Config.ARGB_8888,
-                true,
-                ColorSpace.get(ColorSpace.Named.SRGB),
-            ).also { Canvas(it).drawBitmap(decoded, 0f, 0f, null) }
-        } finally {
-            decoded.recycle()
-        }
-    }
+    override fun decodeRegion(region: Rect): Bitmap? = decoder.decodeToBitmap(region, 1).asArgb()
 
     override fun close() {
         decoder.close()
+    }
+}
+
+/** This, or a copy in its place: an HDR page comes as RGBA_F16, and the recognizers expect 8-bit sRGB. */
+private fun Bitmap.asArgb(): Bitmap {
+    if (config == Bitmap.Config.ARGB_8888) return this
+    return try {
+        Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888, true, ColorSpace.get(ColorSpace.Named.SRGB))
+            .also { Canvas(it).drawBitmap(this, 0f, 0f, null) }
+    } finally {
+        recycle()
     }
 }

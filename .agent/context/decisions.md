@@ -87,6 +87,10 @@ a line makes ML Kit see half-words; without the filter afterwards, a padded regi
 would pull in neighbouring bubbles.
 **Don't:** Drop either half — they only work as a pair.
 
+**One band for a screen of a strip** (2026-12-25): a screen at 720 px wide is 1560 rows, and with 35% more above and below 2652, just over the
+2560 of a band. The second band began below the selection: ML Kit and the decoder ran twice for nothing. So where the
+padded region would be too high for one band and the selection is not, the padding above and below shrinks to what fits, but not under 48 px.
+
 ## What is off the selection is not read
 
 **What** (2026-12-23, `SelectionReach`): in the padding round a selection only those lines
@@ -614,6 +618,16 @@ It outlives the installation, and a debug and a release build can share it, so a
 id, which means something in one database only, would mark other pages as saved.
 **Don't:** keep the count in a preference: it would drift from the folder. Don't name
 the files by the overlay cache's key: that one has the chapter id, and may.
+
+## A page without its borders is read through the reader's decoder
+
+**What** (2026-12-25, `CroppedPageImage`): with "Crop borders" on, the paged reader's page is decoded for translation by the very class the
+image view shows it with (`Decoder(cropBorders = true)` of the SSIV library), and the boxes have a cache key of their own.
+**Why:** the view's coordinates are of the cropped image, and where it was cropped only that decoder knows. The whole page was read instead, so
+every box was off by the borders' width, and a selection read what stood beside the one meant.
+**A strip is never cropped:** nothing of Mihon's strip decoder looks at the setting (`ReaderPageImageView.isCropped`). With the setting off nothing
+is different.
+**Don't:** work the borders out ourselves; a pixel more or less puts every box off.
 
 ## Region coordinates are rescaled through `sourceWidth`
 
@@ -1306,6 +1320,9 @@ a translation finished meanwhile was stored but not shown until the page was lef
   box waits for both. Google takes 0.4 to 2.5 s, for one text as for eleven. Cached texts are handed
   over beside the requests (`TextTranslator.translateAll`): handed over before them, they
   held every request up until the colours were there.
+- **The ink the lines' boxes miss is looked for beside the first reader** (2026-12-25, `SideBySide.startApart`): it needs the boxes and
+  the grey, not what the lines say, and with the reader on the graphics chip the processor has nothing else to do. On a thread of its own
+  and not in the pool, over which it shares its own looks out: it would wait for itself. "ink" in the log is what is still waited for.
 - **A region read in one piece is decoded once,** for the recognizers and for the bubble search
   (`RegionPixels`), and its grey is made beside the reading: neither depends on the lines. A
   long strip is still decoded twice: a band cut out of a larger bitmap may not be to the last bit

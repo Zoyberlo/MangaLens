@@ -137,37 +137,12 @@ class PageTranslator(
     /**
      * Translates a user-selected region of a page. [region] is in the
      * coordinate space of the *displayed* source image, whose width is
-     * [regionSpaceWidth] — it may be downsampled relative to [imageBytes]
-     * (long strips decoded through Coil), so coordinates are rescaled.
-     * Returned block bounds are in displayed-source space via the returned
-     * [PageTranslation] dimensions.
+     * [regionSpaceWidth] — it may be downsampled relative to [page]
+     * (long strips decoded through Coil), so coordinates are rescaled, for a very large page into
+     * half as many pixels each way ([HalfPageImage]). Returned block bounds are in
+     * displayed-source space via the returned [PageTranslation] dimensions.
      *
-     * The classic readers' entry point: the raw image through
-     * [BitmapRegionPageImage].
-     */
-    suspend fun translateRegion(
-        imageBytes: ByteArray,
-        region: android.graphics.Rect,
-        regionSpaceWidth: Int,
-        trace: TraceRecorder? = null,
-        series: String? = null,
-        onShown: (suspend (PageTranslation) -> Unit)? = null,
-    ): RegionTranslateResult = BitmapRegionPageImage(imageBytes).use { image ->
-        translateRegion(
-            image,
-            region,
-            regionSpaceWidth,
-            trace = trace,
-            bubbles = true,
-            series = series,
-            onShown = onShown,
-        )
-    }
-
-    /**
-     * [translateRegion] on any [PageImage], whose full-image pixels the
-     * region is rescaled into, half as many each way for a very large one
-     * ([HalfPageImage]). [display] decides original-first: it applies
+     * [display] decides original-first: it applies
      * only to the overlay, so a caller that always shows the panel (the WebGPU
      * reader) passes [TranslateResultDisplay.PANEL] whatever the setting says.
      *
@@ -220,13 +195,17 @@ class PageTranslator(
 
         // OCR a padded area so a partial selection still catches the whole
         // text block; blocks are then filtered by the original selection.
-        val padded = android.graphics.Rect(clamped).apply {
-            inset(
-                -(clamped.width() * REGION_PADDING).toInt().coerceAtLeast(MIN_REGION_PADDING_PX),
-                -(clamped.height() * REGION_PADDING).toInt().coerceAtLeast(MIN_REGION_PADDING_PX),
-            )
+        val beside = (clamped.width() * REGION_PADDING).toInt().coerceAtLeast(MIN_REGION_PADDING_PX)
+        val usual = (clamped.height() * REGION_PADDING).toInt().coerceAtLeast(MIN_REGION_PADDING_PX)
+        fun padded(above: Int) = android.graphics.Rect(clamped).apply {
+            inset(-beside, -above)
+            intersect(imageRect)
         }
-        padded.intersect(imageRect)
+        // A screen of a strip fits in one band, and with all of this a second one began past the selection:
+        // read for nothing, and everything decoded twice for it
+        val most = (MAX_OCR_DIMENSION - clamped.height()) / 2
+        val padded = padded(usual).takeIf { it.height() <= MAX_OCR_DIMENSION || most < MIN_REGION_PADDING_PX }
+            ?: padded(most)
 
         // A tall selection used to be downsampled to fit the recognizer's
         // input, which shrank the lettering and lost the smaller lines — so
@@ -665,12 +644,9 @@ class PageTranslator(
      * taps retry on a block the cheap recognizer garbled.
      *
      * The crop is decoded at the original resolution and sent as it is,
-     * without the enlargement the automatic pass gives small regions.
+     * without the enlargement the automatic pass gives small regions. [block] is in
+     * the pixels the page was read in.
      */
-    suspend fun retryBlockWithCloud(imageBytes: ByteArray, block: TranslatedBlock): CloudRetryResult =
-        BitmapRegionPageImage(imageBytes).use { retryBlockWithCloud(it, block) }
-
-    /** [retryBlockWithCloud] on any [PageImage]; [block] is in the pixels the page was read in. */
     suspend fun retryBlockWithCloud(image: PageImage, block: TranslatedBlock): CloudRetryResult {
         val from = translationPreferences.autoTranslateSourceLanguage.get()
         val to = translationPreferences.autoTranslateTargetLanguage.get()

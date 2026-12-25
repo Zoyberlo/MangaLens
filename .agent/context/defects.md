@@ -75,6 +75,9 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
     settings search;
   - the update check in About and in More, and the update itself;
   - an upgrade from a 1.0.x install keeps its downloads (`Mihon021Migration`).
+- **Checked on the MI 9** (2026-12-25), right in paged and in long strip but for what is named: selection by hand, zoomed too; full-page translate;
+  boxes through zoom and pan and after leaving the page; the panel, a word's variants, the editor with the keyboard up, the panel gone on a page
+  turn; "Crop borders" (DEF-44); Settings → Translation and → Text recognition. Found: DEF-44, DEF-45.
 - **Files a fix would touch:** whatever the check finds.
 - **Status:** open.
 
@@ -783,6 +786,25 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   finder, "What is off the selection is not read", "60 blocks a selection".
 - **Left:** Korean lettering in a row, which ML Kit itself reads as "OF OF".
 - **Status:** fixed, awaiting owner review.
+
+### DEF-44 — With "Crop borders" on, every box is off by the borders' width (2026-12-25)
+
+- **What:** the paged reader with "Crop borders" on: the boxes lie to the left of and above their bubbles by what was cropped, and
+  a selection reads what stands beside the one meant.
+- **Evidence:** the MI 9, *wja09* p16, before and after with the setting on and off.
+- **Fix:** `CroppedPageImage`: the page is read through the image view's own decoder (`decisions.md`, "A page without its borders").
+- **Status:** fixed (2026-12-25), awaiting owner review.
+
+### DEF-45 — A zoomed page can't be panned from a translated bubble (2026-12-25)
+
+- **What:** in the paged reader a drag that begins on a translated bubble or box does not move a zoomed page; beside it it does.
+  Pinching with a finger on one is likely the same (not tried). Turning the page from one works, and so does scrolling a strip.
+- **Evidence:** the MI 9, *World God* p2 zoomed by a double tap.
+- **Where it goes wrong:** `TranslationOverlayView.onTouchEvent` takes the touch when it goes down on a block, to select it by a tap, and
+  the image view behind never sees the rest.
+- **What a fix would be:** once the finger has moved past the touch slop, give the image view the down event and all that follows. It touches
+  zoom and pan: ask first, together with DEF-20.
+- **Status:** open.
 
 ### DEF-35 — Texts side by side are mixed, sentences are cut in two (2026-12-23)
 

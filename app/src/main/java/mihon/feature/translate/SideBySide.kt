@@ -3,6 +3,7 @@ package mihon.feature.translate
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Future
+import java.util.concurrent.FutureTask
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -33,6 +34,13 @@ internal object SideBySide {
 
     /** Begins [work] on one of the threads, to be waited for with [wait]. */
     fun <R> start(work: () -> R): Future<R> = pool.submit(Callable { work() })
+
+    /**
+     * Begins [work] on a thread of its own, to be waited for with [wait]: for what is itself
+     * shared out with [map] while others wait for this one's end.
+     */
+    fun <R> startApart(work: () -> R): Future<R> =
+        FutureTask { work() }.also { Thread(it, "translate-apart").apply { isDaemon = true }.start() }
 
     fun <R> wait(result: Future<R>): R = try {
         result.get()

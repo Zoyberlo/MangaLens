@@ -61,9 +61,18 @@ class PageTranslationBinder(
             return activity().viewModel.manga?.let { SavedPageNames.page(it, page.chapter.chapter, page.index, half()) }
         }
 
-    /** The page for the overlay cache. The halves of a double page have one index, and each its own boxes. */
+    /**
+     * The page for the overlay cache. The halves of a double page have one index, and each its own boxes;
+     * without its borders ("Crop borders") a page has all of them elsewhere.
+     */
     private fun pageKey(): String? =
-        page()?.let { "${it.chapter.chapter.id}:${it.index}${half()?.mark.orEmpty()}" }
+        page()?.let {
+            "${it.chapter.chapter.id}:${it.index}${half()?.mark.orEmpty()}${if (view.isCropped) "c" else ""}"
+        }
+
+    /** [bytes] as the page is shown, in whose pixels the view's coordinates are. */
+    private fun imageOf(bytes: ByteArray, isCropped: Boolean): PageImage =
+        if (isCropped) CroppedPageImage(view.context, bytes) else BitmapRegionPageImage(bytes)
 
     /** The page as recognition reads it, or null when it has not loaded. */
     suspend fun image(): ByteArray? = pageBytes()
@@ -126,6 +135,7 @@ class PageTranslationBinder(
         val where = describePlace()
         val savedPage = savedPage
         val series = page()?.chapter?.chapter?.mangaId?.toString()
+        val isCropped = view.isCropped
         // Always: the reader's save button may want it later
         val recorder = TraceRecorder(key, where)
         // Dev builds only: the regression fixture and the debug view
@@ -161,7 +171,17 @@ class PageTranslationBinder(
                         }
                     }
                 }
-                pageTranslator.translateRegion(bytes, region, sourceWidth, recorder, series, onShown)
+                imageOf(bytes, isCropped).use { image ->
+                    pageTranslator.translateRegion(
+                        image,
+                        region,
+                        sourceWidth,
+                        trace = recorder,
+                        bubbles = true,
+                        series = series,
+                        onShown = onShown,
+                    )
+                }
             } catch (e: Exception) {
                 logcat(LogPriority.WARN, e)
                 RegionTranslateResult.Failed
@@ -237,6 +257,7 @@ class PageTranslationBinder(
     /** Reads one block again with the paid cloud recognizer, on request. */
     private fun cloudRetryBlock(block: TranslatedBlock) {
         val key = pageKey() ?: return
+        val isCropped = view.isCropped
         view.setTranslationBusyBlock(block)
         scope.launch(Dispatchers.IO) {
             val result = try {
@@ -244,7 +265,7 @@ class PageTranslationBinder(
                 if (bytes == null) {
                     CloudRetryResult.Failed
                 } else {
-                    pageTranslator.retryBlockWithCloud(bytes, block)
+                    imageOf(bytes, isCropped).use { pageTranslator.retryBlockWithCloud(it, block) }
                 }
             } catch (e: Exception) {
                 logcat(LogPriority.WARN, e)

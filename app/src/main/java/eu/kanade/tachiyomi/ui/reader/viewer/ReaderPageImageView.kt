@@ -148,6 +148,9 @@ open class ReaderPageImageView @JvmOverloads constructor(
      */
     fun sourceWidth(): Int? = PageCoordinates.of(pageView)?.sourceWidth
 
+    /** Whether the image is shown without its borders. A strip keeps them, whatever the setting says. */
+    val isCropped: Boolean get() = pageView is SubsamplingScaleImageView && config?.cropBorders == true
+
     /**
      * Shows (or clears, when null) the auto-translate overlay for this page.
      */

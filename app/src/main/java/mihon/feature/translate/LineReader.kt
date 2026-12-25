@@ -131,12 +131,15 @@ class LineReader(
                     ?: OcrLayout.lineCrop(line.box, page.width, page.height)?.let(line::withinOwn)?.let(page::crop)
             }
         }
+        // It needs the boxes and not what they say, and the first recognizer is on the graphics chip meanwhile
+        val search = SideBySide.startApart {
+            MissedInk(grey).let { ink -> ink to ink.find(lines.map { it.box }).widened }
+        }
         val firsts = timed("first reader") {
             val read = first(crops.filterNotNull()).iterator()
             crops.map { crop -> crop?.let { read.next() } }
         }
-        val ink = MissedInk(grey)
-        val widened = timed("ink") { ink.find(lines.map { it.box }).widened }
+        val (ink, widened) = timed("ink") { SideBySide.wait(search) }
         fun read(index: Int, second: LineScores?): ReadLine {
             // Letters the box cuts off but the crop reached were read already: the box takes them in,
             // or the bubble search takes them for ink and draws the shape round them
