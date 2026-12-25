@@ -77,8 +77,8 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
   - an upgrade from a 1.0.x install keeps its downloads (`Mihon021Migration`).
 - **Checked on the MI 9** (2026-12-25, debug build), right but for the defects named:
   - selection by hand, at home zoom and zoomed in; full-page translate; paged and long strip;
-  - boxes through zoom and pan, after leaving the page and coming back, and when it was left before they were ready (DEF-45: a zoomed page can't
-    be dragged by a bubble; DEF-20: a tap on one in a side zone turns the page);
+  - boxes through zoom and pan, after leaving the page and coming back, and when it was left before they were ready (DEF-45: a zoomed page couldn't
+    be dragged by a bubble; DEF-20: a tap on one in a side zone turned the page; both mended since);
   - "Crop borders" (DEF-44, mended); a paged series shown as a long strip, three pages on one screen;
   - the panel, a word's variants, the editor above the keyboard, the panel gone on a page turn; original first, "+" on one block, ✕;
   - left to right, right to left and vertical: swipes, and tap zones in the first two; the page's own menu by a long press; the end of a chapter in a strip;
@@ -525,9 +525,12 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   zones Disabled the same tap selects.
 - **Where it goes wrong:** `Pager.dispatchTouchEvent` (upstream) hands every
   event to its gesture detector, also one the overlay consumed.
-- **Files a fix would touch:** `Pager.kt` (upstream: skip the detector for a
-  touch the overlay took) and the overlay. It touches page turning: ask first.
-- **Status:** open.
+- **Mended** (2026-12-25, the owner's yes): the overlay keeps when the tap it took went down, and `PagerViewer`'s tap listener asks
+  it. See `decisions.md`, "The overlay declines touches it does not use". A long strip never had it: its list's detector
+  does not see a touch a block took.
+- **Seen on the MI 9:** right to left, left to right, vertical and long strip; blocks in both side zones and the middle, a word,
+  the ✕ and the pencil. Beside the blocks everything as before.
+- **Status:** fixed, awaiting owner review.
 
 ### DEF-23 — A finished translation sometimes does not show until a touch (2026-12-22)
 
@@ -817,9 +820,13 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 - **Evidence:** the MI 9, *World God* p2 zoomed by a double tap.
 - **Where it goes wrong:** `TranslationOverlayView.onTouchEvent` takes the touch when it goes down on a block, to select it by a tap, and
   the image view behind never sees the rest.
-- **What a fix would be:** once the finger has moved past the touch slop, give the image view the down event and all that follows. It touches
-  zoom and pan: ask first, together with DEF-20.
-- **Status:** open.
+- **Mended** (2026-12-25, the owner's yes): past the touch slop, or with a second finger, the page's view gets the whole touch from its
+  start (`TranslationOverlayView.handOver`). See `decisions.md`, "The overlay declines touches it does not use".
+- **Seen on the MI 9,** begun on a block: slow drags and flicks of 40 to 80 ms on a zoomed page, which stays; a swipe on from its edge,
+  which turns it; a pinch with the first and with the second finger on a block; swipes of a page that is not zoomed; a long press; in a
+  long strip scrolling, and moving it sideways zoomed.
+- **Not seen:** a pinch in the long strip. The tool that makes two fingers only scrolls there, beside a block too; nothing in that path changed.
+- **Status:** fixed, awaiting owner review.
 
 ### DEF-46 — No translation in the high quality renderer on the MI 9 (2026-12-25)
 

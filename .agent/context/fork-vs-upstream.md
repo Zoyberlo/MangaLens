@@ -145,9 +145,9 @@ conflict when syncing with upstream.
 | `ui/reader/setting/ReaderPreferences.kt` | the two tap-zone preferences (`navigationTapZoneWidth`, `navigationTapZoneHeight`); the translation preferences moved out to `mihon/feature/translate/TranslationPreferences.kt` |
 | `ui/reader/ReaderActivity.kt` | `translation.start()`, selection overlay, translate and save button wiring; `PageChanged` flash gated by `shouldFlashOnPageChange` |
 | `ui/reader/ReaderViewModel.kt` | webtoon auto-detection: `init` passes the manga through `switchedBySource`; `maybeAutoDetectWebtoon` waits for pages 1–5 and measures them; `WebtoonDetection` decides, `announceWebtoonSwitch` toasts |
-| `ui/reader/viewer/ReaderPageImageView.kt` | hosts the overlay; `viewToSourceRect`, `sourceWidth`, `isCropped`, `setTranslation` (mapping itself lives in `PageCoordinates`) |
+| `ui/reader/viewer/ReaderPageImageView.kt` | hosts the overlay; `viewToSourceRect`, `sourceWidth`, `isCropped`, `setTranslation` (mapping itself lives in `PageCoordinates`; in paged mode the overlay gets the image view for drags, and touches are not split), `isTapOnTranslation` |
 | `ui/reader/viewer/pager/PagerPageHolder.kt` | `translation`, its `PageTranslationBinder`; `isSplit`, set where the image is split |
-| `ui/reader/viewer/pager/PagerViewer.kt` | `currentPageHolder()` |
+| `ui/reader/viewer/pager/PagerViewer.kt` | `currentPageHolder()`; the tap listener returns when a block took the tap |
 | `ui/reader/viewer/webtoon/WebtoonPageHolder.kt` | `translation`, its `PageTranslationBinder` |
 | `ui/reader/viewer/webtoon/WebtoonViewer.kt` | `translateRegionAt` (routes a selection, or a frame to save, to the holders under it) |
 | `presentation/reader/appbars/ReaderAppBars.kt`, `ReaderBottomBar.kt` | translate, manual-translate and save buttons; which ones show |

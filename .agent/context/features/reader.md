@@ -114,6 +114,8 @@ full-resolution pixels for OCR (`processes`-free path via `BitmapRegionDecoder`)
 
 A View added on top of the page (like the fork's overlay) must return `false` from
 `onTouchEvent` for touches it does not consume, or it will swallow page navigation.
+The translation overlay gives a drag or a pinch that began on a block to the page's image view, and says which taps
+it took (`TranslationOverlayView.handOver`, `hasTakenTap`).
 
 ## Settings dialog
 

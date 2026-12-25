@@ -187,6 +187,21 @@ class TranslationOverlayView(context: Context) : View(context) {
 
     private var downTarget: TouchTarget? = null
 
+    /**
+     * The view the page is drawn in, behind this one. A touch that begins on a block and turns out to be a drag or a
+     * pinch is handed to it whole; without one (a strip, which pans and zooms as a list) it goes nowhere, as before.
+     */
+    var viewBehind: (() -> View?)? = null
+
+    /** The start of a touch on a block, kept until it is known whose it is. */
+    private var downEvent: MotionEvent? = null
+
+    /** The rest of this touch belongs to [viewBehind]. */
+    private var isHandedOver = false
+
+    /** When the last tap that a block or a button of it took went down. */
+    private var takenTapDownTime = -1L
+
     private val density = context.resources.displayMetrics.density
     private val touchSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop
 
@@ -936,10 +951,47 @@ class TranslationOverlayView(context: Context) : View(context) {
     private var downX = 0f
     private var downY = 0f
 
+    /** Whether the tap that [event] is of was taken here, so that it does nothing else on the page. */
+    fun hasTakenTap(event: MotionEvent): Boolean = event.downTime == takenTapDownTime
+
+    /** Gives the touch to the page from its start on, [event] being the one that showed it is no tap. */
+    private fun handOver(event: MotionEvent) {
+        val down = downEvent ?: return
+        downTarget = null
+        isHandedOver = true
+        // From here on the page's view says itself whether the pager may take the touch
+        if (viewBehind != null) parent?.requestDisallowInterceptTouchEvent(false)
+        passBehind(down)
+        passBehind(event)
+    }
+
+    private fun passBehind(event: MotionEvent) {
+        val view = viewBehind?.invoke() ?: return
+        val moved = MotionEvent.obtain(event)
+        moved.offsetLocation((left - view.left).toFloat(), (top - view.top).toFloat())
+        view.dispatchTouchEvent(moved)
+        moved.recycle()
+    }
+
+    private fun forgetTouch() {
+        downTarget = null
+        downEvent?.recycle()
+        downEvent = null
+        isHandedOver = false
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (isHandedOver && event.actionMasked != MotionEvent.ACTION_DOWN) {
+            passBehind(event)
+            if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                forgetTouch()
+            }
+            return true
+        }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                forgetTouch()
                 val target = hitTest(event.x, event.y)
                 if (target == null) {
                     // Deselect and let the page handle this touch
@@ -951,14 +1003,27 @@ class TranslationOverlayView(context: Context) : View(context) {
                     return false
                 }
                 downTarget = target
+                downEvent = MotionEvent.obtain(event)
                 downX = event.x
                 downY = event.y
+                // As the page's view does on a touch of its own: a quick drag would be the pager's before this view
+                // has seen it move, and turn a zoomed page
+                if (viewBehind != null) parent?.requestDisallowInterceptTouchEvent(true)
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (downTarget != null && hypot(event.x - downX, event.y - downY) > touchSlop) handOver(event)
+                return true
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                handOver(event)
                 return true
             }
             MotionEvent.ACTION_UP -> {
                 val target = downTarget ?: return false
-                downTarget = null
+                forgetTouch()
                 if (hypot(event.x - downX, event.y - downY) > touchSlop) return true
+                takenTapDownTime = event.downTime
                 if (hitTest(event.x, event.y) != target) return true
                 when (target) {
                     is TouchTarget.CloseButton -> {
@@ -999,7 +1064,7 @@ class TranslationOverlayView(context: Context) : View(context) {
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
-                downTarget = null
+                forgetTouch()
                 return false
             }
         }

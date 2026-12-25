@@ -170,12 +170,20 @@ open class ReaderPageImageView @JvmOverloads constructor(
             it.cloudRetryAvailable = translationCloudRetryAvailable
             it.onPhraseSelected = { phrase -> onTranslationPhraseSelected?.invoke(phrase) }
             it.onBlocksChanged = { blocks -> onTranslationBlocksChanged?.invoke(blocks) }
+            if (!isWebtoon) {
+                it.viewBehind = { pageView }
+                // Both fingers of a pinch to one view, also when the second one comes down on a block
+                isMotionEventSplittingEnabled = false
+            }
             translationOverlay = it
             addView(it, MATCH_PARENT, MATCH_PARENT)
         }
         overlay.bringToFront()
         overlay.setTranslation(translation)
     }
+
+    /** Whether a translated block took the tap that [event] is of. */
+    fun isTapOnTranslation(event: MotionEvent): Boolean = translationOverlay?.hasTakenTap(event) == true
 
     @CallSuper
     open fun onImageLoadError(error: Throwable?) {

@@ -737,6 +737,15 @@ useless for per-page geometry.
 **What:** `onTouchEvent` returns `false` when the down event misses every box.
 **Why:** The overlay covers the whole page. Consuming all touches would break page
 turns, zoom and the menu toggle.
+**A drag is always the page's, a tap on a block only the block's** (2026-12-25, the owner's yes to DEF-20 and DEF-45):
+- A finger down on a block is kept (`downEvent`). Past the touch slop, or with a second finger, `viewBehind`, the page's image view,
+  gets the touch whole, from that DOWN on. Paged mode only: a strip pans and zooms as a list, which takes the touch over by itself.
+- At the DOWN the overlay forbids the pager to take the touch, as the image view does on one of its own: a quick flick would else
+  turn a zoomed page before anyone has seen it move.
+- `isMotionEventSplittingEnabled` is off on a page with an overlay: Android would give a second finger that comes down on a block to the
+  overlay as a touch of its own, and the image view would see one finger.
+- The pager's detector sees every touch, also a taken one, and confirms a tap 0.3 s later with the same `downTime`: `hasTakenTap`
+  compares that. So `Pager.kt` stays upstream's, and the long press and the double tap with it.
 **Don't:** Return `true` unconditionally, and do not make the view `clickable`.
 
 ## A box covers only its text, and the text shrinks to fit
