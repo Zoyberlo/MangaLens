@@ -97,12 +97,15 @@ Upstream call-outs are listed in `context/fork-vs-upstream.md`.
    Google in **one request** (`GoogleBatch`: joined with a newline, at most 1500
    characters or 8000 URL-encoded bytes a request). A block Google does not
    settle, and every block of the other providers, is translated on its own,
-   4 at a time (`Semaphore`). Each block is reported the moment it is final.
+   4 at a time (`Semaphore`). Each block is reported the moment it is final, tidied
+   (`AnswerText`), and written to the disk only after that. With Auto and a Gemini key the
+   page goes to Gemini at the same time (see "Gemini" below). The way to Google is opened as the
+   page's reading begins (`TextTranslator.connect`).
 9. **Draw** — `ReaderPageImageView.setTranslation()` attaches/updates a
    `TranslationOverlayView`, invalidated on every scale/center change. In
    overlay display the binder draws the boxes ready so far each time another
-   block is final (`PageTranslator.previewOverlay`), checking first that the
-   holder still shows that page; the overlay cache gets only the final set. The
+   block is final (`PageTranslator.previewOverlay`), on whichever holder shows that page
+   by then (`PageTranslationBinder.showOn`), a new one too; the overlay cache gets only the final set. The
    panel and original-first mode show once, at the end. The INFO line gives the
    time to the first box and the total: `Translate area: 10 blocks, …, first box
    1838 ms, 1930 ms`.
@@ -177,6 +180,30 @@ than `gtx` (`Google answered through client=at`).
 An answer with no letters for a source with letters is no translation from any
 provider, the one the user chose included: MyMemory answered "." for the sound
 effect `THE'`, and the page got a box with a dot.
+
+**Answers are tidied** (`AnswerText.tidy`, cached ones too): Google sends everyday phrases back in small
+letters and without their mark ("What's going on?" as "що відбувається"), and cries not at all ("Kyaa!!").
+They get the capital, the end mark and the first sentence's mark of the source, and cries that came back in Latin letters
+are written in Ukrainian ones. A text that is nothing but sounds of the list never goes to a provider when the
+target is Ukrainian: `sounds_uk.txt` has them (`EnglishLexicon.soundsIn`); "Pant..." came back as trousers.
+
+### Gemini (`GeminiTranslator`)
+
+With Auto and a key (`pref_gemini_api_key`, the one recognition uses too) a page's texts go to Gemini as well, all in
+one request to the Interactions API, in reading order (`ReadingOrder`), each with its place on the page, with the names and last
+twenty texts of the series (`SeriesMemory`, in memory only; the series' id is sent nowhere). So names stay the same, people speak in their
+own gender, and a sentence cut between bubbles makes sense.
+
+- **Google is asked at the same time** (`askBeside`). Its answers are held until Gemini has answered or 3 s are over
+  (`GEMINI_WAIT_MS`); a text Gemini has is shown in its words, any other in Google's. Whatever goes wrong is only the log's to know.
+- **The model** is the newest Flash-Lite the key may call (`GeminiModels.forTranslation`), told to think as little as it can; dev builds can
+  name another in the settings.
+- **After a refusal it rests** (`restAfter`): a minute for "too many", until midnight Pacific time for a spent day, until the key
+  changes for a wrong key or a country without the free tier. A page it refuses for its content costs only that page.
+- **The answer** has to have one item for each number asked (`GeminiPage.read`); an echo, an essay or one without letters is left to Google.
+- Its answers have cache entries of their own (`gemini:from:to:text`): with a key, a text only Google has translated is asked again.
+- `store` is off, so Google keeps no copy of the request; on the free tier it may still use the texts, and the dialog says so.
+- The key is entered in Settings → Translation → "Better translation" (`GeminiKeyDialog`) and tried at once on one word.
 
 ## Text normalization (quality-critical)
 
@@ -526,10 +553,10 @@ Two layers in `TextTranslator`: an in-memory LRU (1000 entries) and a 4 MB
 `DiskLruCache` in `cacheDir/translations` (key = SHA-1 of `from:to:text`, the
 text as sent, case included). The disk
 layer makes re-reading a chapter instant and offline. Region OCR itself is not
-cached — only text→translation pairs. An answer with no letters is never stored,
-and one stored before that rule (the "." for `THE'`) counts as a miss and is
-overwritten by the next real answer (log: `Ignored cached '…' for '…': no
-letters`).
+cached — only text→translation pairs, as the provider worded them: `AnswerText` goes over them each time.
+Never stored: an answer with no letters, and a sentence handed back as it was, or the bubble would stay English
+long after the provider works again. Stored before those rules, they count as a miss (log: `Ignored cached '…'
+for '…'`). What Lingva or MyMemory gave under Auto stays in memory only, until Google answers again.
 
 ## Text editor and manual input
 
@@ -828,8 +855,8 @@ counted against the user.
 
 Everything lives in `TranslationPreferences` (moved out of upstream's
 `ReaderPreferences` with its keys unchanged) and is edited from **Settings → Translation**
-(`SettingsTranslationScreen`), a top-level entry, with engines and keys one
-level deeper under **Text recognition**. The reader's own Translation dialog tab
+(`SettingsTranslationScreen`), a top-level entry: languages, "Better translation" with the Gemini key, display, and
+"Advanced" with the service, DeepL, the limits and, one level deeper, engines and keys under **Text recognition**. The reader's own Translation dialog tab
 (`TranslationSettingsPage`) keeps only what is worth changing mid-chapter:
 language pair, provider, display mode, font. Limit sliders show live usage in their
 subtitle once the matching key is set. See
@@ -839,8 +866,7 @@ subtitle once the matching key is set. See
 
 `ReaderActivity.onCreate` calls `ReaderTranslationController.start()`, which runs
 `PageTranslator.warmUp()` on IO: it loads the ML Kit
-model for the current source language and fires a throwaway translation (which also
-probes/backs off dead Lingva instances). Without it the first translation costs
-10–20s.
+model for the current source language and finds out which Gemini model the key may call. Without it the first
+translation costs 10–20s.
 The graphics chip's models are loaded then only for someone who translated a page in the last two weeks
 (`ChipModels.warmUp`), else as the first page's reading starts; until they are there the processor reads.

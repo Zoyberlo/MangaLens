@@ -285,10 +285,21 @@ class OcrTextTest {
         }
 
         @Test
-        fun `leaves very short shouts alone`() {
-            // Under four letters there is not enough evidence of shouting, and
-            // sound effects should keep their shape
-            RegressionSet.asSent("NO!") shouldBe "NO!"
+        fun `lowers a short shout only when it is a word`() {
+            RegressionSet.asSent("NO!") shouldBe "No!"
+            RegressionSet.asSent("...BUT,") shouldBe "...But,"
+            RegressionSet.asSent("I'LL") shouldBe "I'll"
+            RegressionSet.asSent("HMM...") shouldBe "Hmm..."
+            // A sound keeps its shape, and a thing its name
+            RegressionSet.asSent("VSH") shouldBe "VSH"
+            RegressionSet.asSent("TV?") shouldBe "TV?"
+            RegressionSet.asSent("I!") shouldBe "I!"
+        }
+
+        @Test
+        fun `drops a tilde inside a word`() {
+            RegressionSet.asSent("SHIBUKI-KU~N!") shouldBe "Shibuki-kun!"
+            RegressionSet.asSent("HEY~") shouldBe "Hey~"
         }
 
         @Test

@@ -20,6 +20,41 @@ class SoundWords(list: () -> Set<String> = { emptySet() }) {
         return LAUGHTER.matches(said.joinToString("")) || (said.distinct().size <= MAX_WORDS && said.all(::isSound))
     }
 
+    /**
+     * [text], nothing but listed sounds, with each as [names] has it, in the letters' size and with the marks it
+     * has: "PANT... PANT" as "ХЕКАЄ... ХЕКАЄ". Null when one is not among them.
+     */
+    fun named(text: String, names: Map<String, String>): String? {
+        if (!areAll(text.replace(SOUND_NOTE, ""))) return null
+        var isWhole = true
+        val named = SOUND.replace(text) { match ->
+            if (match.range.first == 0 && SOUND_NOTE.containsMatchIn(text)) return@replace match.value
+            val word = lettersOf(match.value.lowercase())
+            val name = (listOf(word) + formsOf(word) + undrawn(word)).firstNotNullOfOrNull(names::get)
+            if (name == null) isWhole = false
+            when {
+                name == null -> match.value
+                match.value.all { it.isUpperCase() || !it.isLetter() } -> name.uppercase()
+                match.value[0].isUpperCase() -> name.replaceFirstChar(Char::uppercaseChar)
+                else -> name
+            }
+        }
+        return named.takeIf { isWhole }
+    }
+
+    private fun undrawn(word: String): List<String> = listOf("$1", "$1$1").map { word.replace(THRICE, it) } +
+        listOfNotNull(REPEATED.matchEntire(word)?.groupValues?.get(1))
+
+    /** What [word] may be a form of: "RATTLING" of "rattl" and "rattle", "SLAMMED" of "slamm" and "slam". */
+    private fun formsOf(word: String): List<String> = ENDINGS.flatMap { ending ->
+        val stem = word.removeSuffix(ending)
+        when {
+            stem.length == word.length || stem.length < 2 -> emptyList()
+            stem.last() == stem[stem.length - 2] -> listOf(stem, stem + "e", stem.dropLast(1))
+            else -> listOf(stem, stem + "e")
+        }
+    }
+
     private fun lettersOf(word: String) = word.filter(Char::isLetterOrDigit)
 
     private fun isSound(word: String): Boolean =
@@ -33,23 +68,18 @@ class SoundWords(list: () -> Set<String> = { emptySet() }) {
             isListed(word.replace(THRICE, "$1")) || isListed(word.replace(THRICE, "$1$1"))
 
     /** Whether the list has [word], or what it is a form of: "RATTLING", "GLANCES", "SLAMMED". */
-    private fun isListed(word: String): Boolean = word in words || ENDINGS.any { ending ->
-        val stem = word.removeSuffix(ending)
-        stem.length < word.length && stem.length > 1 &&
-            (
-                stem in words || stem + "e" in words || (
-                    stem.last() == stem[stem.length - 2] && stem.dropLast(
-                        1,
-                    ) in words
-                    )
-                )
-    }
+    private fun isListed(word: String): Boolean = word in words || formsOf(word).any(words::contains)
 
     companion object {
         /** One word a line, for the most part from the pages the rules were tried on. */
         const val ASSET = "sound_words.txt"
 
+        /** The Ukrainian word for each: "word, a tab, its name" a line. */
+        const val UKRAINIAN_ASSET = "sounds_uk.txt"
+
         private const val MAX_WORDS = 2
+        private val SOUND = Regex("""\p{L}+(-\p{L}+)*""")
+        private val SOUND_NOTE = EnglishText.SOUND_NOTE
 
         /** A "y" says no more than a vowel does whether a word can be spoken: "WHYYY". */
         private const val VOWELS = "aeiouy"

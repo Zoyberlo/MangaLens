@@ -13,7 +13,7 @@ Modifications made in this fork (per Apache License 2.0, Section 4b)
 
 Added:
   * On-device translation of manga pages: ML Kit text recognition, translation
-    backends (Google, DeepL, Lingva, MyMemory), an overlay that draws results
+    backends (Google, Gemini, DeepL, Lingva, MyMemory), an overlay that draws results
     pinned to the page in a comic font, a rubber-band area selector, and a
     word/phrase lookup panel. Source: app/src/main/java/mihon/feature/translate/
   * Migration helper that detects other Mihon-family apps and imports their

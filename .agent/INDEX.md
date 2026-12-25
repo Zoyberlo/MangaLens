@@ -95,6 +95,8 @@ more than a line.
 - Providers: the Auto chain (Google → Lingva → MyMemory), DeepL, dead-instance backoff — `TextTranslator.kt`
 - Google's HTTP 429: a refusing `client=` rests 10 min, the request goes to the next client — `GoogleClients.kt`, `TextTranslator.kt` (`googleGet`)
 - Translations cached in memory and on disk — `TextTranslator.kt`
+- A page as a whole through Gemini on the user's key, beside Google — `GeminiTranslator.kt`, `GeminiPage.kt`, `GeminiModels.kt`, `SeriesMemory.kt`, `ReadingOrder.kt`, `AskBeside.kt`, `GeminiKeyDialog.kt`
+- Answers get the capital, the marks and the cries they lack; sounds alone from a list — `AnswerText.kt`, `EnglishLexicon.kt` (`soundsIn`), `assets/sounds_uk.txt`
 - Monthly limits and warnings for paid services — `TranslationQuota.kt`, `ReaderTranslationController.kt` (`quotaMessage`)
 
 ### Translation: showing results

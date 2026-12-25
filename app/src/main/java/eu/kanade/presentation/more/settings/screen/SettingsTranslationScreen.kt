@@ -51,8 +51,9 @@ object SettingsTranslationScreen : SearchableSettings {
         val translationPreferences = remember { Injekt.get<Context>().translationGraph.translationPreferences }
         return listOfNotNull(
             getLanguageGroup(translationPreferences),
-            getProviderGroup(translationPreferences),
+            getGeminiGroup(translationPreferences),
             getDisplayGroup(translationPreferences),
+            getProviderGroup(translationPreferences),
             if (BuildConfig.DEBUG) getDeveloperGroup(translationPreferences) else null,
         )
     }
@@ -77,6 +78,28 @@ object SettingsTranslationScreen : SearchableSettings {
         )
     }
 
+    /** The one thing that makes translations better than they come: everything else is under "Advanced". */
+    @Composable
+    private fun getGeminiGroup(translationPreferences: TranslationPreferences): Preference.PreferenceGroup {
+        val key by translationPreferences.geminiApiKey.collectAsState()
+        var isOpen by remember { mutableStateOf(false) }
+        if (isOpen) GeminiKeyDialog(onDismissRequest = { isOpen = false })
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.pref_category_better_translation),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(
+                        if (key.isBlank()) MR.strings.pref_gemini_add_key else MR.strings.pref_gemini_api_key,
+                    ),
+                    subtitle = stringResource(
+                        if (key.isBlank()) MR.strings.pref_gemini_add_key_summary else MR.strings.pref_gemini_in_use,
+                    ),
+                    onClick = { isOpen = true },
+                ),
+            ),
+        )
+    }
+
     @Composable
     private fun getProviderGroup(translationPreferences: TranslationPreferences): Preference.PreferenceGroup {
         val pageTranslator = remember { Injekt.get<Context>().translationGraph.pageTranslator }
@@ -91,7 +114,7 @@ object SettingsTranslationScreen : SearchableSettings {
         guide?.let { ApiKeyGuideDialog(guide = it, onDismissRequest = { guide = null }) }
 
         return Preference.PreferenceGroup(
-            title = stringResource(MR.strings.pref_category_translation_service),
+            title = stringResource(MR.strings.pref_category_advanced),
             preferenceItems = listOf(
                 Preference.PreferenceItem.ListPreference(
                     preference = translationPreferences.translationProvider,
@@ -195,6 +218,11 @@ object SettingsTranslationScreen : SearchableSettings {
                     preference = translationPreferences.showRecognitionDebugView,
                     title = stringResource(MR.strings.pref_translate_debug_view),
                     subtitle = stringResource(MR.strings.pref_translate_debug_view_summary),
+                ),
+                Preference.PreferenceItem.EditTextPreference(
+                    preference = translationPreferences.geminiTranslationModel,
+                    title = stringResource(MR.strings.pref_gemini_translation_model),
+                    subtitle = stringResource(MR.strings.pref_gemini_translation_model_summary),
                 ),
             ),
         )

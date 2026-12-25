@@ -58,7 +58,7 @@ upstream's):
   Translation tab
 - `reader/settings/ReaderBarActionsSetting.kt` — which bottom-bar buttons show
 - `more/settings/screen/SettingsTranslationScreen.kt`,
-  `SettingsRecognitionScreen.kt`, `ApiKeyGuideDialog.kt`,
+  `SettingsRecognitionScreen.kt`, `ApiKeyGuideDialog.kt`, `GeminiKeyDialog.kt`,
   `EngineReportDialog.kt` — Settings → Translation and → Text recognition
 - `more/onboarding/TranslationStep.kt` — the first-run language-pair step
 - `more/AppUpdateCheck.kt` — the update check shared by About and More

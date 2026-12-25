@@ -36,10 +36,12 @@ class EnglishText(private val isCommon: (String) -> Boolean) {
         val start = plain(first)
         val end = plain(second)
         return when {
-            end in HONORIFICS -> "$first-$second"
+            isHonorific(end) -> "$first-$second"
             isCommon(start + end) -> first + second
             // A stutter
             start.length == 1 && end.startsWith(start) -> "$first-$second"
+            // "MIEE- I TRIPPED", "Uwah- Are you alright?"
+            (isI(end) && start.length > 1) || (isWord(end) && CRIES.areAll(start)) -> "$first - $second"
             // Said and broken off, or two words that are one with their hyphen
             isWord(start) && isWord(end) -> if (stem(end) in SMALL_WORDS) "$first - $second" else "$first-$second"
             else -> first + second
@@ -62,6 +64,13 @@ class EnglishText(private val isCommon: (String) -> Boolean) {
                 if (isCapital[index] || isStutter) part.replaceFirstChar(Char::uppercaseChar) else part
             }.joinToString("-")
         }
+    }
+
+    /** Whether [text], of up to three letters, is a word in capitals, "BUT,", "I'LL", "HMM...", and no name for a thing, "TV". */
+    fun isShortShout(text: String): Boolean {
+        val words = text.split(' ').map { word -> word.trim { !it.isLetter() } }.filter { it.isNotEmpty() }
+        return words.isNotEmpty() && text.none { it.isLowerCase() || it.isDigit() } && text.count(Char::isLetter) > 1 &&
+            words.all { it !in ABBREVIATIONS && (isWord(plain(it)) || CRIES.areAll(it) || HUMMED.matches(it)) }
     }
 
     /**
@@ -108,6 +117,9 @@ class EnglishText(private val isCommon: (String) -> Boolean) {
         return last in BEFORE_ILL || (last.isNotEmpty() && isLast) || next in AFTER_ILL
     }
 
+    /** "san", and "san's" or "saaan" as well. */
+    private fun isHonorific(word: String) = word.removeSuffix("'s").replace(DRAWN_OUT, "$1") in HONORIFICS
+
     private fun isI(word: String) = plain(word) in FORMS_OF_I
 
     /**
@@ -150,6 +162,15 @@ class EnglishText(private val isCommon: (String) -> Boolean) {
             "san", "sama", "chan", "kun", "tan", "senpai", "sensei", "dono",
             "nim", "ssi", "hyung", "noona", "nuna", "oppa", "unnie",
         )
+
+        /** Short words in capitals that are said letter by letter, though the list may have them. */
+        private val ABBREVIATIONS =
+            setOf("OK", "TV", "ID", "PC", "AI", "US", "IT", "UK", "EU", "UN", "VR", "AC", "HP", "MP", "PE")
+        private val HUMMED = Regex("H+M+|MM+")
+        private val DRAWN_OUT = Regex("""(\p{L})\1{2,}""")
+
+        /** Knows only what a cry looks like. */
+        private val CRIES = SoundWords()
 
         /** What a sentence starts or goes on with after a dash, and no word is made of. */
         private val SMALL_WORDS = setOf(

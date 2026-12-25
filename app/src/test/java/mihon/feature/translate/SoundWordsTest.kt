@@ -1,6 +1,7 @@
 package mihon.feature.translate
 
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
 class SoundWordsTest {
@@ -37,5 +38,22 @@ class SoundWordsTest {
     @Test
     fun `a translator's note, a number and nothing at all are none`() {
         areSaid("SFX: DASH", "SFX:DSSSHH", "SFX, dash!", "BAM 2", "70000", "...", "")
+    }
+
+    @Test
+    fun `listed sounds have a name in Ukrainian`() {
+        val names = java.io.File("src/main/assets/${SoundWords.UKRAINIAN_ASSET}").readLines()
+            .associate { line -> line.split('\t').let { (word, name) -> word to name } }
+        val list = java.io.File("src/main/assets/${SoundWords.ASSET}").readLines().toSet()
+        names.keys shouldBe list
+        val all = SoundWords { list }
+        all.named("Pant...", names) shouldBe "Хекає..."
+        all.named("RATTLING, RATTLE!", names) shouldBe "ТОРОХ, ТОРОХ!"
+        all.named("KA-CHAK", names) shouldBe "КЛАЦ"
+        all.named("CREEEAK", names) shouldBe "СКРИП"
+        all.named("SFX: tremble, tremble", names) shouldBe "SFX: тремтить, тремтить"
+        // One nobody named, a cry, and what is no sound
+        all.named("KYAAA", names) shouldBe null
+        all.named("Turn around", names) shouldBe null
     }
 }

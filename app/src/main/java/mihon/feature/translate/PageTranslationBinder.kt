@@ -19,6 +19,8 @@ import mihon.feature.translate.saved.PageHalf
 import mihon.feature.translate.saved.SavedPageNames
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
+import java.util.Collections
+import java.util.WeakHashMap
 
 /**
  * Everything a reader page holder does for translation.
@@ -77,6 +79,7 @@ class PageTranslationBinder(
 
     /** Call from the holder's bind. */
     fun bind() = with(view) {
+        bound += this@PageTranslationBinder
         setTranslation(null)
         onTranslationBlocksChanged = { blocks ->
             pageKey()?.let { pageTranslator.replaceOverlay(it, blocks) }
@@ -93,7 +96,16 @@ class PageTranslationBinder(
      * another page, and a stale overlay would briefly draw over it.
      */
     fun recycle() {
+        bound -= this
         view.setTranslation(null)
+    }
+
+    /**
+     * Draws [translation] on whichever holder shows the page [key] now. That need not be this one: a strip hands
+     * its holders on to other pages, and a paged reader makes new ones while a translation is on its way.
+     */
+    private fun showOn(key: String, translation: PageTranslation) {
+        for (holder in bound.toList()) if (holder.pageKey() == key) holder.view.setTranslation(translation)
     }
 
     /** Call once the image is on screen, to restore what was translated earlier. */
@@ -113,6 +125,7 @@ class PageTranslationBinder(
         }
         val where = describePlace()
         val savedPage = savedPage
+        val series = page()?.chapter?.chapter?.mangaId?.toString()
         // Always: the reader's save button may want it later
         val recorder = TraceRecorder(key, where)
         // Dev builds only: the regression fixture and the debug view
@@ -143,14 +156,12 @@ class PageTranslationBinder(
                 } else {
                     { ready ->
                         withContext(Dispatchers.Main) {
-                            if (pageKey() == key) {
-                                if (firstBoxMs == null) firstBoxMs = System.currentTimeMillis() - started
-                                view.setTranslation(pageTranslator.previewOverlay(key, ready))
-                            }
+                            if (firstBoxMs == null) firstBoxMs = System.currentTimeMillis() - started
+                            showOn(key, pageTranslator.previewOverlay(key, ready))
                         }
                     }
                 }
-                pageTranslator.translateRegion(bytes, region, sourceWidth, trace = recorder, onShown = onShown)
+                pageTranslator.translateRegion(bytes, region, sourceWidth, recorder, series, onShown)
             } catch (e: Exception) {
                 logcat(LogPriority.WARN, e)
                 RegionTranslateResult.Failed
@@ -185,10 +196,8 @@ class PageTranslationBinder(
                 if (translationPreferences.translateResultDisplay.get() == TranslateResultDisplay.PANEL) {
                     activity.showTranslationResult(result.translation)
                 } else {
-                    // Stored for its page either way; drawn only while this
-                    // holder still shows that page, never on a recycled one
                     val merged = pageTranslator.storeOverlay(key, result.translation)
-                    if (pageKey() == key && debug == null) view.setTranslation(merged)
+                    if (debug == null) showOn(key, merged)
                 }
             }
             RegionTranslateResult.NoText -> activity.toast(MR.strings.translate_selection_no_text)
@@ -206,7 +215,7 @@ class PageTranslationBinder(
             val translated = pageTranslator.translateSingle(block.sourceText)
             withContext(Dispatchers.Main) {
                 if (translated != null) {
-                    pageTranslator.updateOverlayBlock(key, block, translated)?.let(view::setTranslation)
+                    pageTranslator.updateOverlayBlock(key, block, translated)?.let { showOn(key, it) }
                 } else {
                     activity().toast(MR.strings.translate_selection_failed)
                 }
@@ -221,7 +230,7 @@ class PageTranslationBinder(
     private fun editBlock(block: TranslatedBlock) {
         val key = pageKey() ?: return
         activity().openTextEditor(block.sourceText) { source, translation ->
-            pageTranslator.updateOverlayBlock(key, block, translation, source)?.let(view::setTranslation)
+            pageTranslator.updateOverlayBlock(key, block, translation, source)?.let { showOn(key, it) }
         }
     }
 
@@ -261,15 +270,19 @@ class PageTranslationBinder(
         when (result) {
             is CloudRetryResult.Success ->
                 pageTranslator.updateOverlayBlock(key, block, result.translation, result.sourceText)
-                    ?.let(view::setTranslation)
+                    ?.let { showOn(key, it) }
             is CloudRetryResult.RecognizedOnly -> {
                 pageTranslator.updateOverlayBlock(key, block, "", result.sourceText)
-                    ?.let(view::setTranslation)
+                    ?.let { showOn(key, it) }
                 activity.toast(MR.strings.translate_selection_failed)
             }
             CloudRetryResult.NoText -> activity.toast(MR.strings.translate_selection_no_text)
             CloudRetryResult.NotConfigured -> activity.toast(MR.strings.cloud_ocr_not_configured)
             CloudRetryResult.Failed -> activity.toast(MR.strings.translate_selection_failed)
         }
+    }
+    private companion object {
+        /** Those that show a page, or are about to; only touched on the main thread. Weakly: a paged holder is just let go. */
+        val bound: MutableSet<PageTranslationBinder> = Collections.newSetFromMap(WeakHashMap())
     }
 }

@@ -1266,6 +1266,35 @@ since about 2026-09. It answered this phone with 429 once on 2026-12-21 (a word
 lookup) and normally three minutes later. A Google failure logs its kind (`HTTP
 429`, `timeout`); switching clients or backing off on 429 waits for that data.
 
+## Gemini is asked beside Google, and Google's answer waits 3 s for it
+
+**What** (2026-12-25, `askBeside`, `TextTranslator.translateAll`): with Auto and the user's own key a page goes to both at once. What
+Gemini answers within 3 s is shown in its words, the rest in Google's, which by then is there.
+**Why:** the owner's design said 5 s and Google only after that (`deferred-work.md`, 2026-12-21); since then a page is to take 1.5 to
+2 s in all. Asked beside, a late or refused Gemini costs a page at most 2 s more than Google alone, and an answer in time
+nothing. Google's requests cost nothing.
+**Its cache entries are its own:** else every text Google translated before the key was added would keep Google's words.
+**The model is not the recognizer's choice:** reading a picture wants the best Flash, a page of texts the quickest, Flash-Lite, and as
+little thinking as it takes, for each second is waited for.
+**No live key was ever tried by an agent:** the owner enters theirs in the app, never in a chat. What the API answers is from
+its documentation of 2026-12-24 and from tests on made-up answers.
+**Don't:** show Google's answer first and change it when Gemini's comes: the text would jump under the reader's eyes.
+
+## A sentence handed back, or a stand-in's answer, is not kept
+
+**What** (2026-12-25, `TextTranslator.keep`): the disk gets what Google, or the provider the user chose, answered. An echo of more
+than one word is not stored at all, and what Lingva or MyMemory said under Auto only in memory.
+**Why:** both were stored for good. A bubble that all three handed back during an outage stayed English on every later visit, and
+one that MyMemory had put badly stayed bad long after Google was there again.
+
+## A translation is drawn on whichever holder shows its page
+
+**What** (2026-12-25, `PageTranslationBinder.showOn`): the binders that show a page are known (`bound`, held weakly, main thread only), and
+whatever comes back for a page is drawn on those that show that page now.
+**Why:** a holder is not the page's for good. A strip hands its holders on, so a single block translated or read again in the cloud
+while the reader scrolled was drawn over another page. A paged reader makes a new holder when one comes back to a page, and
+a translation finished meanwhile was stored but not shown until the page was left again.
+
 ## What does not wait for something is done beside it
 
 **What** (2026-12-24, `PageTranslator.translateRegion`):

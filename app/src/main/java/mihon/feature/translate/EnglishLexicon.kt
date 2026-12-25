@@ -6,6 +6,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * "Is this an English word?", answered offline.
@@ -42,8 +43,28 @@ class EnglishLexicon(private val context: Context) {
         emptySet()
     }
 
-    /** Reads the list through: a filter can't tell, and it is asked about one row in many pages. */
-    private fun startsCommonWord(part: String): Boolean = try {
+    /** A sound's Ukrainian name, by [SoundWords.UKRAINIAN_ASSET]. */
+    private val ukrainianSounds by lazy {
+        try {
+            context.assets.open(SoundWords.UKRAINIAN_ASSET).bufferedReader().useLines { lines ->
+                lines.map { it.split('\t') }.filter { it.size == 2 }.associate { (word, name) -> word to name }
+            }
+        } catch (e: Exception) {
+            logcat(LogPriority.WARN, e) { "Word list ${SoundWords.UKRAINIAN_ASSET} unavailable; sounds are asked for" }
+            emptyMap()
+        }
+    }
+
+    /** [text], when it is nothing but sounds, with their names in the language [to]; null when they are not known. */
+    fun soundsIn(to: String, text: String): String? =
+        if (to == "uk") costs.sounds.named(text, ukrainianSounds) else null
+
+    private val starts = ConcurrentHashMap<String, Boolean>()
+
+    /** Reads the list through, once for each [part]: a filter can't tell, and few rows of a page ask. */
+    private fun startsCommonWord(part: String): Boolean = starts.getOrPut(part) { isStartOfCommonWord(part) }
+
+    private fun isStartOfCommonWord(part: String): Boolean = try {
         context.assets.open(COMMON_ASSET).bufferedReader().useLines { startsWord(it, part) }
     } catch (e: Exception) {
         logcat(LogPriority.WARN, e) { "Word list $COMMON_ASSET unavailable" }

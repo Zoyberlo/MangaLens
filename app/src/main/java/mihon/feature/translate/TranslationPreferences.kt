@@ -105,6 +105,9 @@ class TranslationPreferences(
     // to new users" and no way to discover the replacement from inside the app.
     val geminiModel: Preference<String> = preferenceStore.getString("pref_gemini_model", "")
 
+    /** The model that translates; empty: the newest Flash-Lite the key may call ([GeminiModels]). */
+    val geminiTranslationModel: Preference<String> = preferenceStore.getString("pref_gemini_translation_model", "")
+
     val geminiMonthlyLimit: Preference<Int> = preferenceStore.getInt("pref_gemini_monthly_limit", 3000)
 
     val geminiUsageCount: Preference<Int> = preferenceStore.getInt("pref_gemini_usage_count", 0)

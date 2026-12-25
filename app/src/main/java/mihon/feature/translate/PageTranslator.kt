@@ -92,8 +92,8 @@ class PageTranslator(
     /**
      * Warms up the slow-to-start pieces of the pipeline so the first real
      * translation is fast: loads the ML Kit model for the configured source
-     * language and fires a throwaway translation (which also probes and
-     * backs off dead Lingva instances). Safe to call repeatedly.
+     * language and finds out which Gemini model there is, with a key for it.
+     * Safe to call repeatedly.
      */
     suspend fun warmUp() {
         val from = translationPreferences.autoTranslateSourceLanguage.get()
@@ -126,7 +126,7 @@ class PageTranslator(
 
         if (from.langCode != to) {
             try {
-                translator.translate("hello", from.langCode, to)
+                translator.prepare()
             } catch (e: Exception) {
                 logcat(LogPriority.WARN, e) { "Translator warm-up failed" }
             }
@@ -149,9 +149,18 @@ class PageTranslator(
         region: android.graphics.Rect,
         regionSpaceWidth: Int,
         trace: TraceRecorder? = null,
+        series: String? = null,
         onShown: (suspend (PageTranslation) -> Unit)? = null,
     ): RegionTranslateResult = BitmapRegionPageImage(imageBytes).use { image ->
-        translateRegion(image, region, regionSpaceWidth, trace = trace, bubbles = true, onShown = onShown)
+        translateRegion(
+            image,
+            region,
+            regionSpaceWidth,
+            trace = trace,
+            bubbles = true,
+            series = series,
+            onShown = onShown,
+        )
     }
 
     /**
@@ -173,6 +182,9 @@ class PageTranslator(
      * [bubbles] (the classic readers): find the speech bubble around each line
      * (`BubbleDetector`) to group the lines by and to draw in. Off for the
      * WebGPU reader, whose panel has no shapes to draw.
+     *
+     * [series]: any name for it, under which Gemini's last pages and names are remembered
+     * ([SeriesMemory]). It is sent nowhere.
      */
     suspend fun translateRegion(
         page: PageImage,
@@ -181,8 +193,10 @@ class PageTranslator(
         display: TranslateResultDisplay = translationPreferences.translateResultDisplay.get(),
         trace: TraceRecorder? = null,
         bubbles: Boolean = false,
+        series: String? = null,
         onShown: (suspend (PageTranslation) -> Unit)? = null,
     ): RegionTranslateResult {
+        translator.connect()
         if (regionSpaceWidth <= 0) return noText("the page has no measured width yet")
         val from = translationPreferences.autoTranslateSourceLanguage.get()
         val to = translationPreferences.autoTranslateTargetLanguage.get()
@@ -387,6 +401,14 @@ class PageTranslator(
                         placed,
                         recognizedLanguage,
                         to,
+                        TextTranslator.PagePlace(
+                            series,
+                            candidates.map { it.bounds.asTextBox() },
+                            imageWidth,
+                            imageHeight,
+                            // Strips are Korean and Chinese for the most part, pages Japanese
+                            rightToLeft = RegionReader.stripWidth(imageWidth, imageHeight) == null,
+                        ),
                         onFinal = { position, translation, dropped ->
                             trace?.updateCluster(keptClusters[position]) {
                                 it.copy(
@@ -868,6 +890,7 @@ class PageTranslator(
         placed: Deferred<List<RecognizedBlock>>,
         from: TranslationSourceLanguage,
         to: String,
+        place: TextTranslator.PagePlace,
         onFinal: (index: Int, translation: String?, dropped: String?) -> Unit = { _, _, _ -> },
         onReady: suspend (List<TranslatedBlock>) -> Unit,
     ): TranslatedBlocks {
@@ -877,7 +900,8 @@ class PageTranslator(
         val kept = arrayOfNulls<TranslatedBlock>(recognized.size)
         var translatedCount = 0
         val lock = Mutex()
-        translator.translateAll(recognized.map { it.text }, from.langCode, to, pageContext) { index, translation ->
+        val texts = recognized.map { it.text }
+        translator.translateAll(texts, from.langCode, to, pageContext, place) { index, translation ->
             if (translation == null) {
                 onFinal(index, null, null)
                 return@translateAll

@@ -15,6 +15,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -22,9 +23,14 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import logcat.LogPriority
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Response
 import tachiyomi.core.common.util.system.logcat
+import java.io.IOException
+import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -130,6 +136,16 @@ class TextTranslator(
         },
     )
 
+    private val gemini by lazy {
+        GeminiTranslator(
+            client = { client },
+            json = json,
+            key = { translationPreferences.geminiApiKey.get() },
+            chosenModel = { translationPreferences.geminiTranslationModel.get() },
+            log = { message -> logcat(LogPriority.INFO) { message } },
+        )
+    }
+
     /** [text] as every provider gets it, and as the caches know it. */
     private fun asSent(text: String) = OcrText.normalizeForTranslation(text, lexicon::isCommon)
 
@@ -141,11 +157,16 @@ class TextTranslator(
     suspend fun translate(text: String, from: String, to: String, context: String? = null): String? {
         val trimmed = asSent(text)
         if (trimmed.isEmpty() || from == to) return null
-        val key = cacheKey(trimmed, from, to)
-        cached(key, trimmed)?.let { return it }
+        soundsOf(trimmed, from, to)?.let { return it }
+        cached(cacheKey(trimmed, from, to), trimmed, to)?.let { return it }
         val provider = providerFor(trimmed)
-        return remember(key, trimmed, provider, from, to, translateWith(provider, trimmed, from, to, context))
+        val answer = translateWith(provider, trimmed, from, to, context)
+        return worded(trimmed, provider, from, to, answer).also { keep(trimmed, from, to, answer) }
     }
+
+    /** What the list of sounds has for [text], when that is nothing else: "Pant..." came back from Google as trousers. */
+    private fun soundsOf(text: String, from: String, to: String): String? =
+        if (from == TranslationSourceLanguage.ENGLISH.langCode) lexicon.soundsIn(to, text) else null
 
     /**
      * Translates a page's [texts], calling [onEach] with each one's index and
@@ -159,6 +180,10 @@ class TextTranslator(
      * answer has the wrong number of lines, and every text of the other
      * providers. Those run at most [MAX_PARALLEL_TEXTS] at a time.
      *
+     * With Auto and a Gemini key all this is done beside a request to Gemini, which
+     * gets the page as a whole ([place]) and [GEMINI_WAIT_MS]: a text it answers in
+     * that time is shown in its words, any other as above.
+     *
      * [onEach] may run on several threads at once, and once per index.
      */
     suspend fun translateAll(
@@ -166,6 +191,126 @@ class TextTranslator(
         from: String,
         to: String,
         context: String? = null,
+        place: PagePlace? = null,
+        onEach: suspend (index: Int, translation: String?) -> Unit,
+    ) {
+        val isGeminiWanted = translationPreferences.translationProvider.get() == TranslationProvider.AUTO &&
+            translationPreferences.geminiApiKey.get().isNotBlank() && from != to
+        if (!isGeminiWanted) return translateByProvider(texts, from, to, context, onEach)
+        val sent = texts.map(::asSent)
+        val known = sent.map { text ->
+            if (text.isEmpty()) return@map null
+            soundsOf(text, from, to) ?: cached(geminiKey(text, from, to), text, to)
+        }
+        val missing = (place?.order ?: texts.indices).filter { known[it] == null && sent[it].isNotEmpty() }
+        coroutineScope {
+            launch {
+                sent.forEachIndexed { index, text ->
+                    if (text.isEmpty() || known[index] != null) onEach(index, known[index])
+                }
+            }
+            if (missing.isEmpty()) return@coroutineScope
+            askBeside(
+                missing,
+                better = { viaGemini(missing, sent, from, to, place) },
+                others = { onEach ->
+                    translateByProvider(missing.map(texts::get), from, to, context) { position, translation ->
+                        onEach(missing[position], translation)
+                    }
+                },
+                onEach,
+            )
+        }
+    }
+
+    /**
+     * Where a page's texts stand: in which [boxes] on a page of [width] × [height], and of which [series], which
+     * is only a name for it in memory.
+     */
+    class PagePlace(
+        val series: String?,
+        val boxes: List<TextBox>,
+        private val width: Int,
+        private val height: Int,
+        val rightToLeft: Boolean,
+    ) {
+        /** Their indices as they are read. */
+        val order: List<Int> = ReadingOrder.of(boxes, rightToLeft)
+
+        /** [text], the one in box [index], with its place in percent. */
+        fun placed(index: Int, text: String): GeminiPage.Text {
+            val box = boxes[index]
+            return GeminiPage.Text(text, 50 * (box.left + box.right) / width, 50 * (box.top + box.bottom) / height)
+        }
+    }
+
+    /** What Gemini answers in time to the [missing] of [sent], by their index. */
+    private suspend fun viaGemini(
+        missing: List<Int>,
+        sent: List<String>,
+        from: String,
+        to: String,
+        place: PagePlace?,
+    ): Map<Int, String> {
+        if (missing.isEmpty() || !gemini.isReady) return emptyMap()
+        val started = System.nanoTime()
+        val language = Locale.forLanguageTag(to).getDisplayLanguage(Locale.ENGLISH)
+        val answers = withTimeoutOrNull(GEMINI_WAIT_MS) {
+            gemini.translate(
+                missing.map { place?.placed(it, sent[it]) ?: GeminiPage.Text(sent[it]) },
+                language,
+                place?.series?.let { "$it:$from:$to" },
+                place?.rightToLeft == true,
+            )
+        }
+        logcat(LogPriority.DEBUG) {
+            val answered = answers?.count { it != null } ?: 0
+            "Gemini translated $answered of ${missing.size} texts in ${(System.nanoTime() - started) / 1_000_000} ms"
+        }
+        return missing.indices.mapNotNull { position ->
+            val answer = answers?.get(position) ?: return@mapNotNull null
+            val text = sent[missing[position]]
+            logcat(LogPriority.DEBUG) { "Translated via Gemini: '$text' -> '$answer'" }
+            val key = geminiKey(text, from, to)
+            cache.put(key, answer)
+            diskPut(key, answer)
+            missing[position] to answer
+        }.toMap()
+    }
+
+    /** Looks for the Gemini model to ask, so that the first page need not wait for it. */
+    suspend fun prepare() = gemini.prepare()
+
+    /**
+     * Opens the way to Google while the page is still being read: the first request
+     * of a while has to look up the address and agree on a key first. Doesn't wait.
+     */
+    fun connect() {
+        val provider = translationPreferences.translationProvider.get()
+        if (provider != TranslationProvider.AUTO && provider != TranslationProvider.GOOGLE) return
+        val now = System.currentTimeMillis()
+        if (now - connectedAt < CONNECTION_KEPT_MS) return
+        connectedAt = now
+        client.newCall(GET(GOOGLE_NOTHING)).enqueue(
+            object : Callback {
+                override fun onFailure(call: Call, e: IOException) = Unit
+                override fun onResponse(call: Call, response: Response) = response.close()
+            },
+        )
+    }
+
+    @Volatile
+    private var connectedAt = 0L
+
+    /** Tries the Gemini key: the model that answered, or why none did. */
+    suspend fun checkGemini(): Result<String> = gemini.check()
+
+    /** [translateAll] by the chosen provider alone. */
+    private suspend fun translateByProvider(
+        texts: List<String>,
+        from: String,
+        to: String,
+        context: String?,
         onEach: suspend (index: Int, translation: String?) -> Unit,
     ) = coroutineScope {
         val started = System.nanoTime()
@@ -174,7 +319,11 @@ class TextTranslator(
         val waiting = mutableListOf<Int>()
         val known = mutableListOf<Pair<Int, String?>>()
         trimmed.forEachIndexed { index, text ->
-            val hit = if (text.isEmpty() || from == to) null else cached(cacheKey(text, from, to), text)
+            val hit = if (text.isEmpty() || from == to) {
+                null
+            } else {
+                soundsOf(text, from, to) ?: cached(cacheKey(text, from, to), text, to)
+            }
             if (hit != null || text.isEmpty() || from == to) known += index to hit else waiting += index
         }
         logcat(LogPriority.DEBUG) {
@@ -196,7 +345,7 @@ class TextTranslator(
                 val text = trimmed[index]
                 val provider = providers.getValue(index)
                 val askGoogle = google ?: { translateViaGoogle(text, from, to) }
-                val result = try {
+                val result: Said? = try {
                     semaphore.withPermit { translateWith(provider, text, from, to, context, askGoogle) }
                 } catch (e: CancellationException) {
                     throw e
@@ -204,7 +353,9 @@ class TextTranslator(
                     logcat(LogPriority.WARN, e) { "Translation failed for '$text'" }
                     null
                 }
-                onEach(index, remember(cacheKey(text, from, to), text, provider, from, to, result))
+                onEach(index, worded(text, provider, from, to, result))
+                // Only now: nobody need wait for the disk
+                keep(text, from, to, result)
             }
         }
 
@@ -229,23 +380,26 @@ class TextTranslator(
      */
     private fun cacheKey(text: String, from: String, to: String) = "$from:$to:$text"
 
+    /** Gemini's are kept beside the others': with a key, a text only Google has translated is asked again. */
+    private fun geminiKey(text: String, from: String, to: String) = "gemini:" + cacheKey(text, from, to)
+
     /**
      * The cached translation of [text], from memory or disk. Logged because a
      * cached answer survives fixes to the providers: a bubble re-tested after
      * a change can still show the old result.
      */
-    private fun cached(key: String, text: String): String? {
+    private fun cached(key: String, text: String, to: String): String? {
         cache.get(key)?.let {
-            if (!isStaleLetterless(text, it)) {
+            if (!isStale(text, it)) {
                 logcat(LogPriority.DEBUG) { "Translated (cached): '$text' -> '$it'" }
-                return it
+                return AnswerText.tidy(text, it, to)
             }
         }
         diskGet(key)?.let {
-            if (!isStaleLetterless(text, it)) {
+            if (!isStale(text, it)) {
                 logcat(LogPriority.DEBUG) { "Translated (disk cache): '$text' -> '$it'" }
                 cache.put(key, it)
-                return it
+                return AnswerText.tidy(text, it, to)
             }
         }
         return null
@@ -258,9 +412,14 @@ class TextTranslator(
      */
     private fun providerFor(text: String): TranslationProvider {
         val chosen = translationPreferences.translationProvider.get()
-        val deeplUnusable = translationPreferences.deeplApiKey.get().isBlank() || !deeplQuota.canSpend(text.length)
-        return if (chosen == TranslationProvider.DEEPL && deeplUnusable) TranslationProvider.AUTO else chosen
+        // Asked only for DeepL itself: a spent limit says so in a toast
+        if (chosen != TranslationProvider.DEEPL) return chosen
+        val isUsable = translationPreferences.deeplApiKey.get().isNotBlank() && deeplQuota.canSpend(text.length)
+        return if (isUsable) chosen else TranslationProvider.AUTO
     }
+
+    /** What a provider answered, and which one it was. */
+    private class Said(val text: String, val by: TranslationProvider)
 
     /**
      * [text] through [provider], uncached. [google] is how Google's answer is
@@ -273,13 +432,14 @@ class TextTranslator(
         to: String,
         context: String?,
         google: suspend () -> String? = { translateViaGoogle(text, from, to) },
-    ): String? = when (provider) {
+    ): Said? = when (provider) {
         TranslationProvider.AUTO -> translateAutomatically(text, from, to, google)
-        TranslationProvider.GOOGLE -> google()
-        TranslationProvider.DEEPL -> translateViaDeepL(text, from, to, context)
-        TranslationProvider.LINGVA -> translateViaLingva(text, from, to)
-        TranslationProvider.MYMEMORY -> translateViaMyMemory(text, from, to)
-    }?.takeUnless { answer ->
+        TranslationProvider.GOOGLE -> google()?.let { Said(it, provider) }
+        TranslationProvider.DEEPL -> translateViaDeepL(text, from, to, context)?.let { Said(it, provider) }
+        TranslationProvider.LINGVA -> translateViaLingva(text, from, to)?.let { Said(it, provider) }
+        TranslationProvider.MYMEMORY -> translateViaMyMemory(text, from, to)?.let { Said(it, provider) }
+    }?.takeUnless { said ->
+        val answer = said.text
         // The Auto chain already skips these; a provider the user chose
         // has no one to fall back to, so its dot is simply no translation
         OcrText.isLetterlessAnswer(text, answer).also { letterless ->
@@ -291,31 +451,36 @@ class TextTranslator(
         }
     }
 
-    /** Logs which provider said what, caches a translation, and returns it. */
-    private fun remember(
-        key: String,
-        text: String,
-        provider: TranslationProvider,
-        from: String,
-        to: String,
-        result: String?,
-    ): String? {
-        if (result != null) {
-            // Which provider said what: a wrong word in a bubble cannot be
-            // traced to Google or MyMemory after the fact otherwise
-            val via = when {
-                provider != TranslationProvider.AUTO -> provider.displayName
-                OcrText.isUntranslated(text, result) -> "Auto, untranslated"
-                else -> lastAutoProvider.value?.displayName ?: "Auto"
-            }
-            logcat(LogPriority.DEBUG) { "Translated via $via: '$text' -> '$result'" }
-            cache.put(key, result)
-            diskPut(key, result)
-        } else {
+    /** The [said] answer to [text] as it is shown, and which provider gave it to the log; null when there is none. */
+    private fun worded(text: String, provider: TranslationProvider, from: String, to: String, said: Said?): String? {
+        if (said == null) {
             logcat(LogPriority.WARN) { "No translation for '$text' ($from to $to, ${provider.displayName})" }
+            return null
         }
-        return result
+        // Which provider said what: a wrong word in a bubble cannot be
+        // traced to Google or MyMemory after the fact otherwise
+        val shown = AnswerText.tidy(text, said.text, to)
+        val note = if (OcrText.isUntranslated(text, said.text)) ", untranslated" else ""
+        logcat(LogPriority.DEBUG) { "Translated via ${said.by.displayName}$note: '$text' -> '$shown'" }
+        return shown
     }
+
+    /**
+     * Keeps what was [said] to [text] for the next time: not a sentence handed back as it was, or the bubble stays
+     * English long after the provider works again, and what stood in for Google only until the app is closed.
+     */
+    private fun keep(text: String, from: String, to: String, said: Said?) {
+        if (said == null || isEcho(text, said.text)) return
+        val key = cacheKey(text, from, to)
+        cache.put(key, said.text)
+        val isStandIn = translationPreferences.translationProvider.get() == TranslationProvider.AUTO &&
+            said.by != TranslationProvider.GOOGLE
+        if (!isStandIn) diskPut(key, said.text)
+    }
+
+    /** One word may be a name or a sound, and is its own translation. */
+    private fun isEcho(text: String, answer: String) =
+        OcrText.isUntranslated(text, answer) && !OcrText.isSingleWord(text)
 
     /**
      * Word/phrase lookup with alternatives: the main translation first, then
@@ -347,14 +512,12 @@ class TextTranslator(
     }
 
     /**
-     * A cached answer with no letters for a source with letters: the "." that
-     * MyMemory gave for `THE'` before such answers were refused. Users' memory
-     * and disk caches still hold it, so it counts as a miss; a real answer
-     * overwrites it.
+     * A cached answer that would not be kept today and counts as a miss: one with no letters for a source with
+     * letters, the "." that MyMemory gave for `THE'`, or a sentence handed back. Users' caches still hold both.
      */
-    private fun isStaleLetterless(source: String, cached: String): Boolean =
-        OcrText.isLetterlessAnswer(source, cached).also { stale ->
-            if (stale) logcat(LogPriority.DEBUG) { "Ignored cached '$cached' for '$source': no letters" }
+    private fun isStale(source: String, cached: String): Boolean =
+        (OcrText.isLetterlessAnswer(source, cached) || isEcho(source, cached)).also { stale ->
+            if (stale) logcat(LogPriority.DEBUG) { "Ignored cached '$cached' for '$source'" }
         }
 
     /**
@@ -376,13 +539,13 @@ class TextTranslator(
         from: String,
         to: String,
         google: suspend () -> String?,
-    ): String? {
+    ): Said? {
         val chain = listOf<Pair<TranslationProvider, suspend () -> String?>>(
             TranslationProvider.GOOGLE to google,
             TranslationProvider.LINGVA to { translateViaLingva(text, from, to) },
             TranslationProvider.MYMEMORY to { translateViaMyMemory(text, from, to) },
         )
-        var echo: String? = null
+        var echo: Said? = null
         for ((provider, attempt) in chain) {
             val result = attempt() ?: continue
             if (OcrText.isLetterlessAnswer(text, result)) {
@@ -392,14 +555,14 @@ class TextTranslator(
             if (OcrText.isUntranslated(text, result)) {
                 if (provider == TranslationProvider.GOOGLE && OcrText.isSingleWord(text)) {
                     logcat(LogPriority.DEBUG) { "Google returned one word untranslated: taken as a name or a sound" }
-                    return result
+                    return Said(result, provider)
                 }
                 logcat(LogPriority.WARN) { "${provider.displayName} returned the source untranslated" }
-                if (echo == null) echo = result
+                if (echo == null) echo = Said(result, provider)
                 continue
             }
             lastAutoProvider.value = provider
-            return result
+            return Said(result, provider)
         }
         return echo
     }
@@ -620,6 +783,15 @@ class TextTranslator(
         private const val MAX_VARIANTS = 8
         private const val FALLBACK_TIMEOUT_MS = 2500L
         private const val MAX_PARALLEL_TEXTS = 4
+
+        /** An address of Google's that answers with nothing, on the host the translations come from. */
+        private const val GOOGLE_NOTHING = "https://translate.googleapis.com/generate_204"
+
+        /** A little less than OkHttp keeps a connection nobody uses. */
+        private const val CONNECTION_KEPT_MS = 4 * 60 * 1000L
+
+        /** Google's answer waits that long for Gemini's: a page is to take two seconds, and Google itself takes one. */
+        private const val GEMINI_WAIT_MS = 3000L
         private const val MAX_CAUSES = 8
 
         private val LINGVA_INSTANCES = listOf(

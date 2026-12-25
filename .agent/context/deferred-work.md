@@ -254,33 +254,12 @@ from 62 titles the set doesn't have; pages, texts and scripts stay outside git.
    - OpenOCRv2 still drops spaces ("BETHE", "BUTI") and misread "IS" as "I5".
 6. **Ukrainian hyphenation.** Done with the fitter of our own (`a2f0276b8`): `Hyphenation` in
    `TextFitter.kt`, by simple rules instead of the patterns planned here.
-7. **Gemini translation on the user's own key** (the owner agreed the design
-   and the place in the queue, 2026-12-21):
-   - The Gemini key that already exists (`pref_gemini_api_key`, used today
-     for the recognition retry) also turns on translation. With a key, Auto
-     translates through Gemini; without one, through free Google as now. There
-     is no separate service choice.
-   - The whole page goes in one request, on top of the per-page batch, so
-     Gemini sees the context: names, gender, a sentence split across bubbles.
-   - It falls back to Google silently when Gemini fails, gives no answer in
-     about 5 s, or hits its daily quota.
-   - The model is chosen automatically, by the recognition path's logic. No
-     counters or limits on screen.
-   - Settings: Translation shows only Language, "Better translation: add a
-     Gemini key", Display, and "Advanced", which holds services, DeepL, limits
-     and recognition. The key dialog has one line ("Free, needs a Google
-     account"), an "Open AI Studio" button and a paste field. The key is
-     checked at once, with "Works" or what is wrong.
-   - Text only at first. Sending the block's image, so Gemini also fixes
-     misreads like WOLVED, is a later step: slower, and more quota.
-   - Facts as of 2026-12-21, from the aistudio.google.com docs:
-     - Free Flash-Lite models, no card needed, Ukraine supported.
-     - Daily limits per project; the numbers are only on the live dashboard.
-     - On the unpaid tier, Google may use the content to improve its products,
-       and human reviewers may read it. The app already says so.
-     - The terms allow only paid services for API clients made available to
-       users in the EEA, Switzerland or the UK. The app cannot check this; the
-       key's owner carries it.
+7. **Gemini translation on the user's own key.** Built 2026-12-25 after the design the owner agreed on 2026-12-21, but for the wait:
+   Google is asked at the same time and waits 3 s, not 5 (`decisions.md`, `features/translate.md` → "Gemini"). **Open:**
+   - Nobody has tried it with a live key yet: the owner's, entered in the app.
+   - Sending the block's image, so Gemini also fixes misreads like WOLVED, is a later step: slower, and more quota.
+   - The terms allow only paid services for API clients made available to users in the EEA, Switzerland or the UK. The app
+     cannot check this; the key's owner carries it.
 8. **Later, decided by the set's results:**
    - **An offline translator**, compared on quality first: ML Kit Translation
      (~30 MB per language, downloaded on demand, proprietary) against Firefox

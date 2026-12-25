@@ -36,6 +36,8 @@ class EnglishTextTest {
     fun `an honorific keeps its hyphen`() {
         joined("GOOD MORNING, MIKA- SAN!") shouldBe "GOOD MORNING, MIKA-SAN!"
         joined("KEIMA- SAMA") shouldBe "KEIMA-SAMA"
+        joined("OF HOSHIKAWA- KUN'S") shouldBe "OF HOSHIKAWA-KUN'S"
+        joined("TORIKO- SAAAN!") shouldBe "TORIKO-SAAAN!"
     }
 
     @Test
@@ -51,6 +53,8 @@ class EnglishTextTest {
         joined("THE ROLE- REVERSAL") shouldBe "THE ROLE-REVERSAL"
         joined("TO THE CASTLE- HE RAN") shouldBe "TO THE CASTLE - HE RAN"
         joined("WAIT- I'M COMING") shouldBe "WAIT - I'M COMING"
+        joined("MIEE- I TRIPPED") shouldBe "MIEE - I TRIPPED"
+        joined("Uwah- Are you alright?") shouldBe "Uwah - Are you alright?"
     }
 
     @Test

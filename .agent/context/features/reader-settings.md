@@ -65,7 +65,7 @@ it is not in the second (`decisions.md`, "A new reader button shows").
 
 | Surface | What it holds |
 |---------|---------------|
-| **Settings → Translation** (`SettingsTranslationScreen`) | Languages, provider, DeepL key and limit, result display, font, and a link onward to Text recognition |
+| **Settings → Translation** (`SettingsTranslationScreen`) | Languages; "Better translation", the Gemini key (`GeminiKeyDialog`); display and font; "Advanced": provider, DeepL key and limit, the link onward to Text recognition |
 | **Settings → Translation → Text recognition** (`SettingsRecognitionScreen`) | OCR engines, per-language overrides, every cloud key and quota |
 | **Reader → Settings dialog → Translation tab** (`TranslationSettingsPage`) | Language pair, provider, display mode and font only — for changing them mid-chapter |
 

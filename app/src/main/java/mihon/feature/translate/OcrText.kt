@@ -262,6 +262,8 @@ object OcrText {
         return clean
     }
 
+    private val INNER_TILDE = Regex("""(?<=\p{L})~+(?=\p{L})""")
+
     private val SMILEY = Regex("""[:;=]['-]?[()\[\]]|\d\)""")
 
     /**
@@ -276,11 +278,17 @@ object OcrText {
         val english = EnglishText(isCommon)
         val joined = english.withApostrophes(english.withFirstLetters(english.joinBroken(withoutOutline(text))))
             .replace(WHITESPACE, " ")
+            // "KU~N"
+            .replace(INNER_TILDE, "")
             .trim()
         if (joined.isEmpty()) return joined
 
         val letters = joined.filter { it.isLetter() }
-        val isShouting = letters.length >= 4 && letters.count { it.isUpperCase() } > letters.length * 0.8
+        val isShouting = if (letters.length >= 4) {
+            letters.count { it.isUpperCase() } > letters.length * 0.8
+        } else {
+            english.isShortShout(joined)
+        }
         if (!isShouting) return english.withoutStrayCapitals(joined)
 
         val builder = StringBuilder(joined.lowercase())
