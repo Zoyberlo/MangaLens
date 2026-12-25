@@ -8,7 +8,7 @@
   "imageWidth": 2560,
   "imageHeight": 1210,
   "selection": [0,0,2560,1210],
-  "readingsVersion": 19,
+  "readingsVersion": 20,
   "lines": [
     {"box":[232,716,319,732],"corners":[232.0,718.0,319.0,716.0,319.0,730.0,232.0,732.0],"mlKit":"Tamiki Wakaki","paddle":"Tamiki Wakaki","confidence":0.9992357,"read":"Tamiki Wakaki"},
     {"box":[175,1167,372,1178],"mlKit":"COVER ILLUSTRATION*R","paddle":"COVER ILLUSTRATION","confidence":0.98434484,"second":"COVER ILLUSTRATION/","read":"COVER ILLUSTRATION/"},

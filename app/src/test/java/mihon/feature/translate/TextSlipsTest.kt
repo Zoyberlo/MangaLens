@@ -122,4 +122,10 @@ class TextSlipsTest {
         all("INTO.THE WORLD" to "INTO THE WORLD", "IT IS A.RESPECTFUL WAY" to "IT IS A RESPECTFUL WAY")
         unchanged("IT IS.THE END", "INTO. THE", "OF...COURSE", "A.M.", "U.S.A.", "WHAT'S IT TO.")
     }
+
+    @Test
+    fun `a quotation's end and the next word are two`() {
+        all("\"DONE FOR,\"MY FOOT!" to "\"DONE FOR,\" MY FOOT!", "\"BIG BROTHER.\"BUT" to "\"BIG BROTHER.\" BUT")
+        unchanged("\"DONE FOR,\" HE SAID", "SAY \"HELLO\"", "...\"WAIT", "HE SAID: \"NO!\"")
+    }
 }

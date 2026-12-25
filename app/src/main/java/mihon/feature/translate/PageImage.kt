@@ -68,6 +68,7 @@ class BitmapRegionPageImage(private val bytes: ByteArray) : PageImage {
 /**
  * A page of the paged reader with "Crop borders" on: the decoder the reader itself shows it with, so that the
  * same borders are gone. All that is found is in the pixels of what is left, as the view's coordinates are.
+ * Several threads may ask it at once: the native decoder under it lets them in one after the other.
  */
 class CroppedPageImage(context: Context, bytes: ByteArray) : PageImage {
 

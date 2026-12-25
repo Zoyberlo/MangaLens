@@ -15,7 +15,7 @@ internal object TextSlips {
             val at = BREAKS.getValue(match.value.lowercase())
             match.value.take(at) + " " + match.value.drop(at)
         }
-        val words = NO_END.replace(apart, " ").split(' ')
+        val words = NO_END.replace(QUOTE_END.replace(apart, "$1 "), " ").split(' ')
         return words.indices.joinToString(" ") { index ->
             withOwnLetters(words[index], words.getOrNull(index - 1), mlKit, costs)
         }
@@ -111,6 +111,9 @@ internal object TextSlips {
     private val LOOSE_MARK = Regex("""(?<=^|\s)[,;'’`]+(?=\s|$)|^[,;](?=\p{L})""")
     private val LONE_DOT = Regex("""^\.(?=\s)|(?<=^|\s)\.(?=\p{L}|[?!]|$)|(?<=\p{L})\.(?=[?!])""")
     private val LETTER_LIKE = mapOf('0' to 'O', '1' to 'I', '4' to 'Y', '5' to 'S', '8' to 'B')
+
+    /** A quotation's end and the next word: "DONE FOR,"MY. One begins after a space. */
+    private val QUOTE_END = Regex("""(\p{L}[.,!?…]{1,3}["”])(?=\p{L}{2})""")
     private val DRAWN_NOUGHTS = Regex("""\p{Lu}0{2,}""")
     private val LETTERS_AND_DIGITS = Regex("""[\p{L}\p{N}]+""")
     private val NUMBER_WITH_UNIT = Regex("""[1-9]\d+\p{L}+|[1-9](?i:am|pm|st|nd|rd|th|d|k|x)""")

@@ -47,7 +47,6 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 
 | Since | Who | Task | Files |
 |---|---|---|---|
-| 2026-12-25 | MangaLens side session (5cb5b685) | Faster loops, the translator's answers tidied, Gemini, holders that find their page, the reviewers' list, then DEF-1's checklist | `mihon/feature/translate/` and its tests; `SettingsTranslationScreen.kt`, `SettingsRecognitionScreen.kt`, `strings_mangalens.xml`, `assets/`, `NOTICE` |
 
 ## Known defects
 
@@ -75,9 +74,18 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
     settings search;
   - the update check in About and in More, and the update itself;
   - an upgrade from a 1.0.x install keeps its downloads (`Mihon021Migration`).
-- **Checked on the MI 9** (2026-12-25), right in paged and in long strip but for what is named: selection by hand, zoomed too; full-page translate;
-  boxes through zoom and pan and after leaving the page; the panel, a word's variants, the editor with the keyboard up, the panel gone on a page
-  turn; "Crop borders" (DEF-44); Settings → Translation and → Text recognition. Found: DEF-44, DEF-45.
+- **Checked on the MI 9** (2026-12-25, debug build), right but for the defects named:
+  - selection by hand, at home zoom and zoomed in; full-page translate; paged and long strip;
+  - boxes through zoom and pan, after leaving the page and coming back, and when it was left before they were ready (DEF-45: a zoomed page can't
+    be dragged by a bubble; DEF-20: a tap on one in a side zone turns the page);
+  - "Crop borders" (DEF-44, mended); a paged series shown as a long strip, three pages on one screen;
+  - the panel, a word's variants, the editor above the keyboard, the panel gone on a page turn; original first, "+" on one block, ✕;
+  - left to right, right to left and vertical: swipes, and tap zones in the first two; the page's own menu by a long press; the end of a chapter in a strip;
+  - What's new, Migrate from another app (its first screen: this phone gives no access to files), Settings → Translation and → Text recognition,
+    and both by the settings' search;
+  - the high quality renderer: pages show and turn, translation does not work (DEF-46).
+- **Left:** dictation; the e-ink flash; the restore preview of a migration; webtoon auto-detection on a fresh series (seen on this phone on
+  2026-12-23, DEF-34); the update check and the update, which only a release build has; an upgrade from 1.0.x keeping its downloads.
 - **Files a fix would touch:** whatever the check finds.
 - **Status:** open.
 
@@ -198,7 +206,8 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
   viewer; check «In progress» and `.agent/specs/` before starting on this.
 - **Status:** fixed in code 2026-12-20 (Part 1 of
   `.agent/specs/webgpu-translation.md`: selection and long-press work in all
-  three WebGPU modes, results in the panel only). **Not yet checked on a
+  three WebGPU modes, results in the panel only). Tried on the MI 9 on
+  2026-12-25, paged: nothing comes, see DEF-46. **Not checked on another
   device:** the per-mode list in the spec's "Acceptance criteria — Part 1".
   Close this once that list passes.
 
@@ -805,6 +814,16 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 - **What a fix would be:** once the finger has moved past the touch slop, give the image view the down event and all that follows. It touches
   zoom and pan: ask first, together with DEF-20.
 - **Status:** open.
+
+### DEF-46 — No translation in the high quality renderer on the MI 9 (2026-12-25)
+
+- **What:** with "Use high quality renderer" on, a selection gives nothing; the log says `Translate area: gave up, no 1080x2340 surface in the
+  window`. Pages show and turn as they should.
+- **Evidence:** the MI 9 (Android 10, a notch), *World God* p2, paged, twice.
+- **Where it goes wrong:** `WebGpuLayout.findSurface` looks for a `SurfaceView` as large as the viewer says it is, and finds none that is shown.
+  Not traced further.
+- **Files a fix would touch:** `webgpu/WebGpuLayout.kt`.
+- **Status:** open. The owner set this renderer aside until Mihon makes it the default.
 
 ### DEF-35 — Texts side by side are mixed, sentences are cut in two (2026-12-23)
 

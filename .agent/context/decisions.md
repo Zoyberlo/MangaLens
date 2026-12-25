@@ -490,17 +490,20 @@ was these models on the processor. On the MI 9 (Adreno 640), ms:
 | second reader, a line of 64 / 128 / 256 | 56 / 82 / 150 | 15 / 21 / 44 |
 
 Whole pages, the app's build without the debuggable flag, warm, screen lit, translation cached, medians of mirrored
-rounds, before → after in ms (reading alone in brackets):
+rounds, before → after in ms (reading alone in brackets). The last column is the same evening's end (`e3274d360`), with the faster loops
+and the ink looked for beside the reader:
 
-| Page | Processor | The chip |
-|---|---|---|
-| *cja00* p3, 158 lines | 7935 (6285) | 3688 (2590) |
-| *cja14* p3, handwriting, leaning | 6774 (5529) | 2940 (1976) |
-| *World God* p2, the cover, long small lines | 8858 (7913) | 5844 (4774) |
-| *aja16* p6 | 3625 (2589) | 1626 (872) |
-| *INKYA* p7, a spread | 2649 (2121) | 1188 (732) |
-| *Kagura* p10 | 2061 (1480) | 854 (437) |
-| *SPY* p11 | 1807 (1353) | 778 (456) |
+| Page | Processor | The chip | And after |
+|---|---|---|---|
+| *cja00* p3, 158 lines | 7935 (6285) | 3688 (2590) | 3472 (2299) |
+| *cja14* p3, handwriting, leaning | 6774 (5529) | 2940 (1976) | 2589 (1783) |
+| *World God* p2, the cover, long small lines | 8858 (7913) | 5844 (4774) | 5256 (4271) |
+| *aja16* p6 | 3625 (2589) | 1626 (872) | 1530 (772) |
+| *INKYA* p7, a spread | 2649 (2121) | 1188 (732) | 854 (422) |
+| *Kagura* p10 | 2061 (1480) | 854 (437) | 743 (386) |
+| *SPY* p11 | 1807 (1353) | 778 (456) | 662 (344) |
+
+A page Google is asked about takes about 60 ms more with the connection open.
 
 The first page after the app's start is no faster yet when it is asked for at once: the chip's models take some 3 s
 to load, and until then the processor reads. The very first time, with the driver's programs to make and the trial against the
