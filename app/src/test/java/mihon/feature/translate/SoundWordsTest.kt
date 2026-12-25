@@ -45,6 +45,9 @@ class SoundWordsTest {
         )
         areSounds("puts on~", "FLOATS UP", "PEEKS BACK", "EXTREMELY CONFUSED", "FALLS THUMP")
         areSaid("JERK!", "RUN!", "Hide.", "Nervous?", "BLOCK, BLOCK")
+        // Written on a scrap of paper, or called out
+        areSounds("WALKING", "STANDS UP")
+        areSaid("Run", "HIDE", "STAND", "WALK", "EMPTY")
         // An order may lack its mark, and these say who or what
         areSaid("PICK UP", "SIT UP", "RUN AWAY", "WAIT HERE", "EXTREMELY", "UP", "I REACH", "SO HAPPY")
     }

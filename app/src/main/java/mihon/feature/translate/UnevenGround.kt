@@ -5,8 +5,11 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** The page as it would be without a block's letters: [pixels] (ARGB) of [box], see-through where nothing was lettered. */
-class GroundPatch(val box: TextBox, val pixels: IntArray)
+/**
+ * The page as it would be without a block's letters: [pixels] (ARGB) of [box], see-through where nothing was lettered.
+ * [isTextLight]: outside bubbles, whether a light text is read there or a dark one ([SmoothGrounds]).
+ */
+class GroundPatch(val box: TextBox, val pixels: IntArray, val isTextLight: Boolean = false)
 
 /**
  * Bubbles whose inside is not one colour: the art shows through, or fades into them, or the shape found is no bubble
@@ -360,7 +363,7 @@ internal object UnevenGround {
     }
 
     /** By the channel they differ in the most. */
-    private fun distance(a: Int, b: Int): Int =
+    fun distance(a: Int, b: Int): Int =
         max(abs((a shr 16 and 0xFF) - (b shr 16 and 0xFF)), abs((a shr 8 and 0xFF) - (b shr 8 and 0xFF)))
             .coerceAtLeast(abs((a and 0xFF) - (b and 0xFF)))
 

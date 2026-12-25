@@ -186,7 +186,8 @@ data class TranslatedBlock(
     val plain: PlainGround? = null,
     /**
      * The page without the original's letters, in a bubble whose inside is not one
-     * colour: they are painted out with it, not the whole bubble (`UnevenGround`).
+     * colour: they are painted out with it, not the whole bubble (`UnevenGround`). Outside
+     * bubbles on smooth ground: the translation stands there without a box (`SmoothGrounds`).
      */
     val patch: GroundPatch? = null,
     /** The same for those of its letters that stand outside the [bubble]'s shape. */

@@ -19,9 +19,9 @@ internal object BlockGrounds {
      * A block shown, [index] into the layout's. [bubble]: its part of the shape it
      * is in, [drawings][BubbleShape.drawings] known. [boxColour]: outside one, as
      * [BoxGround] has it. [box]: round its text, with the letters its lines' boxes cut
-     * ([CutLetters]). [patch]: the page under its letters, which alone are painted out in
-     * a bubble whose inside is not one colour ([UnevenGround]). [outside]: the same for those
-     * of its letters that stand outside the bubble's shape.
+     * ([CutLetters]). [patch]: the page under its letters, which alone are painted out: in
+     * a bubble whose inside is not one colour ([UnevenGround]), and outside one on smooth ground
+     * ([SmoothGrounds]). [outside]: the same for those of its letters that stand outside the bubble's shape.
      */
     class Block(
         val index: Int,
@@ -145,8 +145,28 @@ internal object BlockGrounds {
             }
             block to Block(block.index, whole ?: block.box, block.lettering, null, block.turned, plain, colour)
         }.toMap()
-        return blocks.map { coloured[it] ?: it }
+        val boxed = coloured.filterValues { it.plain == null }.keys.toList()
+        val smooth = boxed.zip(
+            SmoothGrounds.of(
+                boxed.map { block ->
+                    val own = layout.blocks[block.index].members
+                    SmoothGrounds.Block(
+                        lines = own.map { lines[it].box },
+                        // What stays on the drawing is lettering too
+                        others = lines.indices.filter { it !in own }.map { lines[it].box },
+                        lettering = block.lettering,
+                        margin = TranslatedBlock.boxMargin(block.lettering),
+                    )
+                },
+                region,
+                page::read,
+            ),
+        ).toMap()
+        return blocks.map { block -> coloured[block]?.on(smooth[block]) ?: block }
     }
+
+    private fun Block.on(patch: GroundPatch?) =
+        if (patch == null) this else Block(index, box, lettering, bubble, turned, plain, boxColour, patch, outside)
 
     private fun TextBox.overlaps(other: TextBox) =
         left < other.right && other.left < right && top < other.bottom && other.top < bottom

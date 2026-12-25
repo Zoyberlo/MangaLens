@@ -47,6 +47,7 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 
 | Since | Who | Task | Files |
 |---|---|---|---|
+| 2026-12-25 | MangaLens side session (5cb5b685) | DEF-47, then what a long strip's result owes to where it is scrolled to (DEF-51) | `mihon/feature/translate/` and its tests, the docs of the feature |
 
 ## Known defects
 
@@ -843,12 +844,15 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   was light letters or had a rim.
 - **Evidence:** looked at on the MI 9: *azh22* p29 (two on a blue window, one over the other), *vzh17* p11 (a purple
   band), *xzh18* p13 (orange art), *czh23* p3 ("Stands up" on red), *dja10* p4 (a line on brown).
-- **A fix is ready, not applied:** where the ground is smooth, the letters can be painted out as in a bubble
-  (`UnevenGround`) and the text written without a box. That is 61 of the 639 texts that have a box on 847
-  pages, all of them good by eye. It makes up ground outside bubbles, which `decisions.md` ("No box where the
-  ground is plain") leaves to the owner. Boxes on art with lines stay in any case.
-- **Files a fix would touch:** `UnevenGround.kt`, `BlockGrounds.kt`, `TranslationOverlayView.kt`.
-- **Status:** open, the owner's call.
+- **Fix** (2026-12-25, the owner's yes: «Так, прибери»): on smooth ground the letters are painted out and the text stands there
+  without a box (`SmoothGrounds`; `decisions.md`, "No box where the ground is plain"). 52 of the 711 texts in a box on 1,071
+  pages. Two texts on one ground go the same way, and one that could not be read keeps its box.
+- **Left as it was, by the owner's choice:** boxes on art with lines, faces or a texture; so *vzh17* p11, whose purple "GARBAGE" is
+  drawn over the band, and *xzh18* p13. "Stands up" on *czh23* p3 is a drawn mood now and stays in English.
+- **Seen on the MI 9:** 12 screens. On *mko26* p10 "Hello" keeps its box there, and loses it on the PC: the reader's box for it is
+  another one. "TAKE MY HEART..." on *zhero* p2 goes by the older rule for plain ground, in one colour, and its red glow leaves a
+  faint patch: as it was before.
+- **Status:** fixed, awaiting owner review.
 
 ### DEF-48 — Letters of the original stay, or art beside them goes (2026-12-25)
 
@@ -891,6 +895,7 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   (*mko27* p6); "I'll help you." on a plain sky, moved aside where it can be
   larger than the tiny original, and too far (*mko08* p39); "CHEW" on a hand taken for a
   bubble (*nja08* p12); "Kyaha~" left in English (*mko26* p10); "Music Artist | Levi" one text in one of two shots (*mko23* p5).
+- **Left, small slips of the reading:** "...RAN," on a coloured ground loses its leading dots; "(Hate)A" has a letter too many.
 - **Left: a strip's result depends on where it is scrolled to.** Two pixels further "О, пані Чу." is 20.7 sp and not 24.5 (*nzh22* p5),
   and five pixels further two bubbles at the screen's top are not found (*mko17* p7): the lines' boxes come out otherwise. At the same
   place the result is the same, before and after this change.

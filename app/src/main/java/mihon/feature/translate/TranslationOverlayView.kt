@@ -654,7 +654,7 @@ class TranslationOverlayView(context: Context) : View(context) {
                     outline = block.bubble?.outline?.takeIf { it.size >= 6 },
                     turned = block.turned,
                     drawings = block.bubble?.drawings,
-                    isAnchored = block.patch != null,
+                    isAnchored = block.bubble != null && block.patch != null,
                 )
             },
             scale = scale,
@@ -721,8 +721,12 @@ class TranslationOverlayView(context: Context) : View(context) {
 
     private fun isDark(colour: Int): Boolean = Luma.of(colour) < DARK_GROUND
 
-    /** Paints the original's letters over in their ground's colour, when the translation goes without a box. */
+    /** Outside a bubble with only its letters painted out. A selected one has its box. */
+    private val Shown.isOnSmoothGround get() = !place.inBubble && patch != null && block !== selectedBlock
+
+    /** Paints the original's letters over in their ground's colours, when the translation goes without a box. */
     private fun paintLettersOut(canvas: Canvas, shown: Shown) {
+        if (shown.isOnSmoothGround) shown.patch?.let { canvas.drawBitmap(it.bitmap, null, it.where, patchPaint) }
         val plain = shown.block.plain?.takeIf { shown.writtenText().onGround } ?: return
         val letters = shown.letters ?: return
         canvas.drawBitmap(letters.bitmap, null, letters.where, groundPaint.apply { color = plain.colour })
@@ -732,7 +736,7 @@ class TranslationOverlayView(context: Context) : View(context) {
      * Draws one translation, opaque, on a canvas in the plan's pixels: in a
      * bubble its inside painted in its own colour, the drawn outline and what is
      * drawn in it left showing; outside one a box, turned along a text that
-     * leans, or on plain ground nothing, its letters being painted out already
+     * leans, or on plain and on smooth ground nothing, its letters being painted out already
      * ([paintLettersOut]). The box keeps clear of the bubbles over it.
      */
     private fun drawBlock(canvas: Canvas, shown: Shown) {
@@ -774,6 +778,10 @@ class TranslationOverlayView(context: Context) : View(context) {
                     }
                     drawRoundRect(around, radius, radius, uncertainBorderPaint)
                 }
+            } else if (shown.isOnSmoothGround) {
+                if (!block.confident) {
+                    drawRoundRect(0f, 0f, frame.width, frame.height, radius, radius, uncertainBorderPaint)
+                }
             } else if (!shown.place.inBubble) {
                 drawRoundRect(0f, 0f, frame.width, frame.height, radius, radius, fill)
                 val border = if (block.confident) borderPaint else uncertainBorderPaint
@@ -784,6 +792,7 @@ class TranslationOverlayView(context: Context) : View(context) {
             textPaint.textSize = fitted.size
             textPaint.color = when {
                 plain != null -> if (plain.isDark) Color.WHITE else TEXT_COLOUR
+                shown.isOnSmoothGround -> if (block.patch?.isTextLight == true) Color.WHITE else TEXT_COLOUR
                 ground != null && isDark(ground) -> Color.WHITE
                 else -> TEXT_COLOUR
             }

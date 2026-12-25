@@ -850,14 +850,16 @@ The word panel and the saved spots keep the app's font.
 bubble that is nothing but sounds or cries is left as it is drawn
 (`OcrLayout.SOUND_ON_THE_DRAWING`), and counts as part of the drawing for the blocks beside it.
 On 847 pages 323 texts that had a box have none now.
-- **What a sound is** (`SoundWords`): at most two different words, each in `sound_words.txt` (351
+- **What a sound is** (`SoundWords`): at most two different words, each in `sound_words.txt` (358
   words of ten page sets), with "-ing", "-ed" or "-s" or drawn out as well;
   or a cry, "WAAAH", "KYA", "EEEEK", "SHHHH"; or laughter, "HA, HA, HA!". An end mark says nothing.
 - **What somebody does or feels is a sound only without an end mark** (2026-12-25): "SHY", "JERK", "GLOOM...",
   "puts on~". These words have a `*` in `sound_words.txt`, for they are said as well: "JERK!", "RUN!" and "MOVE."
   are translated. Dots and a tilde are no end mark. A word like "extremely" may stand before one, and "up", "on" or
   "away" after one in "-s" or "-ing" only: "SNEAKS AWAY", but "STEP BACK" may be an order. On 1,071 pages this and
-  eight more plain sounds leave some 50 drawn words alone, and by eye no speech.
+  eight more plain sounds leave some 45 drawn words alone, and by eye no speech. **Not in the list: what people write or
+  call out in one word**, "run", "hide", "move", "stand", "empty": "Run" on a scrap of paper (*zinkya* p27) is the story, and its
+  look doesn't tell it from a mood. Eight drawn ones are translated for that. Their other forms are in it: "WALKING", "puts on".
 - **What is said is translated wherever it stands:** "HEY!", "Phew", "AH!", "HMMM...", and drawn
   out too, "NOOOO!", "Heeeey". So **don't** take every word with a letter three times. A
   translator's note, "SFX: DASH", is plain print and is translated.
@@ -935,8 +937,22 @@ sentence were missing. The rule came with the first overlay (`ec76a1c70`), whose
 text was never under 9 sp and would have been cut off in such a box; the fitter has
 no such floor. It never had to do with neighbours. Small text can be zoomed, a
 missing one is not even noticed. **Don't** bring the limit back.
-**Don't:** inpaint art to get rid of more boxes: that is the owner's call (asked on 2026-12-25 for smooth
-ground only, a night sky or a glowing window: `defects.md`, DEF-47). Don't
+**On smooth ground neither** (2026-12-25, the owner's choice: «Так, прибери»; `SmoothGrounds`): a night sky, a glowing
+window, a gradient. Only the letters go, each pixel in the colours round it, and the answer stands on the picture, in
+the size it had in the box. 52 of the 711 texts in boxes on 1,071 pages, each looked at by eye.
+- **Smooth** is a mean step of 11.5 levels at most between places half a letter apart, up to half a letter round the
+  text. Wider, and the frame of its window counts too; `UnevenGround`'s way to paint it is the bubbles'.
+- **Only letters may go.** What is taken away beside the box that would be there is a panel's edge, an outline, a
+  stroke of the art: over 0.035 of a letter's square of it, and the box stays. So it does when what is made up has
+  clear steps in it: a smear. Without these two a fifth of them were worse than the box.
+- **The answer is light or dark as the original was,** where that can be read: light at a contrast of 3 on the middle
+  of the ground and 2.5 on its lightest places, dark at 4.5 on its darkest. Else the other, else the box. Not one number for
+  both: dark on a middling blue is as good by the formula, and to the eye it is not.
+- **Texts near each other on one ground go the same way,** in the box and in the colour: one without beside one with a
+  box looks like a mistake (*azh22* p29). One may be as rough as 18 when the other is smooth.
+- **Another text's letters are never painted out,** nor a sound that stays on the drawing.
+- **It takes** some 35 ms a screen on the MI 9 (6 to 84 on seven screens of strips, debug build).
+**Don't:** inpaint art with lines, faces or a texture to get rid of more boxes: that was not asked. Don't
 judge plainness by the box's average colour: thin hatching passes.
 
 ## A dark box where the lettering is light on dark
