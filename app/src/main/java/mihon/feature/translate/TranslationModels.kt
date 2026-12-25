@@ -134,6 +134,8 @@ data class RecognizedBlock(
     val turned: TurnedBox? = null,
     /** See [TranslatedBlock.plain]. */
     val plain: PlainGround? = null,
+    /** See [TranslatedBlock.patch]. */
+    val patch: GroundPatch? = null,
     /** See [TranslatedBlock.style]. */
     val style: LetterStyle = LetterStyle.REGULAR,
 )
@@ -180,6 +182,11 @@ data class TranslatedBlock(
      * translation is written there without a box, if it fits.
      */
     val plain: PlainGround? = null,
+    /**
+     * The page without the original's letters, in a bubble whose inside is not one
+     * colour: they are painted out with it, not the whole bubble (`UnevenGround`).
+     */
+    val patch: GroundPatch? = null,
     /** How the original is lettered, for the comic font: shouting in bold, thoughts in italic. */
     val style: LetterStyle = LetterStyle.REGULAR,
 ) {

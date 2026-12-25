@@ -720,17 +720,24 @@ tested Python version (`TextFitPagesTest` holds the Kotlin to it):
   most 3 dp; line height 1.05, not Roboto's 1.17: capitals need no more;
 - centred on the shape's own middle (its centre of mass: a tail pulls the bounds
   aside), on another row only for a size 10% larger;
+- **and then brought back to the middle** (2026-12-25, `movedBack`, `NEARER`): a text has often fewer
+  lines than rows were kept for it, and the empty ones were all below, so it hung at the top of its
+  bubble. It moves down as far as its lines go; if it is still off by 3% of the height, other line breaks
+  at 97.5% of the size are tried round the middle. Off by over 5%: 264 of 979 bubbles before, 106 now;
 - each line moves towards one axis as far as its row allows: centred each on its
   own row, the lines of a slanted bubble drifted like steps;
 - **a word is broken with a hyphen** only when the text would be under 10 sp and
-  under 1.3× the original's capitals, only for a size at least 20% larger, and
+  under 1.3× the original's capitals, only for a size at least 22% larger, and
   once a word ("темно-синій" counts as one word). `Hyphenation` breaks between
-  syllables, by rules, not a dictionary.
+  syllables, by rules, not a dictionary;
+- **as few words as can be** (2026-12-25, `Words.wrap`): of all ways into the same rows the one with the
+  fewest broken, "Ти | досить | обіз- | наний", not "Ти до- | сить | обізна- | ний": 137 words → 113.
+  A text that has one broken anyway may be as large as it gets with no more of them, not 10 sp.
 **How it compares:** 3.6% of the bubble texts came out under 7 sp, 18.7% under
 9 sp, 9.5% with a broken word; the Python has 3.2, 17.7 and 9.4. The sizes are
 the same but for 0.2% (the median); the rest is texts that sit right at 7 or 9 sp.
 With the 10 sp cap it is 3.4, 16.5 and 9.4%: the test's limits sit just above, and
-are not to be raised without the owner.
+are not to be raised without the owner. Since 2026-12-25: 3.1, 15.4 and 9.3%.
 **Line ends come from `BreakIterator`, filtered** (`LineBreaks`): only after a
 space, a hyphen or a dash, and between letters of a script without spaces. The
 JVM's own rules also break "...|ТАК?" and "сором’|язливим".
@@ -756,7 +763,9 @@ many blocks two, which give the same style as often):
   four, else 0.157 and none. Some titles are lettered in heavy or slanted capitals all
   through, and there that is plain speech. Lower limits were wrong every second time.
 - About 9 in 10 are right by eye (42 of each). A mistake costs only a look: "HEAVY" is mostly
-  slanted strokes, and came out italic. A selection of one or two bubbles doesn't know its page,
+  slanted strokes, and came out italic. **A text with fewer than two letters that have an upright stroke is
+  never italic** (2026-12-25, `WITH_STEM`): "YES.", "WOW", "MOM," lean in upright letters too. 44 of 5,866
+  blocks. A selection of one or two bubbles doesn't know its page,
   and may be styled otherwise than the whole page is.
 - **It takes** 13 to 25 ms a page on the MI 9 (11 to 33 blocks, debug build), up to 75 on the first
   page after a start; it may take 30. That is why a full page has two lines a block measured.
@@ -788,6 +797,12 @@ On 847 pages 323 texts that had a box have none now.
   "CLENCH" on *dja14* p10. **Tried first and no good:** plain ground, level letters, up to 1.5 times
   the usual size: none of the 16 and 17 of the others, for sounds in bubbles are large and lean.
   Nor does closing gaps in the outline help: with one pixel three drawn ones come back, with two six.
+- **A bubble round a sound must be one** (2026-12-25, `SoundFrame.isBubble`): the art's own light ground, a
+  panel's sky, a sleeve, a hand, passes for a bubble, and "glance" stood there five times as large, over
+  a face painted white. Not one the second search had to look for, unless it is laughter, which is said;
+  nor one that fills under 0.815 of its hull (its own part of it, where several texts share it). Of 78
+  sounds alone in a shape 45 were on the art, 37 of them are left alone now, and none of the 33 in bubbles.
+  On 847 pages 48 blocks. "PHEW" and "stare" on a panel's even ground can't be told, and stay translated.
 - **Not in the WebGPU reader:** it looks for no bubbles, so it can't tell the two apart.
 - **On the MI 9** (2026-12-25): *wja04* p18 keeps its six CLICKs, "Sway..." and CRACK, and the bubble CRACK
   touches is whole again; *wja09* p16 keeps four WHEEZE!; *dja16* p14 keeps TREMBLE and BRUSH, and STARE,
@@ -842,7 +857,8 @@ sentence were missing. The rule came with the first overlay (`ec76a1c70`), whose
 text was never under 9 sp and would have been cut off in such a box; the fitter has
 no such floor. It never had to do with neighbours. Small text can be zoomed, a
 missing one is not even noticed. **Don't** bring the limit back.
-**Don't:** inpaint art to get rid of more boxes: that is the owner's call. Don't
+**Don't:** inpaint art to get rid of more boxes: that is the owner's call (asked on 2026-12-25 for smooth
+ground only, a night sky or a glowing window: `defects.md`, DEF-47). Don't
 judge plainness by the box's average colour: thin hatching passes.
 
 ## A dark box where the lettering is light on dark
@@ -903,6 +919,35 @@ shape anyway.
 not ours to publish. The replay doesn't need it: grouping is the same without.
 **Don't:** drop the test against all the page's lines: a letter ML Kit cut off its
 line is a "drawing" otherwise, and stays on the page beside the translation.
+
+## In a bubble of more than one colour only the letters go
+
+**What** (2026-12-25, `UnevenGround`): where the inside of a shape is not one colour, it is not painted
+over. Each line's letters are, with a rim, in the colours of what is left round them (`GroundPatch`, a small
+picture kept with the block); all else stays as it is.
+**Why:** 60 pages looked at on the phone. Art shows through many bubbles, or fades into them, and was
+painted flat. Worse, one shape in eighty is no bubble but the light ground of a drawing: a panel's
+sky with its stones, a dog behind a fence, the clouds of a sigh went white. No rule tells those from
+bubbles by their shape alone; this way it does no harm to take one for the other.
+**When:** more than 4% of the shape's pixels, away from its texts, outline and drawings, are over 6 levels
+from its middle colour; or the ground close round a line is over 48 from it, a word on brown earth in a
+shape that is mostly sky. Of 4,425 shapes on 847 pages 237, and by eye all of them rightly. With 10
+levels it was 189, and pale clouds went.
+**What is a letter's:** what is over 48 levels from the ground beside the line, but for strokes of the art
+that go on past the line's room (1.2 of its height to the sides, 0.3 above and below); a rim of 0.18 of its
+height; and in a rim twice as wide what is over 16 levels: many letters have a glow. What is a little off by
+itself is another tone of the ground and stays: taking it all left the line's square on a grave.
+On a screen of dots no pixel tells a letter: there the whole line goes, in the dots' mean.
+**The gaps are filled** from a picture halved again and again until every square has some ground, and
+evenly in between. No model, no texture: a line of the art that ran under a letter ends there.
+**The text stays where the original was** (`BlockPlace.isAnchored`), on each row in the free stretch
+round it, and moves only when it could not be read there. In a real bubble that is the middle anyway;
+in a drawing it went across the panel.
+**Leaning letters are measured along their line,** in a bubble too: "PHEW" was as tall as its box, and
+its answer ten times too large.
+**It takes** 0.4 ms a shape on the PC, the patches included. A page that has any (one in seven) keeps
+0.2 MB of patches with its overlay, 3.3 at the most.
+**Don't** paint a missed letter out by guess: an "I" far off its line stays, where the flat paint hid it.
 
 ## Text outside bubbles is turned the way the original leans
 

@@ -127,8 +127,9 @@ class OcrLayoutTest {
             bubble: Int? = null,
             sounds: SoundWords = RegressionSet.costs.sounds,
             isFramed: Boolean = false,
+            isSecond: Boolean = false,
         ) = texts.mapIndexed { row, text -> item(text, 0, row * 25) }.let { lines ->
-            val ink = PageInk(listOf(shape), lines.map { bubble }, emptySet())
+            val ink = PageInk(listOf(shape.copy(second = isSecond)), lines.map { bubble }, emptySet())
             val page = TextBox(0, 0, 1000, 1000)
             OcrLayout.layOut(lines, TranslationSourceLanguage.ENGLISH, page, ink, sounds = sounds) { isFramed }
         }
@@ -140,9 +141,37 @@ class OcrLayoutTest {
         // In a bubble, said, or with no list to tell
         layOut("WAAAH!", bubble = 0).skipped shouldBe listOf(null)
         layOut("WAAAH!", isFramed = true).skipped shouldBe listOf(null)
+        // In what only the second search takes for one: the art's own light ground
+        layOut("CLICK", bubble = 0, isSecond = true).skipped shouldBe listOf(OcrLayout.SOUND_ON_THE_DRAWING)
+        layOut("HEY!", bubble = 0, isSecond = true).skipped shouldBe listOf(null)
+        layOut("HEH- HEH- HEH", bubble = 0, isSecond = true).skipped shouldBe listOf(null)
         layOut("HEY!").skipped shouldBe listOf(null)
         layOut("SFX: DASH").skipped shouldBe listOf(null)
         layOut("CLICK", sounds = SoundWords()).skipped shouldBe listOf(null)
+    }
+
+    @Test
+    fun `a laugh in one of two bubbles drawn joined is said there`() {
+        // One above the other, the upper to the right
+        val joined = BubbleShape(
+            listOf(100, 0, 200, 0, 200, 100, 120, 100, 120, 200, 0, 200, 0, 100, 100, 100),
+            TextBox(100, 0, 200, 100),
+        )
+        val lines = listOf(
+            TextItem("HA HA HA!", TextBox(110, 40, 190, 60)),
+            TextItem("SO WEAK!", TextBox(20, 140, 100, 160)),
+        )
+        val page = TextBox(0, 0, 1000, 1000)
+        fun skipped(shape: BubbleShape, bubbleOf: List<Int?>) = OcrLayout.layOut(
+            lines,
+            TranslationSourceLanguage.ENGLISH,
+            page,
+            PageInk(listOf(shape), bubbleOf, emptySet()),
+            sounds = RegressionSet.costs.sounds,
+        ).skipped
+        skipped(joined, listOf(0, 0)) shouldBe listOf(null, null)
+        // Alone in a shape like that it is on the drawing
+        skipped(joined, listOf(0, null)) shouldBe listOf(OcrLayout.SOUND_ON_THE_DRAWING, null)
     }
 
     @Test

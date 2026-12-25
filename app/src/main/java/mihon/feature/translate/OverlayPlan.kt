@@ -26,7 +26,8 @@ data class TurnedBox(
 /**
  * Where a block goes, in page pixels: in a bubble its [outline] (x, y pairs),
  * outside one the box round its original [text], [margin] wider, or [turned].
- * [drawings]: what is drawn in the bubble and stays.
+ * [drawings]: what is drawn in the bubble and stays. [isAnchored]: the text goes
+ * where the original's was, not to the bubble's middle.
  */
 class BlockPlace(
     val text: TextBox,
@@ -34,6 +35,7 @@ class BlockPlace(
     val outline: List<Int>? = null,
     val turned: TurnedBox? = null,
     val drawings: PixelMask? = null,
+    val isAnchored: Boolean = false,
 )
 
 /**
@@ -94,7 +96,8 @@ class BlockFrame(
  * One block's place in an [OverlayPlan]. [cutBy]: the blocks drawn over a part
  * of it, whose place its text keeps out of. [drawings] in its bubble and the
  * [letters] of the original, the box round them, are in the page's pixels,
- * [scale] times smaller than the plan's.
+ * [scale] times smaller than the plan's. [isAnchored]: the text goes round the
+ * middle of those.
  */
 class PlannedBlock(
     val frame: BlockFrame,
@@ -103,6 +106,7 @@ class PlannedBlock(
     val drawings: PixelMask? = null,
     private val letters: TextBox? = null,
     private val scale: Float = 1f,
+    isAnchored: Boolean = false,
 ) {
 
     /** Block [index]'s [border], kept [distance] away from. */
@@ -111,8 +115,12 @@ class PlannedBlock(
     private val width = ceil(frame.width).toInt() + 1
     private val height = ceil(frame.height).toInt() + 1
 
+    private val centre = letters?.takeIf { isAnchored }?.let {
+        frame.toFrame((it.left + it.right) / 2f * scale, (it.top + it.bottom) / 2f * scale)
+    }
+
     /** Where the text may go. */
-    val area: FitArea by lazy { FitArea(width, height, free) }
+    val area: FitArea by lazy { FitArea(width, height, free, centre) }
 
     /** The whole of its place, with what other blocks are drawn over. */
     val wholeArea: FitArea by lazy {
@@ -144,6 +152,7 @@ class PlannedBlock(
             width,
             height,
             BooleanArray(taken.size) { free[it] && (allowed[it] || away[it] > distance * Masks.PIXEL) },
+            centre,
         )
     }
 
@@ -206,7 +215,8 @@ class OverlayPlan(val blocks: List<PlannedBlock>, val order: List<Int>) {
                     PlannedBlock.Cut(above, border, if (isShape) DRAWN_OUTLINE_PX * scale else 0f)
                         .takeIf { reach(frame.border, border, it.distance) }
                 }
-                PlannedBlock(frame, inBubble, cutBy, places[index].drawings, places[index].text, scale)
+                val place = places[index]
+                PlannedBlock(frame, inBubble, cutBy, place.drawings, place.text, scale, place.isAnchored)
             }
             return OverlayPlan(blocks, order)
         }

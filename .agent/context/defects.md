@@ -830,6 +830,50 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 - **Files a fix would touch:** `webgpu/WebGpuLayout.kt`.
 - **Status:** open. The owner set this renderer aside until Mihon makes it the default.
 
+### DEF-47 — A white box on coloured ground (2026-12-25)
+
+- **What:** outside bubbles a text on a gradient, a glowing window or art gets a white box, where the original
+  was light letters or had a rim.
+- **Evidence:** looked at on the MI 9: *azh22* p29 (two on a blue window, one over the other), *vzh17* p11 (a purple
+  band), *xzh18* p13 (orange art), *czh23* p3 ("Stands up" on red), *dja10* p4 (a line on brown).
+- **A fix is ready, not applied:** where the ground is smooth, the letters can be painted out as in a bubble
+  (`UnevenGround`) and the text written without a box. That is 61 of the 639 texts that have a box on 847
+  pages, all of them good by eye. It makes up ground outside bubbles, which `decisions.md` ("No box where the
+  ground is plain") leaves to the owner. Boxes on art with lines stay in any case.
+- **Files a fix would touch:** `UnevenGround.kt`, `BlockGrounds.kt`, `TranslationOverlayView.kt`.
+- **Status:** open, the owner's call.
+
+### DEF-48 — Letters of the original stay, or art beside them goes (2026-12-25)
+
+- **What, on the MI 9:** a letter the reader's box left out stays beside the answer: the "A" of "All" on *qja04* p17,
+  the "S" of "SHE" on *aja02* p8, an "N" in a bubble the panel cuts on *xja03* p4. So do the "..." under two
+  captions of *xja10* p10. Where letters with a rim
+  stand on art, a wide white patch takes hair, dots or lines with it: *aja02* p8, *czh24* p3. A small head over a
+  bubble's edge loses a part of its hair on *dja03* p7. "UBB" on brown earth is painted in the sky's colour,
+  only its white rim lying in the shape that was found (*dja10* p4).
+- **Files a fix would touch:** `PlainGround.kt`, `Drawings.kt`.
+- **Status:** open, no safe rule yet.
+
+### DEF-49 — Texts in pieces, joined, or misread (2026-12-25)
+
+- **What, on the MI 9:** lettering set wide apart is several texts, "Character | Design" (*dja13* p6); the leaning
+  "Miinya will come too!" is two on the phone, on the PC it is one (*aja05* p21); "GARBAGE" and "NOT DANGEROUS..."
+  are read as one (*vzh17* p11). "SHUT UP." is "SHUT HP." (*aja03* p5); the full stops of four bubbles are commas
+  (*uja08* p15); a decorative font comes out in mixed capitals (*czh24* p3); a counter cut by the screen's
+  edge is "00" and loses its large figures (*cko17* p10); "Ngh..." stays in its bubble (*cko18* p14, as DEF-43).
+  And in how it is written: the heaviest shout of a page is not bold (*uja13* p7, few bubbles to compare it with),
+  "Добре!" in a tiny bubble is smaller than the original (*t1201* p0).
+- **Files a fix would touch:** `RegionRows.kt`, `LeaningTexts.kt`, `WordVote.kt`.
+- **Status:** open, each seen once.
+
+### DEF-50 — Marks and cries on the art are translated (2026-12-25)
+
+- **What, on the MI 9:** scanlators' and sites' marks get a box, "ZERO SCANS" (*qzh19* p5), "readmanga" (*xzh18* p13), the
+  end of ".com" (*yzh20* p15), a copyright line (*dja10* p4). So do cries no list knows, "ERKKKKK!" with a box over a
+  girl's hair (*uja04* p17), six small "HA" with a white rim (*vzh17* p11), and "BREATHE" (*dko17* p3).
+- **Files a fix would touch:** `OcrText.kt` (`holdsSiteAddress`), `SoundWords.kt`, `SoundFrame.kt`.
+- **Status:** open. A list of site and group names would do for the first; it is the owner's to want.
+
 ### DEF-35 — Texts side by side are mixed, sentences are cut in two (2026-12-23)
 
 - **What:** on 139 unseen pages of the 12 titles eight blocks mixed two texts that stand

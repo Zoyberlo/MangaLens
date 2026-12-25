@@ -12,6 +12,18 @@ import kotlin.math.min
  */
 internal object SoundFrame {
 
+    /**
+     * Whether [shape], found round a sound, is a bubble. One with bays is what the art leaves free of lines, and so
+     * is one the second search had to look for, unless the sound [isSaid].
+     */
+    fun isBubble(shape: BubbleShape, isSaid: Boolean): Boolean {
+        if (shape.second && !isSaid) return false
+        val box = shape.box
+        val (width, height) = box.width + 1 to box.height + 1
+        val inside = Masks.ofPolygon(shape.outline, box.left, box.top, width, height)
+        return inside.count { it } >= MIN_BUBBLE * Masks.hullArea(inside, width, height)
+    }
+
     /** Whether the light ground under [text] ends all round it in one bulging shape, on the page [page]. */
     fun isRound(text: TextBox, page: Luma): Boolean {
         val box = page.clip(text) ?: return false
@@ -67,4 +79,7 @@ internal object SoundFrame {
 
     /** The share of its hull it fills: what art leaves white has bays. */
     private const val MIN_BULGE = 0.8
+
+    /** The same of a bubble the flood fill found: the most ragged ones, round screams, fill 0.82. */
+    private const val MIN_BUBBLE = 0.815
 }

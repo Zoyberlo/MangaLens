@@ -118,6 +118,43 @@ class TextFitterTest {
         }
 
         @Test
+        fun `no word is broken that has a line to itself`() {
+            val fitted = fitter.inBubble("Ти досить обізнаний", area(45, 120), lettering = 20f)!!
+            fitted.broken shouldBe 1
+            fitted.texts().take(2) shouldContainExactly listOf("Ти", "досить")
+        }
+
+        @Test
+        fun `with a word broken the text may be as large as that allows`() {
+            // Whole it would be 7,6; easy to read is 10
+            val fitted = fitter.inBubble("Дякую, що дочекалися.", area(45, 200), lettering = 20f)!!
+            fitted.broken shouldBe 1
+            fitted.size shouldBeGreaterThan 11.5f
+        }
+
+        @Test
+        fun `a text moved for its size stays as near the middle as it can`() {
+            // A waist at the middle: two rooms, one above and one below
+            val waist = area(100, 200) { x, y -> y !in 100 until 110 || x in 40 until 60 }
+            val fitted = fitter.inBubble("Так", waist, lettering = 20f)!!
+            fitted.size shouldBe (36f plusOrMinus 0.2f)
+            val bottom = fitted.lines.single().top + fitted.lineHeight
+            bottom shouldBeLessThanOrEqual 100f
+            bottom shouldBeGreaterThan 94f
+        }
+
+        @Test
+        fun `a text goes round the place it is given, while it can be read there`() {
+            fun rowOf(centre: Pair<Float, Float>): Pair<Float, Float> {
+                val area = FitArea(200, 200, BooleanArray(200 * 200) { true }, centre)
+                val fitted = fitter.inBubble("Так", area, lettering = 20f)!!
+                return fitted.lines.single().let { it.centre to it.top + fitted.lineHeight / 2 }
+            }
+            rowOf(60f to 50f) shouldBe (60f to 50f)
+            rowOf(60f to 5f).second shouldBeGreaterThan 15f
+        }
+
+        @Test
         fun `a line ends at a word's own hyphen without another`() {
             val fitted = fitter.inBox("темно-синій", area(60, 60), lettering = 20f)!!
             fitted.texts() shouldContainExactly listOf("темно-", "синій")

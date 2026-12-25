@@ -17,8 +17,11 @@ class SoundWords(list: () -> Set<String> = { emptySet() }) {
     fun areAll(text: String): Boolean {
         val said = text.lowercase().split(' ', ':').map(::lettersOf).filter { it.isNotEmpty() }
         if (said.isEmpty() || said.any { word -> word.any(Char::isDigit) }) return false
-        return LAUGHTER.matches(said.joinToString("")) || (said.distinct().size <= MAX_WORDS && said.all(::isSound))
+        return isLaughter(text) || (said.distinct().size <= MAX_WORDS && said.all(::isSound))
     }
+
+    /** Whether [text] is but laughter, "HEH- HEH- HEH": somebody says that, a thing doesn't. */
+    fun isLaughter(text: String): Boolean = LAUGHTER.matches(lettersOf(text.lowercase()))
 
     /**
      * [text], nothing but listed sounds, with each as [names] has it, in the letters' size and with the marks it

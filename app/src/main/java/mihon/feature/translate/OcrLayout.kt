@@ -645,7 +645,8 @@ object OcrLayout {
      * `BubbleDetector` found), then skip the blocks outside
      * [selection] or without letters, those outside a bubble that no reader is
      * sure of or that are but [sounds] drawn there, in no small bubble of their own
-     * either ([isFramed], see [SoundFrame]), and those past the cap.
+     * either ([isFramed], see [SoundFrame]), those in what only looks like a bubble,
+     * and those past the cap.
      * `PageTranslator` runs this, and the regression fixtures replay it.
      *
      * Merge first, filter second. The other way round drops a bubble's first
@@ -679,7 +680,8 @@ object OcrLayout {
         var translated = 0
         val skipped = blocks.map { block ->
             // The first search's bubbles hold speech; a shape round an address is a badge
-            val spoken = ink.bubble(block.members.first())?.let(ink.bubbles::getOrNull)?.second == false
+            val bubble = ink.bubble(block.members.first())?.let(ink.bubbles::getOrNull)
+            val spoken = bubble?.second == false
             val isOutside = ink.bubble(block.members.first()) == null
             skipReason(TextItem(block.text, block.box), selection)
                 ?: "a site's address".takeIf { !spoken && OcrText.holdsSiteAddress(block.text) }
@@ -688,9 +690,19 @@ object OcrLayout {
                     isOutside && (sounds.areAll(block.text) || (isStrip && isLoneWord(block, lines))) &&
                         !isFramed(block.box)
                 }
+                ?: SOUND_ON_THE_DRAWING.takeIf {
+                    bubble != null && sounds.areAll(block.text) &&
+                        !SoundFrame.isBubble(partOf(bubble, block, blocks, ink), sounds.isLaughter(block.text))
+                }
                 ?: "over the block limit".takeIf { ++translated > MAX_BLOCKS_PER_SELECTION }
         }
         return SelectionLayout(deduped, blocks, skipped)
+    }
+
+    /** What of [bubble] is [block]'s: those drawn joined are one shape, and only together have they bays. */
+    private fun partOf(bubble: BubbleShape, block: Cluster, blocks: List<Cluster>, ink: PageInk): BubbleShape {
+        val held = blocks.filter { ink.bubble(it.members.first()) == ink.bubble(block.members.first()) }
+        return BubbleParts.split(bubble, held.map { it.box })[held.indexOf(block)] ?: bubble
     }
 
     /**

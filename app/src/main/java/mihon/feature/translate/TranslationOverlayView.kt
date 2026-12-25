@@ -192,6 +192,8 @@ class TranslationOverlayView(context: Context) : View(context) {
 
     // Opaque: the original's letters must not show through (DEF-15's first step)
 
+    private val patchPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+
     /** For a bubble that is not white, and for painting letters out on plain ground. */
     private val groundPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
@@ -521,6 +523,9 @@ class TranslationOverlayView(context: Context) : View(context) {
         val drawings: PlacedMask? = block.bubble?.drawings?.let { PlacedMask(it, scale) }
         val letters: PlacedMask? = block.plain?.letters?.let { PlacedMask(it, scale) }
 
+        /** The page's ground where the original's letters are, when they alone are painted out. */
+        val patch: PlacedPatch? = block.patch?.let { PlacedPatch(it, scale) }
+
         /** The bubbles over it with their drawn outlines, which are not painted over. */
         val shapesOver: List<Path> = place.cutBy.filter { it.distance > 0 }.map { cut ->
             val shape = pathOf(cut.border)
@@ -548,6 +553,13 @@ class TranslationOverlayView(context: Context) : View(context) {
         val bitmap: Bitmap = createBitmap(mask.box.width, mask.box.height, Bitmap.Config.ALPHA_8).apply {
             copyPixelsFromBuffer(ByteBuffer.wrap(mask.toAlpha(rowBytes)))
         }
+    }
+
+    /** The page's ground made up under letters, as a [bitmap] of its colours, and [where] it goes in the plan. */
+    private class PlacedPatch(patch: GroundPatch, scale: Float) {
+        val where = with(patch.box) { RectF(left * scale, top * scale, right * scale, bottom * scale) }
+        val bitmap: Bitmap =
+            Bitmap.createBitmap(patch.pixels, patch.box.width, patch.box.height, Bitmap.Config.ARGB_8888)
     }
 
     /** Lays texts out in the typeface each is drawn in, on a plan [scale] times as large as its page. For one thread. */
@@ -626,6 +638,7 @@ class TranslationOverlayView(context: Context) : View(context) {
                     outline = block.bubble?.outline?.takeIf { it.size >= 6 },
                     turned = block.turned,
                     drawings = block.bubble?.drawings,
+                    isAnchored = block.patch != null,
                 )
             },
             scale = scale,
@@ -764,8 +777,15 @@ class TranslationOverlayView(context: Context) : View(context) {
         }
     }
 
-    /** Paints a bubble's inside with [fill], all but what is drawn in it and not under its lines. */
+    /**
+     * Paints a bubble's inside with [fill], all but what is drawn in it and not under its lines. Where the inside is
+     * not one colour only the letters are painted out.
+     */
     private fun fillBubble(canvas: Canvas, shown: Shown, written: WrittenText, fill: Paint) {
+        if (shown.patch != null && shown.block !== selectedBlock) {
+            canvas.drawBitmap(shown.patch.bitmap, null, shown.patch.where, patchPaint)
+            return
+        }
         val drawings = shown.drawings
         if (drawings == null) {
             canvas.drawPath(shown.outline, fill)

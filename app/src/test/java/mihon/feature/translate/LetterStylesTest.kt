@@ -150,6 +150,14 @@ class LetterStylesTest {
     }
 
     @Test
+    fun `a word without upright strokes shows no slant, but its weight`() {
+        // "WOW", "YES", "MOM,": the letters lean of themselves
+        val look = LetterLook(0.21f, slant = 16f)
+        styleOf(LetterStyles.Block(look, letters = 3, isInBubble = true, stems = 1)) shouldBe LetterStyle.BOLD
+        styleOf(LetterStyles.Block(look, letters = 3, isInBubble = true, stems = 2)) shouldBe LetterStyle.BOLD_ITALIC
+    }
+
+    @Test
     fun `a page lettered in heavy or slanted capitals all through is plain speech`() {
         val slanted = List(4) { block(0.24f, slant = 12f) }
         LetterStyles.of(slanted).distinct() shouldBe listOf(LetterStyle.REGULAR)

@@ -1,6 +1,7 @@
 package mihon.feature.translate
 
 import java.text.BreakIterator
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -9,7 +10,7 @@ import kotlin.math.min
 /**
  * The area a text may be written in: [width] × [height] cells, [free] row by
  * row. A bubble, a box, or what its neighbours leave of either. The text goes
- * round [centre], or the middle of the free cells.
+ * round [centre] if it can be read there, or the middle of the free cells.
  */
 class FitArea(
     val width: Int,
@@ -17,6 +18,9 @@ class FitArea(
     private val free: BooleanArray,
     centre: Pair<Float, Float>? = null,
 ) {
+
+    /** Whether it says itself where the text goes. */
+    val isAnchored = centre != null
 
     /** For each cell, how many are free from it straight down. */
     private val below = IntArray(free.size).also { below ->
@@ -52,7 +56,10 @@ class FitArea(
         return column in 0 until width && row in 0 until height && free[row * width + column]
     }
 
-    /** The widest stretch free all the way from [top] to [bottom]; null when there is none. */
+    /**
+     * The widest stretch free all the way from [top] to [bottom], or the one the text's own place is in; null when
+     * there is none.
+     */
     fun span(top: Float, bottom: Float): ClosedFloatingPointRange<Float>? {
         val from = floor(top).toInt()
         val to = ceil(bottom).toInt()
@@ -64,9 +71,9 @@ class FitArea(
                 if (x < width && below[from * width + x] >= to - from) {
                     if (start < 0) start = x
                 } else if (start >= 0) {
-                    if (best == null || x - start > best!!.endInclusive - best!!.start) {
-                        best = start.toFloat()..x.toFloat()
-                    }
+                    val stretch = start.toFloat()..x.toFloat()
+                    if (isAnchored && centreX in stretch) return@getOrPut stretch
+                    if (best == null || x - start > best!!.endInclusive - best!!.start) best = stretch
                     start = -1
                 }
             }
@@ -136,23 +143,76 @@ class TextFitter(private val unit: Float, private val widthOf: (String) -> Float
         // Tiny lettering may grow until it is easily read, when there is room
         val most = max(enlarged * lettering, SMALL_SP * unit)
 
-        fun largest(hyphens: Boolean, most: Float): FittedText? {
-            val centred = largestAt(words, area, middle, pad, hyphens, most)
-            if (!moveUpAndDown || (centred != null && centred.size >= most * NEARLY)) return centred
+        fun largest(broken: Int, most: Float): FittedText? {
+            val centred = largestAt(words, area, middle, pad, broken, most)
+            val enough = if (area.isAnchored) min(most, COMFORTABLE * lettering) else most
+            if (!moveUpAndDown || (centred != null && centred.size >= enough * NEARLY)) return centred
             // Elsewhere only for a clear gain: the body's middle looks best
             val toBox = area.height / 2f - area.centreY
             val others = OTHER_CENTRES.map { middle + it * toBox } + SHIFTS.map { middle + it * area.height }
-            val moved = others.mapNotNull { largestAt(words, area, it, pad, hyphens, most) }.maxByOrNull { it.size }
+            val moved = others.mapNotNull { largestAt(words, area, it, pad, broken, most) }.maxByOrNull { it.size }
             return if (moved != null && moved.size > (centred?.size ?: 0f) * WORTH_MOVING) moved else centred
         }
 
-        val whole = largest(hyphens = false, most)
+        val fitted = whole(::largest, most, lettering)?.let { movedBack(it, area, middle, pad) }
+        if (fitted == null || !moveUpAndDown || fitted.lines.isEmpty()) return fitted
+        fun FittedText.away() = abs(lines.first().top + lines.size * lineHeight / 2 - middle)
+        if (fitted.away() <= CLOSE * area.height) return fitted
+        // Broken into other lines, and a touch smaller, it may stand nearer the middle
+        val nearer = NEARER.mapNotNull { share ->
+            at(words, area, fitted.size * AS_GOOD, middle + share * area.height, pad, fitted.broken)
+        }.map { movedBack(it, area, middle, pad) }.minByOrNull { it.away() }
+        return nearer?.takeIf { it.away() < fitted.away() - CLOSE * area.height } ?: fitted
+    }
+
+    /** The text whole, or some words broken where it would be small otherwise: [largest] tells its size with so many. */
+    private fun whole(largest: (broken: Int, most: Float) -> FittedText?, most: Float, lettering: Float): FittedText? {
+        val whole = largest(0, most)
         val readable = min(COMFORTABLE * lettering, SMALL_SP * unit)
         if (whole != null && (whole.size >= readable || whole.size >= most * NEARLY)) return whole
         // Small text: words broken between syllables, if that helps enough
         val size = whole?.size ?: 0f
-        val broken = largest(hyphens = true, min(most, max(size * WORTH_BREAKING * 1.01f, readable)))
-        return if (broken != null && broken.size > size * WORTH_BREAKING) broken else whole
+        val broken = largest(Int.MAX_VALUE, min(most, max(size * WORTH_BREAKING * 1.01f, readable)))
+        if (broken == null || broken.size <= size * WORTH_BREAKING) return whole
+        // With as many words broken it may be as large as any other
+        return largest(broken.broken, most)?.takeIf { it.size > broken.size } ?: broken
+    }
+
+    /**
+     * [text] as near the row [middle] as its lines go. It may have been written on other rows for its size, and has
+     * often fewer lines than rows were kept for it: then the empty ones are below.
+     */
+    private fun movedBack(text: FittedText, area: FitArea, middle: Float, pad: Float): FittedText {
+        if (text.lines.isEmpty()) return text
+        val tall = text.lines.size * text.lineHeight
+        val now = text.lines.first().top
+        for (step in 0 until STEPS_BACK) {
+            val top = middle - tall / 2 + (now - middle + tall / 2) * step / STEPS_BACK
+            if (top < pad || top + tall > area.height - pad) continue
+            val spans = text.lines.indices.map { line ->
+                area.span(top + line * text.lineHeight, top + (line + 1) * text.lineHeight)
+            }
+            if (text.lines.indices.any { (spans[it]?.width ?: 0f) - 2 * pad < text.lines[it].width }) continue
+            return FittedText(
+                size = text.size,
+                lineHeight = text.lineHeight,
+                lines = text.lines.mapIndexed { index, line ->
+                    val centre = centreIn(spans[index]!!, line.width, area, pad)
+                    FittedLine(line.text, line.start, centre, top + index * text.lineHeight, line.width, line.broken)
+                },
+                broken = text.broken,
+            )
+        }
+        return text
+    }
+
+    private val ClosedFloatingPointRange<Float>.width get() = endInclusive - start
+
+    /** As near one axis as each row allows: the rows of a slanted bubble drift like steps. */
+    private fun centreIn(span: ClosedFloatingPointRange<Float>, width: Float, area: FitArea, pad: Float): Float {
+        val from = span.start + pad + width / 2
+        val to = span.endInclusive - pad - width / 2
+        return if (from < to) area.centreX.coerceIn(from, to) else (from + to) / 2
     }
 
     private fun largestAt(
@@ -160,15 +220,15 @@ class TextFitter(private val unit: Float, private val widthOf: (String) -> Float
         area: FitArea,
         centre: Float,
         pad: Float,
-        hyphens: Boolean,
+        broken: Int,
         most: Float,
     ): FittedText? {
         var low = MIN_SIZE_SP * unit
-        var best = at(words, area, low, centre, pad, hyphens) ?: return null
+        var best = at(words, area, low, centre, pad, broken) ?: return null
         var high = most
         repeat(SEARCH_STEPS) {
             val size = (low + high) / 2
-            val fitted = at(words, area, size, centre, pad, hyphens)
+            val fitted = at(words, area, size, centre, pad, broken)
             if (fitted == null) {
                 high = size
             } else {
@@ -179,40 +239,45 @@ class TextFitter(private val unit: Float, private val widthOf: (String) -> Float
         return best
     }
 
-    /** The text at [size], as few lines as do, round the row [centre]; null when it does not fit. */
-    private fun at(words: Words, area: FitArea, size: Float, centre: Float, pad: Float, hyphens: Boolean): FittedText? {
+    /**
+     * The text at [size] round the row [centre], as few of its words broken as can be, [broken] at the most, in as
+     * few lines as do; null when it does not fit.
+     */
+    private fun at(words: Words, area: FitArea, size: Float, centre: Float, pad: Float, broken: Int): FittedText? {
         val lineHeight = size * LINE_HEIGHT
         val room = max(1f, area.width - 2 * pad)
-        var count = max(1, (words.width * size / room).toInt())
-        repeat(MAX_LINES) {
+        val least = max(1, (words.width * size / room).toInt())
+        var best: FittedText? = null
+        for (count in least until least + MAX_LINES) {
             val top = centre - count * lineHeight / 2
-            if (top < pad || top + count * lineHeight > area.height - pad) return null
+            if (top < pad || top + count * lineHeight > area.height - pad) break
             val spans = List(count) { line ->
-                area.span(top + line * lineHeight, top + (line + 1) * lineHeight) ?: return null
+                area.span(top + line * lineHeight, top + (line + 1) * lineHeight)
             }
-            if (spans.any { it.endInclusive - it.start - 2 * pad < 1 }) return null
-            val lines = words.wrap(size, spans.map { it.endInclusive - it.start - 2 * pad }, hyphens)
-            if (lines != null) {
-                return FittedText(
-                    size = size,
-                    lineHeight = lineHeight,
-                    lines = lines.mapIndexed { index, line ->
-                        // As near one axis as each row allows: the rows of a slanted bubble drift like steps
-                        val half = line.width / 2
-                        val from = spans[index].start + pad + half
-                        val to = spans[index].endInclusive - pad - half
-                        val middle = if (from < to) area.centreX.coerceIn(from, to) else (from + to) / 2
-                        FittedLine(line.text, line.start, middle, top + index * lineHeight, line.width, line.broken)
-                    },
-                    broken = lines.count { it.broken },
-                )
-            }
-            count++
+            if (spans.any { it == null || it.width - 2 * pad < 1 }) break
+            val fewer = min(broken, (best?.broken ?: Int.MAX_VALUE) - 1)
+            val lines = words.wrap(size, spans.map { it!!.width - 2 * pad }, fewer) ?: continue
+            best = FittedText(
+                size = size,
+                lineHeight = lineHeight,
+                lines = lines.mapIndexed { index, line ->
+                    val middle = centreIn(spans[index]!!, line.width, area, pad)
+                    FittedLine(line.text, line.start, middle, top + index * lineHeight, line.width, line.broken)
+                },
+                broken = lines.count { it.broken },
+            )
+            if (best.broken == 0) break
         }
-        return null
+        return best
     }
 
     private class Line(val text: String, val start: Int, val width: Float, val broken: Boolean)
+
+    /** Where [line] begins: at a piece of the text, or [cut] letters into it; [isBroken]: its word is already. */
+    private data class Place(val line: Int, val piece: Int, val cut: Int, val isBroken: Boolean)
+
+    /** The [line] and all [after] it, with how many words are [broken] in them. */
+    private class Rest(val broken: Int, val line: Line?, val after: Rest?)
 
     /** A text cut where a line may end, with the widths of the pieces. */
     private inner class Words(private val text: String) {
@@ -227,69 +292,74 @@ class TextFitter(private val unit: Float, private val widthOf: (String) -> Float
 
         private val pieces = (listOf(0) + LineBreaks.of(text)).distinct()
             .zipWithNext { from, to -> Piece(from, text.substring(from, to)) }
+            .filter { it.bare.isNotEmpty() }
         private val widths = HashMap<String, Float>()
 
         val width = pieces.sumOf { it.wholeWidth.toDouble() }.toFloat()
 
-        /** The lines of the text at [size] when they are [rooms] wide, null when it needs more. */
-        fun wrap(size: Float, rooms: List<Float>, hyphens: Boolean): List<Line>? {
-            val lines = mutableListOf<Line>()
-            val line = StringBuilder()
-            var start = 0
-            var wide = 0f
-            fun end(broken: Boolean, width: Float) {
-                lines += Line(line.toString().trimEnd(), start, width * size, broken)
-                line.clear()
-                wide = 0f
-            }
+        /**
+         * The lines of the text at [size] when they are [rooms] wide, with as few of its words broken as can be;
+         * null when it needs more lines, or more than [broken] words broken.
+         */
+        fun wrap(size: Float, rooms: List<Float>, broken: Int): List<Line>? {
+            val known = HashMap<Place, Rest?>()
 
-            var bareWide = 0f
-            var wasBroken = false
-            for (piece in pieces) {
-                if (piece.bare.isEmpty()) continue
-                var rest = piece.bare
-                var restStart = piece.start
-                var restWidth = piece.bareWidth
-                while (true) {
-                    if (lines.size >= rooms.size) return null
-                    val room = rooms[lines.size] / size
-                    if (wide + restWidth <= room) {
-                        if (line.isEmpty()) start = restStart
-                        line.append(rest).append(piece.whole, piece.bare.length, piece.whole.length)
-                        bareWide = wide + restWidth
-                        wide = bareWide + piece.wholeWidth - piece.bareWidth
-                        // "темно-" and "синій" are one word
-                        if (piece.whole.length > piece.bare.length) wasBroken = false
-                        break
-                    }
-                    // One break a word: two make it hard to read
-                    val cut = if (hyphens && !wasBroken) {
-                        piece.syllables.lastOrNull { wide + widthOfPart(rest.take(it) + "-") <= room }
-                    } else {
-                        null
-                    }
+            /** What is left from [place] on, written from the line [number] on. */
+            fun from(place: Place, number: Int): Rest? {
+                if (place.piece == pieces.size) return END
+                if (number == rooms.size) return null
+                if (place in known) return known[place]
+                val room = rooms[number] / size
+                val start = pieces[place.piece].start + place.cut
+                var wide = 0f
+                var bareWide = 0f
+                var next = place
+                // Whole words, as many as go in; the rest of the word before first
+                while (next.piece < pieces.size) {
+                    val piece = pieces[next.piece]
+                    val width = if (next.cut == 0) piece.bareWidth else widthOfPart(piece.bare.substring(next.cut))
+                    if (wide + width > room) break
+                    bareWide = wide + width
+                    wide = bareWide + piece.wholeWidth - piece.bareWidth
+                    // "темно-" and "синій" are one word
+                    val isOneWord = piece.whole.length == piece.bare.length
+                    next = Place(number, next.piece + 1, cut = 0, isBroken = next.isBroken && isOneWord)
+                }
+                var best: Rest? = null
+                if (next !== place) {
+                    val end = pieces[next.piece - 1].let { it.start + it.bare.length }
+                    val line = Line(text.substring(start, end), start, bareWide * size, broken = false)
+                    best = from(next.copy(line = number + 1), number + 1)?.let { Rest(it.broken, line, it) }
+                }
+                // One break a word: two make it hard to read
+                if (broken > 0 && best?.broken != 0 && next.piece < pieces.size && !next.isBroken) {
+                    val piece = pieces[next.piece]
+                    val cut = piece.syllables.lastOrNull { wide + widthOfPart(piece.bare.take(it) + "-") <= room }
                     if (cut != null) {
-                        if (line.isEmpty()) start = restStart
-                        line.append(rest, 0, cut).append('-')
-                        end(broken = true, wide + widthOfPart(rest.take(cut) + "-"))
-                        rest = rest.substring(cut)
-                        restStart += cut
-                        restWidth = widthOfPart(rest)
-                        wasBroken = true
-                    } else {
-                        if (line.isEmpty()) return null
-                        end(broken = false, bareWide)
+                        val width = wide + widthOfPart(piece.bare.take(cut) + "-")
+                        val line = Line(text.substring(start, piece.start + cut) + "-", start, width * size, true)
+                        val after = from(Place(number + 1, next.piece, cut, isBroken = true), number + 1)
+                        if (after != null && after.broken + 1 < (best?.broken ?: Int.MAX_VALUE)) {
+                            best = Rest(after.broken + 1, line, after)
+                        }
                     }
                 }
+                known[place] = best
+                return best
             }
-            if (line.isNotEmpty()) end(broken = false, bareWide)
-            return lines
+
+            val first = from(Place(line = 0, piece = 0, cut = 0, isBroken = false), number = 0) ?: return null
+            if (first.broken > broken) return null
+            return generateSequence(first) { it.after }.mapNotNull { it.line }.toList()
         }
 
         private fun widthOfPart(part: String) = widths.getOrPut(part) { widthOf(part) }
     }
 
     private companion object {
+        /** Nothing left to write. */
+        val END = Rest(broken = 0, line = null, after = null)
+
         // Shares of the area's shorter side, up to so many dp
         const val BUBBLE_MARGIN = 0.035f
         const val BOX_MARGIN = 0.06f
@@ -307,14 +377,22 @@ class TextFitter(private val unit: Float, private val widthOf: (String) -> Float
         const val MIN_SIZE_SP = 1f
 
         const val WORTH_MOVING = 1.1f
-        const val WORTH_BREAKING = 1.2f
+        const val WORTH_BREAKING = 1.22f
         const val NEARLY = 0.98f
+
+        /** Off the middle by so much of the area's height, a text looks as if it were there. */
+        const val CLOSE = 0.03f
+        const val AS_GOOD = 0.975f
+        val NEARER = (-8..8).map { it * 0.02f }
 
         // Other rows to centre on: towards the box's middle and past it, and up and down
         val OTHER_CENTRES = listOf(0.5f, 1f, 1.5f)
         val SHIFTS = listOf(-0.16f, -0.08f, 0.08f, 0.16f)
 
         const val SEARCH_STEPS = 9
+
+        /** Places tried between the row a text was moved from and the one it was moved to. */
+        const val STEPS_BACK = 8
         const val MAX_LINES = 40
 
         val WHITESPACE = Regex("\\s")

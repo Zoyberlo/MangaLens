@@ -1,5 +1,7 @@
 package mihon.feature.translate
 
+import java.util.concurrent.ConcurrentHashMap
+
 /**
  * What each block shown stands on: its bubble with what is drawn in it, or
  * outside one the plain ground its letters can be painted out on. Joins the
@@ -17,7 +19,8 @@ internal object BlockGrounds {
      * A block shown, [index] into the layout's. [bubble]: its part of the shape it
      * is in, [drawings][BubbleShape.drawings] known. [boxColour]: outside one, as
      * [BoxGround] has it. [box]: round its text, with the letters its lines' boxes cut
-     * ([CutLetters]).
+     * ([CutLetters]). [patch]: the page under its letters, which alone are painted out in
+     * a bubble whose inside is not one colour ([UnevenGround]).
      */
     class Block(
         val index: Int,
@@ -27,6 +30,7 @@ internal object BlockGrounds {
         val turned: TurnedBox?,
         val plain: PlainGround?,
         val boxColour: Int? = null,
+        val patch: GroundPatch? = null,
     )
 
     /** For the blocks [layout] keeps of [lines], in order. Without a [page] no drawing and no plain ground is known. */
@@ -45,16 +49,26 @@ internal object BlockGrounds {
         fun bubbleOf(block: Int) = layout.blocks[block].members.map(ink::bubble).distinct().singleOrNull()
 
         // Several utterances in one shape: a part of it for each
+        val patches = ConcurrentHashMap<Int, GroundPatch>()
         val bubbles = SideBySide.map(
             layout.blocks.indices.groupBy(::bubbleOf).filterValues { held -> held.any(layout.kept::contains) }.toList(),
         ) { (bubble, held) ->
-            val shape = bubble?.let(ink.bubbles::getOrNull) ?: return@map emptyList()
+            val found = bubble?.let(ink.bubbles::getOrNull) ?: return@map emptyList()
             val boxes = held.map { layout.blocks[it].box }
-            val drawings = page?.let {
-                val lettering = held.map { OcrLayout.lettering(linesOf(it), turned = null) }.sorted()[held.size / 2]
-                Drawings.of(it.luma, shape.outline, texts.filterNotNull(), boxes, lettering)
+            if (page == null) return@map held.zip(BubbleParts.split(found, boxes))
+            val lettering = held.map { OcrLayout.lettering(linesOf(it), turned = null) }.sorted()[held.size / 2]
+            val shape = found.copy(
+                drawings = Drawings.of(page.luma, found.outline, texts.filterNotNull(), boxes, lettering),
+            )
+            val region = with(page.luma) { TextBox(left, top, right, bottom) }
+            val lines = held.map { block -> linesOf(block).map(TextItem::box) }
+            val isUneven = UnevenGround.isUneven(shape, lines.flatten(), lettering, region, page::read)
+            held.zip(BubbleParts.split(shape, boxes)).onEachIndexed { position, (block, part) ->
+                if (!isUneven || part == null) return@onEachIndexed
+                val others = lines.filterIndexed { other, _ -> other != position }.flatten()
+                val patch = UnevenGround.patchOf(part.outline, lines[position], region, others, page::read)
+                if (patch != null) patches[block] = patch
             }
-            held.zip(BubbleParts.split(shape.copy(drawings = drawings), boxes))
         }.flatten().toMap()
         val blocks = layout.kept.map { index ->
             val bubble = bubbles[index]
@@ -62,10 +76,12 @@ internal object BlockGrounds {
             Block(
                 index,
                 layout.blocks[index].box,
-                OcrLayout.lettering(linesOf(index), turned),
+                // Leaning letters are not as tall as their line's box, in a bubble either
+                OcrLayout.lettering(linesOf(index), turned ?: OcrLayout.turnedBox(linesOf(index))),
                 bubble,
                 turned,
                 plain = null,
+                patch = patches[index],
             )
         }
         if (page == null) return blocks

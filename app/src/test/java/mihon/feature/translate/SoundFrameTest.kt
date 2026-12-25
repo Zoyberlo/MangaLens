@@ -83,6 +83,22 @@ class SoundFrameTest {
     }
 
     @Test
+    fun `a shape round a sound is a bubble when it bulges and was found at once`() {
+        fun shape(vararg outline: Int, second: Boolean = false) =
+            BubbleShape(outline.toList(), TextBox(0, 0, 1, 1), second)
+        fun isBubble(shape: BubbleShape) = SoundFrame.isBubble(shape, isSaid = false)
+        isBubble(shape(0, 0, 200, 0, 200, 90, 0, 90)) shouldBe true
+        val second = shape(0, 0, 200, 0, 200, 90, 0, 90, second = true)
+        isBubble(second) shouldBe false
+        SoundFrame.isBubble(second, isSaid = true) shouldBe true
+        // A scream's points, and a panel's ground round a head
+        isBubble(
+            shape(0, 0, 50, 10, 100, 0, 150, 10, 200, 0, 190, 45, 200, 90, 150, 80, 100, 90, 50, 80, 0, 90, 10, 45),
+        ) shouldBe true
+        isBubble(shape(0, 0, 200, 0, 200, 90, 150, 90, 150, 30, 50, 30, 50, 90, 0, 90)) shouldBe false
+    }
+
+    @Test
     fun `nor is a panel, a grey patch, or what the art leaves white`() {
         isRound {
             color = Color.WHITE

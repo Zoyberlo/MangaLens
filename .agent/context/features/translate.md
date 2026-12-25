@@ -389,6 +389,10 @@ the search to 179 pages of other titles (outside git).
   its ground (`TranslatedBlock.ground`; white text on a dark one). The text fills
   the shape **row by row**: each line is as wide as the bubble is there. The
   bubble's own outline frames it; only an uncertain reading gets the amber border.
+- **Not where its inside is more than one colour** (`UnevenGround`, `TranslatedBlock.patch`): there
+  only the letters are painted out, in the colours round them, and the text goes round the
+  original's place. See-through bubbles keep what shows in them, and a drawing taken for a
+  bubble loses nothing.
 - **What is drawn in a bubble stays** (`Drawings`): a small head, a heart, a
   button's frame. The text keeps 2 dp off it. Where that makes it much
   smaller than the original's letters' own place does, it goes there, and only the
@@ -422,8 +426,9 @@ the search to 179 pages of other titles (outside git).
 - **Text size** (`TextFitter`): the largest at which every line fits its row, up to
   1.8× the original's capitals, or 10 sp if that is more. Small text (under 10 sp)
   may break a word between
-  syllables with a hyphen (`Hyphenation`), once a word, if that makes it 20%
-  larger. No word is cut otherwise.
+  syllables with a hyphen (`Hyphenation`), once a word and as few as can be, if that makes it 22%
+  larger. No word is cut otherwise. The lines stand round the bubble's middle, or as near it as
+  they fit.
 - **Laid out once,** with the page as wide as the view, kept until the blocks
   change (`currentPlan`), and only drawn larger on zoom: the lines stay as they
   are. It takes up to 0.35 s a page on the MI 9 (debug build), on a background
@@ -698,7 +703,7 @@ Where ML Kit finds no line at all, the detector's are read all the same.
 A block outside bubbles that no reader is sure of is dropped later, in
 `OcrLayout.layOut`, as "ink of the drawing"; and so are sounds and cries lettered over the art
 (`SoundWords`; `decisions.md`, "Sounds drawn over the art stay"), unless a small bubble of their
-own is round them (`SoundFrame`). A selection of nothing else says there is no text.
+own is round them, and those in a shape that is none (`SoundFrame`). A selection of nothing else says there is no text.
 
 The log gives the count and the time of each part: `Read 45 lines, 13 of them
 twice, in 2742 ms (crops 1, first reader 1514, second 992, vote 6, ink 47, its

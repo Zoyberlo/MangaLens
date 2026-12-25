@@ -30,8 +30,11 @@ class LetterLook(val weight: Float, val slant: Float)
  */
 internal object LetterStyles {
 
-    /** A block as the rule sees it. [look]: null when its letters could not be measured. */
-    class Block(val look: LetterLook?, val letters: Int, val isInBubble: Boolean)
+    /**
+     * A block as the rule sees it. [look]: null when its letters could not be measured. [stems]: how many of its
+     * [letters] have an upright stroke; the others say nothing of a slant.
+     */
+    class Block(val look: LetterLook?, val letters: Int, val isInBubble: Boolean, val stems: Int = letters)
 
     /** For the blocks [kept] of [lines], in the order of [grounds]. */
     fun of(
@@ -49,6 +52,7 @@ internal object LetterStyles {
                     look = lookOf(block.members.map(lines::get), most, page),
                     letters = block.text.count(Char::isLetter),
                     isInBubble = ground.bubble != null,
+                    stems = block.text.count { it in WITH_STEM },
                 )
             },
         )
@@ -68,7 +72,7 @@ internal object LetterStyles {
             val look = block.look ?: return@map LetterStyle.REGULAR
             LetterStyle.of(
                 isBold = look.weight >= BOLD * weight,
-                isItalic = look.slant >= LEANING && look.slant >= slant + MORE_LEANING,
+                isItalic = look.slant >= LEANING && look.slant >= slant + MORE_LEANING && block.stems >= MIN_STEMS,
             )
         }
     }
@@ -303,6 +307,10 @@ internal object LetterStyles {
     private const val BOLD = 1.35f
     private const val LEANING = 12f
     private const val MORE_LEANING = 8f
+
+    /** Of "WOW", "YES" and "MOM," in upright letters the strokes lean too. M's do in most comic fonts. */
+    private const val WITH_STEM = "BDEFHIJKLNPRTUbdfhijklmnpqrtu"
+    private const val MIN_STEMS = 2
 
     // The lines measured
     private const val LINES_A_PAGE = 48
