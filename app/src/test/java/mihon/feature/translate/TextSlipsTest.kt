@@ -57,6 +57,12 @@ class TextSlipsTest {
     }
 
     @Test
+    fun `noughts in a drawn out word are O's, and a Z is no Z before ND`() {
+        all("I'M S00000 BORED!" to "I'M SOOOOO BORED!", "0O0HH" to "OOOHH", "THE ZND LEGION" to "THE 2ND LEGION")
+        unchanged("A100", "2000", "ZONE")
+    }
+
+    @Test
     fun `a few words are never one`() {
         all("TOOMUCH." to "TOO MUCH.", "Ofcourse!" to "Of course!", "ALOT OF" to "A LOT OF")
         unchanged("ALLOT", "ALSO", "INTO", "WELCOME")

@@ -218,8 +218,8 @@ That is also where every bug so far has actually been.
 - **`OcrText`** — digit repair, the two-pass quality comparison, normalization,
   and the script-mismatch fallback.
 - **`OcrLayout`** — `TextBox`/`TextItem` and the rules that rebuild a speech
-  bubble out of the per-line boxes ML Kit returns: `shouldMerge`,
-  `orderForReading`, `merge`.
+  bubble out of the per-line boxes ML Kit returns: `layOut`,
+  `cluster`, `merge`.
 
 Both are free of Android and of the classes that own ML Kit, network clients and
 preferences. `PageTranslator` and `PageTextRecognizer` only convert to and from

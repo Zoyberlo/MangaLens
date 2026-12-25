@@ -556,25 +556,6 @@ object OcrLayout {
     }
 
     /**
-     * Reading order for two boxes about to be joined. Boxes on the same row are
-     * ordered horizontally — right to left for Japanese, whose vertical columns
-     * run that way — and otherwise top to bottom.
-     */
-    fun orderForReading(
-        a: TextItem,
-        b: TextItem,
-        language: TranslationSourceLanguage,
-    ): List<TextItem> {
-        val lineSize = minOf(a.box.height, b.box.height).coerceAtLeast(1)
-        val sameRow = kotlin.math.abs(a.box.top - b.box.top) < lineSize / 2
-        return when {
-            !sameRow -> listOf(a, b).sortedBy { it.box.top }
-            language == TranslationSourceLanguage.JAPANESE -> listOf(a, b).sortedByDescending { it.box.left }
-            else -> listOf(a, b).sortedBy { it.box.left }
-        }
-    }
-
-    /**
      * How many times smaller a page of this size is read: a very large one at half its
      * size. Not a long strip: there the width counts, and it is read in bands.
      */

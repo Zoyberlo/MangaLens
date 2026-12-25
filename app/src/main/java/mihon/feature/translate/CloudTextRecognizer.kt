@@ -88,8 +88,6 @@ class CloudTextRecognizer(
     /** Requests already spent this month, for the settings subtitle. */
     fun usedThisMonth(engine: OcrEngine): Int = quotas[engine]?.used() ?: 0
 
-    fun monthlyLimit(engine: OcrEngine): Int = quotas[engine]?.limit() ?: 0
-
     private val lastErrors = mutableMapOf<OcrEngine, String>()
 
     /**

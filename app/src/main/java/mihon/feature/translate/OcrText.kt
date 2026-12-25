@@ -440,8 +440,6 @@ object OcrText {
         "also", "really", "love", "like", "feel", "told", "heard", "hope",
     )
 
-    private val TRIMMED_PUNCTUATION = charArrayOf('.', ',', '!', '?', '"', '\'', '’', '-', '…')
-
     // Latin only, on purpose. Every source language is Latin or CJK
     // (`TranslationSourceLanguage`), and ML Kit ships no Cyrillic model, so
     // Cyrillic text never reaches this.

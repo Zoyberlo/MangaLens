@@ -522,8 +522,10 @@ the chip's memory would be 540 MB for that model, not 130. They are read while t
 strip 690 to 760 wide asked for in one go has pieces of 2560 rows, twice what the size holds; what a screen shows of one fits.
 **It is trusted only after a trial** (`Trial`): a drawn word, or a page with one line, has to be read right each time a
 model is loaded, for a driver may answer nonsense without failing. The first time in a version it also has to be quicker than the
-processor. Three failures in a row, or two ends of the app while a model was being tried, and it is left alone until the
-app's version or the phone's system changes. One failure may be a hot phone, or one with its screen off, when the chip is half as fast.
+processor. Three failures in a row, and it is left alone until the app's version or the phone's system changes: one may be a hot
+phone, or one with its screen off, when the chip is half as fast. A driver that takes the app down leaves no failure behind, only a
+trial begun: after two of those it is left alone for three days and then tried once more. For good would be wrong, for
+the user may have closed the app both times while the first, slow load ran.
 **Memory:** after four pages 420 → 750 MB on the MI 9, 240 of it the chip's, and 960 with the spread's finder loaded too. So: loaded
 when the reader opens only for someone who translated in the last two weeks, else at the first translation; a model unused for five
 minutes is let go, and all of them when Android runs short; never on a phone under 4 GB. The programs the driver makes are kept in
@@ -1005,8 +1007,9 @@ pink, grey or black.
   results taken in one by one, in the old order, since one search spares lines after
   it; the shapes are the same to the point on all 179 pages. 0.1 s less on
   a page with many of them, on the MI 9.
-  What a search tells the later ones is added while some of them run, so the list of it
-  (`Field.ragged`) has to bear that: a plain one failed now and then (DEF-38).
+  What a search tells the later ones is settled for each when it is prepared (2026-12-25): it is what those taken
+  in by then had found out. A list they shared, added to while some ran, failed now and then (DEF-38) and
+  then hung on which of them was quicker.
 - **Not beside the reading:** on 19 of the set's 23 pages the reading widens, adds or
   joins lines, and the shapes depend on the lines' boxes. It would be done twice.
 **Don't:** loosen a test for one missed bubble without the 179 pages

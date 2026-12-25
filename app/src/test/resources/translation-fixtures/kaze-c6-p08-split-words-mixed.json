@@ -8,7 +8,7 @@
   "imageWidth": 840,
   "imageHeight": 1200,
   "selection": [0,0,840,1200],
-  "readingsVersion": 18,
+  "readingsVersion": 19,
   "lines": [
     {"box":[107,133,155,148],"mlKit":"IS THIS","paddle":"IS THIS","confidence":0.89578015,"read":"IS THIS"},
     {"box":[92,144,170,158],"mlKit":"THE KIND OF","paddle":"THE KIND OF","confidence":0.84486353,"read":"THE KIND OF","wide":[92,144,172,158]},

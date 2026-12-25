@@ -1,6 +1,5 @@
 package mihon.feature.translate
 
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Future
 import kotlin.math.abs
 import kotlin.math.max
@@ -165,7 +164,10 @@ internal object BubbleSearch {
             return Search(line, ground, field, key, isFirst)
         }
 
-        /** Takes in what [search] found out for the lines after it. */
+        /**
+         * Takes in what [search] found out for the lines after it. Those that run already do without: what a search
+         * knows is settled when it is prepared, or the answer would hang on which of them was quicker.
+         */
         fun learn(search: Search) {
             search.hopeless.forEach { hopeless[it] = true }
             search.field?.ragged?.addAll(search.ragged)
@@ -178,7 +180,7 @@ internal object BubbleSearch {
 
         /**
          * One line's search. It changes nothing of the picture's, so several can
-         * run at once: [learn] does that afterwards, while later ones still run.
+         * run at once: [learn] does that afterwards.
          * [field] is known under [key], and [isFirst] says that it was made for
          * this line.
          */
@@ -194,7 +196,12 @@ internal object BubbleSearch {
                 private set
             val notes = mutableListOf<String>()
             val hopeless = mutableListOf<Int>()
+
+            /** What it finds ragged itself, and what those taken in before it did. */
             val ragged = mutableListOf<Core>()
+            private val raggedBefore = field?.ragged?.toList().orEmpty()
+
+            fun wasRagged(core: Core): Boolean = raggedBefore.any(core::isNearly)
 
             fun run(blocks: List<List<Int>>, isNoted: Boolean) {
                 found = search(this, ground ?: return, field!!, blocks) { if (isNoted) notes += it() }
@@ -295,7 +302,13 @@ internal object BubbleSearch {
             val count: Int,
             val box: TextBox,
             val reached: Reached?,
-        )
+        ) {
+            /** Whether [other] is nearly the same region, of a ball a little larger or smaller. */
+            fun isNearly(other: Core): Boolean =
+                abs(other.count - count) * 20 <= count && abs(other.radius - radius) <= 2 * Masks.PIXEL &&
+                    abs(other.box.left - box.left) <= SAME_BOX_PX && abs(other.box.top - box.top) <= SAME_BOX_PX &&
+                    abs(other.box.right - box.right) <= SAME_BOX_PX && abs(other.box.bottom - box.bottom) <= SAME_BOX_PX
+        }
 
         /** What a search took in of the pixels in [window]: [at], one after the other. */
         class Reached(val window: TextBox) {
@@ -473,19 +486,8 @@ internal object BubbleSearch {
                 return found.asReversed()
             }
 
-            /** Regions that filled little of their hull. [learn] adds to them while other searches go through them. */
-            val ragged = CopyOnWriteArrayList<Core>()
-
-            /** Whether nearly the same region was clearly ragged for another line: a little larger ball, or smaller. */
-            fun wasRagged(core: Core): Boolean = ragged.any { other ->
-                abs(
-                    other.count - core.count,
-                ) * 20 <= core.count && abs(other.radius - core.radius) <= 2 * Masks.PIXEL &&
-                    abs(other.box.left - core.box.left) <= SAME_BOX_PX &&
-                    abs(other.box.top - core.box.top) <= SAME_BOX_PX &&
-                    abs(other.box.right - core.box.right) <= SAME_BOX_PX &&
-                    abs(other.box.bottom - core.box.bottom) <= SAME_BOX_PX
-            }
+            /** Regions that filled clearly too little of their hull: nearly the same one would for another line too. */
+            val ragged = mutableListOf<Core>()
 
             /**
              * How much of its hull [core], grown back, could fill at most. Growing
@@ -587,7 +589,7 @@ internal object BubbleSearch {
             if (core.count > MAX_CLEAR_AREA * reached.sumOf { boxes[it].width.toLong() * boxes[it].height }) {
                 return Verdict("too large")
             }
-            if (field.wasRagged(core)) return Verdict("ragged as before")
+            if (search.wasRagged(core)) return Verdict("ragged as before")
             val most = field.solidAtMost(core)
             if (most < MIN_SOLID) {
                 noteRagged(most)

@@ -67,7 +67,8 @@ class PaddleTextRecognizer(private val context: Context, private val chip: ChipM
             val isChipReady = chip.isReady(ChipModels.Model.LINES)
             onChipOr(lines, ChipLines::fitsFirst, chipReads.takeIf { isChipReady }, reader::read)
         }
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
+        // Out of memory too: ML Kit's reading is still there
         logcat(LogPriority.WARN, e) { "PaddleOCR recognition failed" }
         null
     } ?: lines.map { null }

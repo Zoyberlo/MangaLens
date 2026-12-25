@@ -20,13 +20,13 @@ class PaddleTextDetector(private val context: Context, private val chip: ChipMod
 
     init {
         for (size in RegionReader.sizes) {
-            val page by lazy { samplePage(size) }
             chip.offer(
                 modelOf(size.name),
+                // The page is drawn anew each time: one kept is 5 to 9 MB
                 ChipModels.Trial(
                     expected = "1 line",
-                    onChip = { run -> "${reader?.find(page, size.stripWidth, chip = run)?.size} line" },
-                    onProcessor = { reader?.find(page, size.stripWidth) },
+                    onChip = { run -> "${reader?.find(samplePage(size), size.stripWidth, chip = run)?.size} line" },
+                    onProcessor = { reader?.find(samplePage(size), size.stripWidth) },
                 ),
             )
         }

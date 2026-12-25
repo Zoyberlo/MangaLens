@@ -813,8 +813,8 @@ The three models above run on the phone's graphics chip where they can (LiteRT; 
   `LineScores.CLASSES`. Made by `tools/chip-models/convert.py`.
 - Log: `Graphics chip: lines.tflite loaded in 236 ms, tried in 38 ms: in use`, or why not. In the app: Settings → Translation →
   Text recognition → *Test on-device recognition* says where pages are read.
-- `cacheDir/chip/known.txt` holds what was found out about the chip, model by model: `LINES true 0 0`, passed, failures,
-  trials begun. Delete it to have the chip tried anew.
+- `cacheDir/chip/known.txt` holds what was found out about the chip, model by model: `LINES true 0 0 20812`, passed, failures,
+  trials begun, the day of the last. Delete it to have the chip tried anew.
 
 ### Not implemented: other on-device neural engines
 

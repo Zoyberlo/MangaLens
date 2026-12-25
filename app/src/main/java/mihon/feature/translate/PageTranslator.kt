@@ -18,6 +18,7 @@ import mihon.feature.translate.debug.TraceRecorder
 import mihon.feature.translate.debug.toTextBox
 import mihon.feature.translate.debug.toTrace
 import tachiyomi.core.common.util.system.logcat
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Translates an area the user selected: rescale the selection to the original
@@ -436,8 +437,23 @@ class PageTranslator(
         )
     }
 
-    /** [blocks], which are those [layout] keeps of [items], with what each stands on and how it is lettered. */
+    /**
+     * [blocks], which are those [layout] keeps of [items], with what each stands on and how it is lettered. On any
+     * failure as they are, in plain boxes: their translations are on the way.
+     */
     private fun placed(
+        blocks: List<RecognizedBlock>,
+        items: List<TextItem>,
+        layout: SelectionLayout,
+        seen: SeenRegion?,
+    ): List<RecognizedBlock> = try {
+        onTheirGrounds(blocks, items, layout, seen)
+    } catch (e: Throwable) {
+        logcat(LogPriority.WARN, e) { "What the blocks stand on could not be told" }
+        blocks
+    }
+
+    private fun onTheirGrounds(
         blocks: List<RecognizedBlock>,
         items: List<TextItem>,
         layout: SelectionLayout,
@@ -806,14 +822,22 @@ class PageTranslator(
         launch(Dispatchers.IO) { openOcr.preload() }
         val found = RecognitionResult(lines, language).shrunkBy(upscale).blocks
         val started = System.nanoTime()
-        val read = lineReader.read(
-            page,
-            found.map { FoundLine(it.bounds.asTextBox(), it.corners, it.text, it.words) },
-            selection,
-            find = { piece -> detector.find(piece) },
-            // Not waited for before the first look at the lines, which takes longer
-            regions = { runBlocking { regions.await() } },
-        )
+        val read = try {
+            lineReader.read(
+                page,
+                found.map { FoundLine(it.bounds.asTextBox(), it.corners, it.text, it.words) },
+                selection,
+                find = { piece -> detector.find(piece) },
+                // Not waited for before the first look at the lines, which takes longer
+                regions = { runBlocking { regions.await() } },
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // Out of memory too. ML Kit's own reading is worse than theirs, and better than none
+            logcat(LogPriority.WARN, e) { "Reading the lines failed: ML Kit's readings stay" }
+            return@coroutineScope RecognitionResult(found, language)
+        }
         logcat(LogPriority.DEBUG) {
             val added = read.lines.count { it.found == null }
             val wider = read.lines.count { line -> line.found?.let { it.box != line.box } == true }
@@ -1007,10 +1031,7 @@ class PageTranslator(
         // ML Kit accuracy degrades on very large inputs and huge bitmaps waste memory
         private const val MAX_OCR_DIMENSION = 2560
 
-        // Second-pass settings: crop margin around a block, the height its
-        // crop is scaled to, and the ceiling on that scaling
+        // Round a block that the cloud reads again
         private const val BLOCK_PADDING = 0.14f
-        private const val TARGET_BLOCK_HEIGHT = 640f
-        private const val MAX_BLOCK_UPSCALE = 4f
     }
 }

@@ -467,59 +467,6 @@ class OcrLayoutTest {
     }
 
     @Nested
-    inner class ReadingOrder {
-
-        @Test
-        fun `reads a row left to right for latin scripts`() {
-            val left = item("HELLO", 0, 0)
-            val right = item("THERE", 120, 0)
-            OcrLayout.orderForReading(right, left, TranslationSourceLanguage.ENGLISH)
-                .map { it.text } shouldBe listOf("HELLO", "THERE")
-        }
-
-        @Test
-        fun `reads a row right to left for japanese, whose columns run that way`() {
-            val left = item("う", 0, 0)
-            val right = item("あ", 120, 0)
-            OcrLayout.orderForReading(left, right, TranslationSourceLanguage.JAPANESE)
-                .map { it.text } shouldBe listOf("あ", "う")
-        }
-
-        @Test
-        fun `reads stacked boxes top to bottom whatever the language`() {
-            val top = item("FIRST", 0, 0)
-            val bottom = item("SECOND", 0, 40)
-            for (language in TranslationSourceLanguage.entries) {
-                OcrLayout.orderForReading(bottom, top, language)
-                    .map { it.text } shouldBe listOf("FIRST", "SECOND")
-            }
-        }
-
-        @Test
-        fun `treats a small vertical offset as the same row`() {
-            // Deliberately arranged so the two rules disagree: ordering by x
-            // gives LEFT first, ordering by y gives RIGHT first. Under half a
-            // line height apart counts as one row, so x wins.
-            val right = item("RIGHT", 120, 0)
-            val left = item("LEFT", 0, 9)
-            OcrLayout.orderForReading(right, left, TranslationSourceLanguage.ENGLISH)
-                .map { it.text } shouldBe listOf("LEFT", "RIGHT")
-        }
-
-        @Test
-        fun `treats a large vertical offset as a new row`() {
-            // Half a line height or more apart: ordered by y, so the left-hand
-            // box no longer wins
-            val a = item("A", 0, 0)
-            val b = item("B", 120, 10)
-            OcrLayout.orderForReading(b, a, TranslationSourceLanguage.ENGLISH)
-                .map { it.text } shouldBe listOf("A", "B")
-            OcrLayout.orderForReading(item("A", 120, 0), item("B", 0, 10), TranslationSourceLanguage.ENGLISH)
-                .map { it.text } shouldBe listOf("A", "B")
-        }
-    }
-
-    @Nested
     inner class Merge {
 
         private fun merge(

@@ -11,7 +11,8 @@ class ChipVerdictsTest {
     lateinit var folder: File
 
     /** As the app has them at each new start. */
-    private fun verdicts(phone: String = "106 fingerprint") = ChipVerdicts(File(folder, "chip/known.txt"), phone)
+    private fun verdicts(phone: String = "106 fingerprint", day: Long = 20_000) =
+        ChipVerdicts(File(folder, "chip/known.txt"), phone) { day }
 
     @Test
     fun `a model that passed is known to at the next start`() {
@@ -59,6 +60,11 @@ class ChipVerdictsTest {
         verdicts().hasPassed("LINES") shouldBe true
         verdicts().begin("LINES")
         verdicts().refusal("LINES") shouldBe "the app ended while it was tried"
+        verdicts(day = 20_002).refusal("LINES") shouldBe "the app ended while it was tried"
+        // It may have been the user, both times: some days later once more, and no oftener
+        verdicts(day = 20_003).refusal("LINES") shouldBe null
+        verdicts(day = 20_003).begin("LINES")
+        verdicts(day = 20_004).refusal("LINES") shouldBe "the app ended while it was tried"
     }
 
     @Test

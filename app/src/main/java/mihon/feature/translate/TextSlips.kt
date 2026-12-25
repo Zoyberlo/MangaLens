@@ -47,8 +47,11 @@ internal object TextSlips {
         val lettered = withoutDigits(word, costs)
         return when {
             lettered != word && costs.of(lettered) == 0.0 -> lettered
-            // "0O0HH"
-            'O' in word && '0' in word && word.none { it in '1'..'9' } -> word.replace('0', 'O')
+            // "0O0HH" and "S00000"
+            word.none { it in '1'..'9' } && (('O' in word && '0' in word) || DRAWN_NOUGHTS.containsMatchIn(word)) ->
+                word.replace('0', 'O')
+            // Nothing else ends in it: "THE ZND LEGION"
+            word == "ZND" -> "2ND"
             costs.of(word) == 0.0 || isName(word, before, mlKit) -> word
             else -> ENDS_IN_I.matchEntire(word)?.let { "${it.groupValues[1]} ${it.groupValues[2]}" }
                 ?: AROUND_I.matchEntire(word)?.let { "${it.groupValues[1]} I ${it.groupValues[2]}" }
@@ -108,6 +111,7 @@ internal object TextSlips {
     private val LOOSE_MARK = Regex("""(?<=^|\s)[,;'’`]+(?=\s|$)|^[,;](?=\p{L})""")
     private val LONE_DOT = Regex("""^\.(?=\s)|(?<=^|\s)\.(?=\p{L}|[?!]|$)|(?<=\p{L})\.(?=[?!])""")
     private val LETTER_LIKE = mapOf('0' to 'O', '1' to 'I', '4' to 'Y', '5' to 'S', '8' to 'B')
+    private val DRAWN_NOUGHTS = Regex("""\p{Lu}0{2,}""")
     private val LETTERS_AND_DIGITS = Regex("""[\p{L}\p{N}]+""")
     private val NUMBER_WITH_UNIT = Regex("""[1-9]\d+\p{L}+|[1-9](?i:am|pm|st|nd|rd|th|d|k|x)""")
     private val WORD_WITH_NUMBER = Regex("""(\p{L}+)(\d*[1-9]\d*)""")
