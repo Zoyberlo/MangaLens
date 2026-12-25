@@ -1193,6 +1193,36 @@ since about 2026-09. It answered this phone with 429 once on 2026-12-21 (a word
 lookup) and normally three minutes later. A Google failure logs its kind (`HTTP
 429`, `timeout`); switching clients or backing off on 429 waits for that data.
 
+## What does not wait for something is done beside it
+
+**What** (2026-12-24, `PageTranslator.translateRegion`):
+- **The texts go to Google as soon as they are blocks.** What the blocks stand on and how they
+  are lettered (`placed`: `BlockGrounds`, `LetterStyles`) is worked out meanwhile, and only the first
+  box waits for both. Google takes 0.4 to 2.5 s, for one text as for eleven. Cached texts are handed
+  over beside the requests (`TextTranslator.translateAll`): handed over before them, they
+  held every request up until the colours were there.
+- **A region read in one piece is decoded once,** for the recognizers and for the bubble search
+  (`RegionPixels`), and its grey is made beside the reading: neither depends on the lines. A
+  long strip is still decoded twice: a band cut out of a larger bitmap may not be to the last bit
+  what the decoder gives for the band, and this was to change no result.
+- **What it brought** with the loops above, on the MI 9: whole pages from the app's build without the
+  debuggable flag, screen lit, translation cached, medians of two mirrored rounds, before → after in ms.
+  What is left is nearly all reading.
+
+  | Page | All | Bubbles, with decoding and grey | Colours and lettering |
+  |---|---|---|---|
+  | *cja00* p3, 47 lines | 8462 → 7584 | 1251 → 634 | 286 → 87 |
+  | *cja14* p3 | 6576 → 6150 | 849 → 519 | 184 → 58 |
+  | *aja16* p6 | 3706 → 3316 | 579 → 311 | 194 → 56 |
+  | *INKYA* p7 | 2695 → 2488 | 218 → 63 | 97 → 35 |
+  | *Kagura* p10 | 1980 → 1995 | 185 → 130 | 37 → 26 |
+  | *SPY* p11 | 1809 → 1743 | 182 → 80 | 23 → 10 |
+
+  The reading itself loses 0 to 4% to the grey made beside it, which is less than the grey took by itself.
+**Not done:** beginning the bubble search on ML Kit's lines. Its first step erases the letters of all
+lines, and the boxes of most change while they are read; what it had found would have to be checked
+line by line to give the same shapes.
+
 ## Boxes appear as each block is final
 
 **What:** In overlay display, `PageTranslationBinder` draws the boxes ready so

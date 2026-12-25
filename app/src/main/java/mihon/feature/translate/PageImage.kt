@@ -25,7 +25,8 @@ interface PageImage : Closeable {
 
     /**
      * Decodes [region], which lies inside the image, as a new ARGB_8888 bitmap
-     * the caller recycles. Null when the decoder produced nothing.
+     * the caller recycles. Null when the decoder produced nothing. The classic
+     * readers' may be asked by several threads at once.
      */
     fun decodeRegion(region: Rect): Bitmap?
 }
@@ -47,10 +48,11 @@ class BitmapRegionPageImage(private val bytes: ByteArray) : PageImage {
 
     private var decoder: BitmapRegionDecoder? = null
 
-    override fun decodeRegion(region: Rect): Bitmap? {
-        val decoder = decoder ?: newDecoder().also { decoder = it }
-        return decoder.decodeRegion(region, BitmapFactory.Options())
-    }
+    override fun decodeRegion(region: Rect): Bitmap? = decoderForAll().decodeRegion(region, BitmapFactory.Options())
+
+    /** One, though two threads may ask for it at once; it lets them in one after the other itself. */
+    @Synchronized
+    private fun decoderForAll(): BitmapRegionDecoder = decoder ?: newDecoder().also { decoder = it }
 
     @Suppress("DEPRECATION")
     private fun newDecoder(): BitmapRegionDecoder = BitmapRegionDecoder.newInstance(bytes, 0, bytes.size, false)

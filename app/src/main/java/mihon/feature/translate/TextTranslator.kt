@@ -168,16 +168,21 @@ class TextTranslator(
         context: String? = null,
         onEach: suspend (index: Int, translation: String?) -> Unit,
     ) = coroutineScope {
+        val started = System.nanoTime()
         val trimmed = texts.map(::asSent)
+        val written = System.nanoTime()
         val waiting = mutableListOf<Int>()
+        val known = mutableListOf<Pair<Int, String?>>()
         trimmed.forEachIndexed { index, text ->
-            if (text.isEmpty() || from == to) {
-                onEach(index, null)
-            } else {
-                val hit = cached(cacheKey(text, from, to), text)
-                if (hit != null) onEach(index, hit) else waiting += index
-            }
+            val hit = if (text.isEmpty() || from == to) null else cached(cacheKey(text, from, to), text)
+            if (hit != null || text.isEmpty() || from == to) known += index to hit else waiting += index
         }
+        logcat(LogPriority.DEBUG) {
+            "${waiting.size} of ${texts.size} texts to ask for: written in ${(written - started) / 1_000_000} ms, " +
+                "looked for in the cache in ${(System.nanoTime() - written) / 1_000_000} ms"
+        }
+        // Beside the requests: the caller may not be ready for these yet
+        launch { known.forEach { (index, translation) -> onEach(index, translation) } }
         val providers = waiting.associateWith { providerFor(trimmed[it]) }
         val viaGoogle = waiting.filter {
             providers.getValue(it) == TranslationProvider.AUTO || providers.getValue(it) == TranslationProvider.GOOGLE

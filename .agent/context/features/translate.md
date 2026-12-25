@@ -71,11 +71,11 @@ Upstream call-outs are listed in `context/fork-vs-upstream.md`.
    `OcrLayout.dedupeOverlapping` drops the lines two bands both caught.
    Blocks are merged first and filtered against the selection after, so a
    sloppy selection still captures a whole bubble.
-6. **Bubbles** (classic readers only) — `PageTranslator.findBubbles` decodes
-   the padded region once more and `BubbleDetector.detect` finds the speech
-   bubble around each line by flood fill (see "Speech bubbles" below). The log
+6. **Bubbles** (classic readers only) — `BubbleDetector.detect` finds the speech
+   bubble around each line by flood fill (see "Speech bubbles" below), in the padded
+   region's grey (`RegionPixels`), which was made beside the reading. The log
    gives `Bubbles: 12 for 56 of 62 lines in 899x1300, 2 by the second search, 1 not
-   white, 404 ms (decode …, grey …, find …)`. Any failure means no bubbles, and the lines group by their
+   white, 404 ms (find …); grey beside the reading, … ms`. Any failure means no bubbles, and the lines group by their
    boxes alone. The WebGPU reader skips this step.
 7. **Group** — `OcrLayout.layOut()` is the whole pure step: it drops the band
    repeats and groups the lines (`cluster`), so a multi-line bubble is
@@ -91,7 +91,8 @@ Upstream call-outs are listed in `context/fork-vs-upstream.md`.
    Japanese. Then it skips the blocks outside the selection, without letters,
    or past 24 (`skipReason`). The regression set replays this same function
    (see "Regression fixtures and the debug view").
-8. **Translate** — `TextTranslator.translateAll()` normalizes each block's text
+8. **Translate** — while `PageTranslator.placed` works out what each block stands on and how
+   it is lettered, `TextTranslator.translateAll()` normalizes each block's text
    and checks the caches. With Auto or Google, the blocks not cached go to
    Google in **one request** (`GoogleBatch`: joined with a newline, at most 1500
    characters or 8000 URL-encoded bytes a request). A block Google does not

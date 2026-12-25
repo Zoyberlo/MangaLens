@@ -3,6 +3,7 @@ package mihon.feature.translate
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -220,17 +221,37 @@ class PageTranslator(
             BAND_OVERLAP_PX,
         )
 
+        // The bubble search needs the pixels in grey, whatever the lines are: made beside the reading, and from the
+        // same bitmap when the region is read in one piece
+        val whole = if (bubbles && bands.size == 1) decoded(image, padded) else null
+        var grey: RegionPixels? = null
         val recognition = try {
-            val engine = primaryEngineFor(from)
-            val perBand = bands.map { band ->
-                val rect = android.graphics.Rect(band.left, band.top, band.right, band.bottom)
-                recognizeBand(image, rect, clamped, engine, from)
+            coroutineScope {
+                if (bubbles) launch(Dispatchers.Default) { grey = greyOf(image, padded, whole) }
+                try {
+                    val engine = primaryEngineFor(from)
+                    val perBand = bands.map { band ->
+                        val rect = android.graphics.Rect(band.left, band.top, band.right, band.bottom)
+                        recognizeBand(image, rect, clamped, engine, from, whole)
+                    }
+                    val blocks = perBand.flatMap { it.blocks }
+                    val language = perBand.firstOrNull { it.blocks.isNotEmpty() }?.language ?: from
+                    RecognitionResult(blocks, language)
+                } catch (e: Exception) {
+                    logcat(LogPriority.WARN, e) { "Text recognition failed" }
+                    null
+                }
             }
-            val blocks = perBand.flatMap { it.blocks }
-            val language = perBand.firstOrNull { it.blocks.isNotEmpty() }?.language ?: from
-            RecognitionResult(blocks, language)
-        } catch (e: Exception) {
-            logcat(LogPriority.WARN, e) { "Text recognition failed" }
+        } catch (e: Throwable) {
+            // The page was left. The scope has waited for both, so nobody reads the bitmap any more
+            grey?.close()
+            whole?.recycle()
+            throw e
+        }
+        val pixels = grey
+        if (pixels == null) whole?.recycle()
+        if (recognition == null) {
+            pixels?.close()
             return RegionTranslateResult.NoText
         }
 
@@ -239,12 +260,13 @@ class PageTranslator(
         val recognizedLanguage = recognition.language
         val recognized = recognition.blocks
         if (recognizedLanguage.langCode == to) {
+            pixels?.close()
             return failed("the text was read as ${recognizedLanguage.langCode}, which is the target language")
         }
 
         val lineBoxes = recognized.map { it.bounds.asTextBox() }
         val selection = clamped.asTextBox()
-        val seen = if (bubbles) findBubbles(image, padded, lineBoxes, SelectionReach(selection, lineBoxes)) else null
+        val seen = pixels?.let { findBubbles(it, lineBoxes, SelectionReach(selection, lineBoxes)) }
         val ink = seen?.ink ?: PageInk.NONE
 
         // Dedupe, group by bubble, then filter by the selection: the order
@@ -273,34 +295,6 @@ class PageTranslator(
             },
         )
         val keptClusters = layout.kept
-        val started = System.nanoTime()
-        val (grounds, styles) = seen.use { page ->
-            val grounds = BlockGrounds.of(items, layout, ink, page)
-            val known = System.nanoTime()
-            val styles = page?.let { LetterStyles.of(items, layout, grounds, it) }
-            logcat(LogPriority.DEBUG) {
-                "Grounds of ${grounds.size} blocks: ${(known - started) / 1_000_000} ms, " +
-                    "their lettering ${(System.nanoTime() - known) / 1_000_000} ms: " +
-                    styles?.groupingBy { it }?.eachCount()?.entries?.joinToString { "${it.value} ${it.key}" }
-            }
-            grounds to styles
-        }
-        val merged = grounds.mapIndexed { position, block ->
-            RecognizedBlock(
-                text = layout.blocks[block.index].text,
-                bounds = block.box.toRect(),
-                bubble = block.bubble,
-                lettering = block.lettering,
-                ground = if (block.bubble == null) {
-                    block.boxColour
-                } else {
-                    ink.bubble(layout.blocks[block.index].members.first())?.let { seen?.grounds?.get(it) }
-                },
-                turned = block.turned,
-                plain = block.plain,
-                style = styles?.get(position) ?: LetterStyle.REGULAR,
-            )
-        }
 
         trace?.let { recorder ->
             recorder.engine = primaryEngineFor(from).name
@@ -329,9 +323,10 @@ class PageTranslator(
             )
         }
 
-        if (merged.isEmpty()) {
-            val seen = recognized.joinToString(" | ") { it.text }.ifEmpty { "nothing at all" }
-            return noText("nothing with letters inside the selection; the recognizer saw: $seen")
+        if (keptClusters.isEmpty()) {
+            seen?.close()
+            val read = recognized.joinToString(" | ") { it.text }.ifEmpty { "nothing at all" }
+            return noText("nothing with letters inside the selection; the recognizer saw: $read")
         }
 
         // The dictionary only knows English, so it only gets a say when English
@@ -340,19 +335,20 @@ class PageTranslator(
             translationPreferences.repairRecognizedWords.get() &&
                 recognizedLanguage == TranslationSourceLanguage.ENGLISH
         }
-        val candidates = merged.map { block ->
+        val candidates = keptClusters.map { index ->
+            val text = layout.blocks[index].text
             // Not after LineReader: it has weighed every word against both models,
             // and what it left unknown is names ("SAMA" would become "SOMA")
             val repaired = checkWord
                 ?.takeIf { recognized.none { line -> line.trace?.read != null } }
-                ?.let { OcrText.repairLetterConfusions(OcrText.repairDigitConfusions(block.text, it), it) }
-                ?: block.text
+                ?.let { OcrText.repairLetterConfusions(OcrText.repairDigitConfusions(text, it), it) }
+                ?: text
             // Words no dictionary knows are the remaining signal that a reading
             // is a guess. Loose on purpose: comic dialogue is full of names and
             // sound effects no dictionary holds.
             val confident = checkWord == null ||
                 OcrText.unknownWordRatio(repaired, checkWord) <= OcrText.MAX_UNKNOWN_WORDS
-            block.copy(text = repaired, confident = confident)
+            RecognizedBlock(repaired, layout.blocks[index].box.toRect(), confident)
         }
         candidates.forEachIndexed { position, block ->
             trace?.updateCluster(keptClusters[position]) {
@@ -376,33 +372,32 @@ class PageTranslator(
             display == TranslateResultDisplay.OVERLAY
         val requested = requestedEngineFor(from)
         val used = primaryEngineFor(from)
-        if (originalFirst) {
-            val blocks = candidates.map {
-                it.translated("")
-            }
-            return RegionTranslateResult.Success(
-                PageTranslation(imageWidth, imageHeight, blocks),
-                requested,
-                used,
-            )
-        }
-
         val shown = onShown.takeIf { display == TranslateResultDisplay.OVERLAY }
-        val translated = translateBlocks(
-            candidates,
-            recognizedLanguage,
-            to,
-            onFinal = { position, translation, dropped ->
-                trace?.updateCluster(keptClusters[position]) {
-                    it.copy(
-                        translation = translation,
-                        dropped =
-                        dropped ?: "not translated".takeIf { translation == null },
-                    )
+        val translated = seen.use {
+            coroutineScope {
+                // What the blocks stand on takes as long as the answer at times, and the request needs only their texts
+                val placed = async(Dispatchers.Default) { placed(candidates, items, layout, seen) }
+                if (originalFirst) {
+                    TranslatedBlocks(placed.await().map { it.translated("") }, translatedCount = 0)
+                } else {
+                    translateBlocks(
+                        candidates,
+                        placed,
+                        recognizedLanguage,
+                        to,
+                        onFinal = { position, translation, dropped ->
+                            trace?.updateCluster(keptClusters[position]) {
+                                it.copy(
+                                    translation = translation,
+                                    dropped = dropped ?: "not translated".takeIf { translation == null },
+                                )
+                            }
+                        },
+                    ) { ready ->
+                        shown?.invoke(PageTranslation(imageWidth, imageHeight, ready))
+                    }
                 }
-            },
-        ) { ready ->
-            shown?.invoke(PageTranslation(imageWidth, imageHeight, ready))
+            }
         }
         val blocks = translated.kept
         if (blocks.isEmpty() && translated.translatedCount > 0) {
@@ -417,74 +412,133 @@ class PageTranslator(
         )
     }
 
+    /** [blocks], which are those [layout] keeps of [items], with what each stands on and how it is lettered. */
+    private fun placed(
+        blocks: List<RecognizedBlock>,
+        items: List<TextItem>,
+        layout: SelectionLayout,
+        seen: SeenRegion?,
+    ): List<RecognizedBlock> {
+        val ink = seen?.ink ?: PageInk.NONE
+        val started = System.nanoTime()
+        val grounds = BlockGrounds.of(items, layout, ink, seen)
+        val known = System.nanoTime()
+        val styles = seen?.let { LetterStyles.of(items, layout, grounds, it) }
+        logcat(LogPriority.DEBUG) {
+            "Grounds of ${grounds.size} blocks: ${(known - started) / 1_000_000} ms, " +
+                "their lettering ${(System.nanoTime() - known) / 1_000_000} ms: " +
+                styles?.groupingBy { it }?.eachCount()?.entries?.joinToString { "${it.value} ${it.key}" }
+        }
+        return blocks.mapIndexed { position, block ->
+            val ground = grounds[position]
+            block.copy(
+                bounds = ground.box.toRect(),
+                bubble = ground.bubble,
+                lettering = ground.lettering,
+                ground = if (ground.bubble == null) {
+                    ground.boxColour
+                } else {
+                    ink.bubble(layout.blocks[ground.index].members.first())?.let { seen?.grounds?.get(it) }
+                },
+                turned = ground.turned,
+                plain = ground.plain,
+                style = styles?.get(position) ?: LetterStyle.REGULAR,
+            )
+        }
+    }
+
     /**
-     * The speech bubbles around [lines] (`BubbleDetector`), read from [region]
-     * decoded once more: the recognizer's bands are recycled by now, and they
-     * were upscaled. Null on any failure: the lines are then grouped by their
-     * boxes alone. The caller closes what it gets.
+     * The [region] of [image] for the bubble search, from [whole] if that is decoded already. Null on any
+     * failure, the memory running out on a long strip among them: the lines are grouped by their boxes alone.
      */
-    private fun findBubbles(
+    private fun greyOf(
         image: PageImage,
         region: android.graphics.Rect,
-        lines: List<TextBox>,
-        reach: SelectionReach,
-    ): SeenRegion? {
-        if (lines.isEmpty()) return null
-        val started = System.nanoTime()
-        val bitmap = try {
-            image.decodeRegion(region)
-        } catch (e: Exception) {
-            logcat(LogPriority.WARN, e) { "Bubbles: the region could not be decoded" }
-            null
-        } ?: return null
+        whole: android.graphics.Bitmap?,
+    ): RegionPixels? {
+        val bitmap = whole ?: decoded(image, region) ?: return null
         return try {
-            val decoded = System.nanoTime()
-            // A decoder may hand back a smaller bitmap than asked; read what came
-            val width = minOf(bitmap.width, region.width())
-            val height = minOf(bitmap.height, region.height())
-            val luma = Luma.fromRows(region.left, region.top, width, height) { y, row ->
-                bitmap.getPixels(row, 0, width, 0, y, width, 1)
-            }
-            val read = System.nanoTime()
-            val ink = BubbleDetector.detect(luma, lines, reach::contains)
-            val filled = System.nanoTime()
-            val grounds = ink.bubbles.mapIndexed { index, bubble ->
-                BubbleGround.of(bubble, lines.filterIndexed { line, _ -> ink.bubble(line) == index }) { x, y ->
-                    bitmap.getPixel(
-                        (x - region.left).coerceIn(0, width - 1),
-                        (y - region.top).coerceIn(0, height - 1),
-                    )
-                }
-            }
-            logcat(LogPriority.DEBUG) {
-                "Bubbles: ${ink.bubbles.size} for ${ink.bubbleOf.count { it != null }} of ${lines.size} lines " +
-                    "in ${width}x$height, ${ink.bubbles.count { it.second }} by the second search, " +
-                    "${grounds.count { it != null }} not white, ${(System.nanoTime() - started) / 1_000_000} ms " +
-                    "(decode ${(decoded - started) / 1_000_000}, grey ${(read - decoded) / 1_000_000}, " +
-                    "find ${(filled - read) / 1_000_000})"
-            }
-            SeenRegion(luma, ink, grounds, bitmap)
-        } catch (e: Exception) {
-            logcat(LogPriority.WARN, e) { "Bubbles: detection failed" }
-            bitmap.recycle()
+            RegionPixels(region, bitmap)
+        } catch (e: Throwable) {
+            logcat(LogPriority.WARN, e) { "Bubbles: the region could not be made grey" }
+            // Another may still be reading the one given
+            if (whole == null) bitmap.recycle()
             null
         }
     }
 
-    /** The region read with its bubbles, whose [grounds] are their colours; holds its [bitmap] until closed. */
-    private class SeenRegion(
-        override val luma: Luma,
-        val ink: PageInk,
-        val grounds: List<Int?>,
-        private val bitmap: android.graphics.Bitmap,
-    ) : BlockGrounds.Page, AutoCloseable {
-        override fun read(box: TextBox): Pixels {
+    /** [region] of [image], null when it can't be decoded. */
+    private fun decoded(image: PageImage, region: android.graphics.Rect): android.graphics.Bitmap? = try {
+        image.decodeRegion(region)
+    } catch (e: Exception) {
+        logcat(LogPriority.WARN, e) { "The region could not be decoded" }
+        null
+    }
+
+    /**
+     * The speech bubbles around [lines] (`BubbleDetector`), in [pixels], which this
+     * closes when there are none to be had. Null then, as on any failure: the
+     * lines are grouped by their boxes alone. The caller closes what it gets.
+     */
+    private fun findBubbles(pixels: RegionPixels, lines: List<TextBox>, reach: SelectionReach): SeenRegion? = try {
+        if (lines.isEmpty()) {
+            pixels.close()
+            null
+        } else {
+            val started = System.nanoTime()
+            val ink = BubbleDetector.detect(pixels.luma, lines, reach::contains)
+            val filled = System.nanoTime()
+            val grounds = ink.bubbles.mapIndexed { index, bubble ->
+                BubbleGround.of(bubble, lines.filterIndexed { line, _ -> ink.bubble(line) == index }, pixels::colour)
+            }
+            logcat(LogPriority.DEBUG) {
+                "Bubbles: ${ink.bubbles.size} for ${ink.bubbleOf.count { it != null }} of ${lines.size} lines " +
+                    "in ${pixels.luma.width}x${pixels.luma.height}, " +
+                    "${ink.bubbles.count { it.second }} by the second search, " +
+                    "${grounds.count { it != null }} not white, ${(System.nanoTime() - started) / 1_000_000} ms " +
+                    "(find ${(filled - started) / 1_000_000}); grey beside the reading, ${pixels.took} ms"
+            }
+            SeenRegion(pixels, ink, grounds)
+        }
+    } catch (e: Exception) {
+        logcat(LogPriority.WARN, e) { "Bubbles: detection failed" }
+        pixels.close()
+        null
+    }
+
+    /** The [region] of a page in [bitmap], which it holds until closed: in grey, and in colour where asked. */
+    private class RegionPixels(region: android.graphics.Rect, private val bitmap: android.graphics.Bitmap) :
+        AutoCloseable {
+
+        private val started = System.nanoTime()
+
+        // A decoder may hand back a smaller bitmap than asked; read what came
+        private val width = minOf(bitmap.width, region.width())
+        private val height = minOf(bitmap.height, region.height())
+        val luma = Luma.fromRows(region.left, region.top, width, height) { y, row ->
+            bitmap.getPixels(row, 0, width, 0, y, width, 1)
+        }
+
+        /** How long the grey took, in ms. */
+        val took = (System.nanoTime() - started) / 1_000_000
+
+        fun colour(x: Int, y: Int): Int =
+            bitmap.getPixel((x - luma.left).coerceIn(0, width - 1), (y - luma.top).coerceIn(0, height - 1))
+
+        fun read(box: TextBox): Pixels {
             val pixels = IntArray(box.width * box.height)
             bitmap.getPixels(pixels, 0, box.width, box.left - luma.left, box.top - luma.top, box.width, box.height)
             return Pixels(pixels, box.width, box.height)
         }
 
         override fun close() = bitmap.recycle()
+    }
+
+    /** The region read, [pixels], with its bubbles, whose [grounds] are their colours. */
+    private class SeenRegion(private val pixels: RegionPixels, val ink: PageInk, val grounds: List<Int?>) :
+        BlockGrounds.Page, AutoCloseable by pixels {
+        override val luma: Luma get() = pixels.luma
+        override fun read(box: TextBox): Pixels = pixels.read(box)
     }
 
     private fun RecognizedBlock.translated(translation: String) = TranslatedBlock(
@@ -617,7 +671,8 @@ class PageTranslator(
 
     /**
      * Decodes one band, upscales it and recognizes it, returning blocks in
-     * **full-image** coordinates, in which the [selection] is too.
+     * **full-image** coordinates, in which the [selection] is too. [given]: the
+     * band when it was decoded already, whoever did that recycles it.
      */
     private suspend fun recognizeBand(
         image: PageImage,
@@ -625,8 +680,9 @@ class PageTranslator(
         selection: android.graphics.Rect,
         engine: OcrEngine,
         language: TranslationSourceLanguage,
+        given: android.graphics.Bitmap?,
     ): RecognitionResult {
-        val decoded = image.decodeRegion(band) ?: return RecognitionResult(emptyList(), language)
+        val decoded = given ?: image.decodeRegion(band) ?: return RecognitionResult(emptyList(), language)
 
         // Comic lettering is stylised and often small on the page; enlarging a
         // small region gives each glyph more pixels to be read from
@@ -653,7 +709,7 @@ class PageTranslator(
             }
         } finally {
             if (bitmap !== decoded) bitmap.recycle()
-            decoded.recycle()
+            if (decoded !== given) decoded.recycle()
         }
 
         val moved = result.blocks.map { block ->
@@ -795,10 +851,12 @@ class PageTranslator(
      * so far, in reading order, after each one kept. Calls to it never overlap,
      * so a later set never arrives before an earlier one. [onFinal] hears every
      * block's outcome: its translation (null when none came) and why it was
-     * dropped, for the debug trace.
+     * dropped, for the debug trace. [placed]: the same blocks with all the overlay
+     * needs, which the first one shown has to wait for.
      */
     private suspend fun translateBlocks(
         recognized: List<RecognizedBlock>,
+        placed: Deferred<List<RecognizedBlock>>,
         from: TranslationSourceLanguage,
         to: String,
         onFinal: (index: Int, translation: String?, dropped: String?) -> Unit = { _, _, _ -> },
@@ -815,8 +873,7 @@ class PageTranslator(
                 onFinal(index, null, null)
                 return@translateAll
             }
-            val source = recognized[index]
-            val block = source.translated(translation)
+            val block = placed.await()[index].translated(translation)
             lock.withLock {
                 translatedCount++
                 val dropped = dropReason(block)
