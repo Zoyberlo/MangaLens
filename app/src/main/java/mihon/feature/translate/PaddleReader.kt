@@ -38,25 +38,23 @@ class PaddleReader(model: ByteArray, dictionary: List<String>) {
         return lines.indices.map(scores::get)
     }
 
-    /** The width [line] is resized to; the model takes any. */
-    private fun widthFor(line: Pixels) =
-        (line.width * HEIGHT / line.height.coerceAtLeast(1)).coerceIn(MIN_WIDTH, MAX_WIDTH)
-
     private fun read(line: Pixels, session: OrtSession): LineScores? {
-        if (line.width < MIN_CROP_PX || line.height < MIN_CROP_PX) return null
+        if (!isUsable(line)) return null
         val width = widthFor(line)
         val pixels = line.resizedBilinear(width, HEIGHT).pixels
         // NCHW, pixels mapped to [-1, 1]: PaddleOCR's own recognition
         // normalization; anything else produces confident nonsense
-        val plane = width * HEIGHT
+        val filled = filledWidthFor(line)
+        val plane = filled * HEIGHT
         val data = FloatArray(3 * plane)
-        for (index in 0 until plane) {
-            val pixel = pixels[index]
+        for (at in 0 until width * HEIGHT) {
+            val pixel = pixels[at]
+            val index = at / width * filled + at % width
             data[index] = (((pixel shr 16 and 0xFF) / 255f) - 0.5f) / 0.5f
             data[plane + index] = (((pixel shr 8 and 0xFF) / 255f) - 0.5f) / 0.5f
             data[2 * plane + index] = (((pixel and 0xFF) / 255f) - 0.5f) / 0.5f
         }
-        val shape = longArrayOf(1, 3, HEIGHT.toLong(), width.toLong())
+        val shape = longArrayOf(1, 3, HEIGHT.toLong(), filled.toLong())
         return OnnxTensor.createTensor(environment, FloatBuffer.wrap(data), shape).use { tensor ->
             session.run(mapOf(session.inputNames.first() to tensor)).use { result ->
                 @Suppress("UNCHECKED_CAST")
@@ -68,7 +66,39 @@ class PaddleReader(model: ByteArray, dictionary: List<String>) {
         }
     }
 
-    private companion object {
+    internal companion object {
+        /**
+         * The widths the graphics chip has the model in ([ChipModels]). A line is filled up on its right to the
+         * next of them here too, so that both read the same: with 0, the middle grey the model was trained with.
+         * White, or the edge's own colour, is read much worse.
+         */
+        val FILLED = listOf(192, 320, 640)
+
+        fun isUsable(line: Pixels) = line.width >= MIN_CROP_PX && line.height >= MIN_CROP_PX
+
+        /** The width [line] is resized to; the model takes any. */
+        private fun widthFor(line: Pixels) =
+            (line.width * HEIGHT / line.height.coerceAtLeast(1)).coerceIn(MIN_WIDTH, MAX_WIDTH)
+
+        /** And the one it is filled up to. */
+        fun filledWidthFor(line: Pixels): Int = widthFor(line).let { width ->
+            FILLED.firstOrNull { it >= width }
+                ?: width
+        }
+
+        /** Writes [line] into [input] from [start] on, [filled] wide and with its channels last. */
+        fun write(line: Pixels, filled: Int, input: FloatArray, start: Int) {
+            val width = widthFor(line)
+            val pixels = line.resizedBilinear(width, HEIGHT).pixels
+            for (at in 0 until width * HEIGHT) {
+                val pixel = pixels[at]
+                val to = start + 3 * (at / width * filled + at % width)
+                input[to] = (((pixel shr 16 and 0xFF) / 255f) - 0.5f) / 0.5f
+                input[to + 1] = (((pixel shr 8 and 0xFF) / 255f) - 0.5f) / 0.5f
+                input[to + 2] = (((pixel and 0xFF) / 255f) - 0.5f) / 0.5f
+            }
+        }
+
         // The model accepts height 48 only. Its own published config says 32,
         // which is wrong and throws at load — checked against the real file.
         const val HEIGHT = 48

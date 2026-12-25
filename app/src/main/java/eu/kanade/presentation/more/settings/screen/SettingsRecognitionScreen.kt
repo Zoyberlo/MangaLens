@@ -64,6 +64,8 @@ object SettingsRecognitionScreen : SearchableSettings {
         val keyTestTitle = stringResource(MR.strings.pref_engine_test)
         val paddleTestTitle = stringResource(MR.strings.pref_paddle_test)
         val paddleOkLabel = stringResource(MR.strings.pref_paddle_test_ok)
+        val onChipLabel = stringResource(MR.strings.pref_paddle_test_on_chip)
+        val onProcessorLabel = stringResource(MR.strings.pref_paddle_test_on_processor)
         var reportTitle by remember { mutableStateOf(keyTestTitle) }
 
         report?.let { message ->
@@ -102,14 +104,16 @@ object SettingsRecognitionScreen : SearchableSettings {
                 reportTitle = paddleTestTitle
                 report = testingLabel
                 scope.launch {
+                    val graph = Injekt.get<Context>().translationGraph
                     val outcome = withContext(Dispatchers.Default) {
-                        with(Injekt.get<Context>().translationGraph) {
+                        with(graph) {
                             PaddleSelfTest(paddleTextDetector, paddleTextRecognizer, openOcrTextRecognizer).run()
                         }
                     }
+                    val readBy = graph.chipModels.whyNot()?.let(onProcessorLabel::format) ?: onChipLabel
                     report = when {
                         !outcome.engineAvailable -> paddleUnavailable
-                        outcome.passed -> "$paddleOkLabel\n\n\"${outcome.actual}\""
+                        outcome.passed -> "$paddleOkLabel\n\n\"${outcome.actual}\"\n\n$readBy"
                         else -> paddleMismatch.format(outcome.expected, outcome.actual ?: "-")
                     }
                     busy = false

@@ -123,3 +123,10 @@ happened, then how to avoid it.
     **Avoid:** time old and new by turns and in mirrored order (new, old, old, new), drop
     each round's first run, and compare the parts in the log's `Read … lines` line. Check by
     the hash that the build you time is the one installed.
+
+## Models
+
+14. **onnx2tf overwrites the model it is given** (2026-12-24). It rewrote two of the app's `.onnx` files in the assets, and
+    the pages read with them for four hours were read by other models, without an error. **Avoid:** `tools/chip-models/convert.py`
+    works on copies; if a tool touched the assets, compare them with git before believing any reading:
+    `git status app/src/main/assets`.

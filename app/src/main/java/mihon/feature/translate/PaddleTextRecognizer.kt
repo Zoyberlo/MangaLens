@@ -25,7 +25,16 @@ import tachiyomi.core.common.util.system.logcat
  */
 @Inject
 @SingleIn(AppScope::class)
-class PaddleTextRecognizer(private val context: Context) {
+class PaddleTextRecognizer(private val context: Context, private val chip: ChipModels) {
+
+    private val onChip = ChipRun { size, input -> chip.run(ChipModels.Model.LINES, size, input) }
+
+    init {
+        chip.offer(
+            ChipModels.Model.LINES,
+            lineTrial(onChip = ChipLines::readFirst, onProcessor = { reader?.read(it) }),
+        )
+    }
 
     private val reader: PaddleReader? by lazy {
         try {
@@ -53,7 +62,11 @@ class PaddleTextRecognizer(private val context: Context) {
      * quality.
      */
     fun recognize(lines: List<Pixels>): List<LineScores?> = try {
-        reader?.read(lines)
+        reader?.let { reader ->
+            val chipReads = { some: List<Pixels> -> ChipLines.readFirst(some, onChip) }
+            val isChipReady = chip.isReady(ChipModels.Model.LINES)
+            onChipOr(lines, ChipLines::fitsFirst, chipReads.takeIf { isChipReady }, reader::read)
+        }
     } catch (e: Exception) {
         logcat(LogPriority.WARN, e) { "PaddleOCR recognition failed" }
         null
@@ -64,6 +77,21 @@ class PaddleTextRecognizer(private val context: Context) {
         const val DICT_ASSET = "paddle_rec_en_dict.txt"
     }
 }
+
+/** A word drawn as many times as the first reader takes lines at once. */
+internal fun lineTrial(
+    onChip: (List<Pixels>, ChipRun) -> List<LineScores?>,
+    onProcessor: (List<Pixels>) -> Unit,
+): ChipModels.Trial {
+    val lines by lazy { List(ChipLines.TOGETHER) { PaddleSelfTest.pixelsOf(TRIAL_WORD) } }
+    return ChipModels.Trial(
+        expected = List(ChipLines.TOGETHER) { TRIAL_WORD }.joinToString(" "),
+        onChip = { chip -> onChip(lines, chip).joinToString(" ") { it?.best?.text.orEmpty() } },
+        onProcessor = { onProcessor(lines) },
+    )
+}
+
+private const val TRIAL_WORD = "LEARNED"
 
 /** This bitmap's pixels, for the recognizers. */
 fun Bitmap.toPixels(): Pixels {

@@ -159,6 +159,18 @@ class LeaningTextsTest {
             listOf("And let us write", "in yours too!")
     }
 
+    @Test
+    fun `a line read across two rows gives way when its words are all in them`() {
+        // ML Kit's one box runs between the rows, longer than both, so less than half of it lies under them
+        fun between(text: String) = listOf(line(text, corners(0, 173, 240, 193)))
+        val both = listOf(region(TextBox(0, 160, 160, 206)))
+        straightened(between("And let us too!"), better, both, confidence = 0.97f).map { it.text } shouldBe
+            listOf("And let us write", "in yours too!")
+        // One that has a word of its own may be a third row's too, of which only a part is here
+        straightened(between("And let us go too!"), better, both, confidence = 0.97f).map { it.text } shouldBe
+            listOf("And let us go too!")
+    }
+
     /** The second finder's region of letters that fill the row [box]. */
     private fun region(box: TextBox): TextRegion {
         val room = (0.15f / 0.7f * box.height).toInt()

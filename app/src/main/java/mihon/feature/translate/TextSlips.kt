@@ -23,10 +23,11 @@ internal object TextSlips {
 
     /**
      * Whether [mlKit] has a lone stroke more than [text]: the "I" of "AFTER ALL, I",
-     * which it takes for "!" or "1" and the first recognizer passes over.
+     * which it takes for "!" or "1" and the first recognizer passes over. It may also stand at the next
+     * word: "/CAN DO", "(may sit".
      */
     fun hasLostStroke(text: String, mlKit: String): Boolean {
-        fun strokes(of: String) = of.split(' ').count { it in STROKES }
+        fun strokes(of: String) = of.split(' ').count { it in STROKES || STROKE_AT_WORD.containsMatchIn(it) }
         return strokes(mlKit) > strokes(text)
     }
 
@@ -116,6 +117,7 @@ internal object TextSlips {
     private val BEFORE_AM_I =
         setOf("what", "where", "why", "when", "how", "who", "which", "so", "nor", "neither", "than", "as", "if")
     private val STROKES = setOf("I", "l", "1", "!", "|", "/", "I.", "1.")
+    private val STROKE_AT_WORD = Regex("""^[/(\[|!\\]\p{L}""")
 
     // The I in capitals: "Andi" is a name
     private val ENDS_IN_I = Regex(

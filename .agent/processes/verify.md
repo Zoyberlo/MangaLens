@@ -211,7 +211,8 @@ Each opens, works, and Back returns where it came from:
 - **Migrate from another app:** More → Migrate from another app finds the
   backups, opens the restore preview, and "only new entries" restores.
 - **Settings → Translation** and **→ Text recognition**, also reached through
-  settings search; Test key / Test on-device recognition answer.
+  settings search; Test key / Test on-device recognition answer, and the latter says "Pages are read on
+  the graphics chip" (on the MI 9; elsewhere it says why not).
 - **Update check** in About and in More: the button checks and reports a result.
 
 ### Updater

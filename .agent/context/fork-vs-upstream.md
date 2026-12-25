@@ -131,7 +131,7 @@ conflict when syncing with upstream.
 
 | File | Fork change |
 |------|-------------|
-| `app/build.gradle.kts` | `applicationId`, fork `versionName`/`versionCode`, ABI filters and splits, the fork's ProGuard file; ML Kit, ONNX Runtime and `disklrucache` dependencies; at the end the folder of licences that belong to no dependency (`app/licences/`, the comic font's) |
+| `app/build.gradle.kts` | `applicationId`, fork `versionName`/`versionCode`, ABI filters and splits, the fork's ProGuard file; ML Kit, ONNX Runtime, LiteRT and `disklrucache` dependencies; at the end the folder of licences that belong to no dependency (`app/licences/`, the comic font's) |
 | `app/proguard-rules.pro` | ML Kit keep rules (R8 strips its reflectively-loaded components in release builds) |
 | `app/src/main/AndroidManifest.xml` | `<queries>` for Mihon-family packages (migrate-from-app detection) |
 | `presentation/more/MoreScreen.kt`, `ui/more/MoreTab.kt` | Migrate from another app row |
@@ -140,7 +140,7 @@ conflict when syncing with upstream.
 | `res/drawable/ic_mangalens.xml`, `ic_mangalens_splash.xml`, `ic_launcher_*` | our mark and launcher artwork; they replace upstream's `ic_mihon.xml` / `ic_mihon_splash.xml`, which the fork deleted, so every reference reads `ic_mangalens` (see the "Rebrand in passing" row) |
 | `presentation/more/onboarding/OnboardingScreen.kt` | adds `TranslationStep` (fork-only file) to first-run setup |
 | `res/values/colors.xml`, `res/drawable/ic_launcher_*.xml` | the debug-flavor icon palette applied to all build types |
-| `gradle/libs.versions.toml` | `mlkit-text` version, 4 libraries, `mlkit-text` bundle; `onnxruntime`; `disklrucache` (the translation disk cache — upstream dropped it in favour of `TtlDiskCache`, which is bounded by age, not size, and would orphan the cache users already have) |
+| `gradle/libs.versions.toml` | `mlkit-text` version, 4 libraries, `mlkit-text` bundle; `onnxruntime`; `litert`, 2 libraries; `disklrucache` (the translation disk cache — upstream dropped it in favour of `TtlDiskCache`, which is bounded by age, not size, and would orphan the cache users already have) |
 | `i18n/.../moko-resources/base/strings.xml` | `app_name` + translation strings |
 | `ui/reader/setting/ReaderPreferences.kt` | the two tap-zone preferences (`navigationTapZoneWidth`, `navigationTapZoneHeight`); the translation preferences moved out to `mihon/feature/translate/TranslationPreferences.kt` |
 | `ui/reader/ReaderActivity.kt` | `translation.start()`, selection overlay, translate and save button wiring; `PageChanged` flash gated by `shouldFlashOnPageChange` |

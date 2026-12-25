@@ -366,6 +366,9 @@ dependencies {
 
     // PaddleOCR recognition, for the hand-lettered fonts ML Kit garbles
     implementation(libs.onnxruntime.android)
+    // The same models on the graphics chip
+    implementation(libs.litert)
+    implementation(libs.litert.gpu)
     implementation(libs.disklrucache)
 
     // GraphQL generation

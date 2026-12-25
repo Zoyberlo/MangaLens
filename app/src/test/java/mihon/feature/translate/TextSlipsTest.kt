@@ -69,6 +69,9 @@ class TextSlipsTest {
         TextSlips.hasLostStroke("AFTER ALL, I", "AFTER ALL, !") shouldBe false
         TextSlips.hasLostStroke("AFTER ALL!", "AFTER ALL!") shouldBe false
         TextSlips.hasLostStroke("AFTER ALL,", "AFTER ALL, X") shouldBe false
+        TextSlips.hasLostStroke("CAN DO", "/CAN DO") shouldBe true
+        TextSlips.hasLostStroke("I CAN DO", "/CAN DO") shouldBe false
+        TextSlips.hasLostStroke("(CAN DO)", "(CAN DO)") shouldBe false
     }
 
     @Test

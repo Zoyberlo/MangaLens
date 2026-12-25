@@ -31,3 +31,8 @@
 # returns anything other than a single float tensor.
 -keep class ai.onnxruntime.** { *; }
 -dontwarn ai.onnxruntime.**
+
+# LiteRT (the same models on the graphics chip). It has rules of its own for what its JNI names, but they go by an
+# annotation on each member: one that Google forgets would take down the release build only, as above.
+-keep class com.google.ai.edge.litert.** { *; }
+-dontwarn com.google.ai.edge.litert.**

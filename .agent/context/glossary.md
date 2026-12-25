@@ -19,6 +19,7 @@ Terms that mean something specific in this repo. Ambiguous ones are marked.
 | **Leak** | A bubble fill that ran out of an open or broken outline: it reached the region's edge, grew past its caps, or enclosed art. A leaked fill means the line is in no bubble. |
 | **Neck** | Where two bubbles drawn touching meet inside one fill. The detector cuts a fill in two where the widest path between its groups of lines is under 0.88 of the narrower group's own width. |
 | **Second reader** | OpenOCRv2, the model asked about a line where PaddleOCR and ML Kit read different words, or a word is not common and PaddleOCR is not quite sure (`WordVote.needsSecond`). |
+| **The chip** | The phone's graphics chip, on which the two readers and the second finder run (`ChipModels`). "The processor" is ONNX Runtime with the same models, for what the chip can't. |
 | **Second finder** | PP-OCRv6's small detector (`PaddleTextDetector`), which looks for lines of text beside ML Kit. What it finds is a **region** (`TextRegion`), a turned box that reaches past its letters: `textBox` is the letters' own. Not the user's *Region* above, and not the *second search*, which is for bubbles. |
 | **Word vote** | Choosing a line's text word by word between the three readings, by both models' probability of the whole line, the words' cost and who agrees (`WordVote`). |
 | **Word cost** | 0 for a common word (`common_words.txt`) or a number, 2 for one only the big list has, 6 for an unknown one (`WordCosts`). |

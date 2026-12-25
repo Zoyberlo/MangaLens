@@ -8,11 +8,11 @@
   "imageWidth": 900,
   "imageHeight": 16000,
   "selection": [0,10201,900,12211],
-  "readingsVersion": 17,
+  "readingsVersion": 18,
   "lines": [
-    {"box":[377,11468,522,11510],"mlKit":"YOuVE","paddle":"YOU'VE","confidence":0.99725765,"read":"YOU'VE","wide":[377,11468,524,11510]},
-    {"box":[329,11522,569,11565],"mlKit":"WORKED SO","paddle":"WORKED SO","confidence":0.9783787,"read":"WORKED SO","wide":[329,11522,573,11565]},
-    {"box":[394,11573,503,11617],"mlKit":"HARD.","paddle":"HARD.","confidence":0.9945547,"read":"HARD."}
+    {"box":[377,11468,522,11510],"mlKit":"YOuVE","paddle":"YOU'VE","confidence":0.998357,"read":"YOU'VE","wide":[377,11468,524,11510]},
+    {"box":[329,11522,569,11565],"mlKit":"WORKED SO","paddle":"WORKED SO","confidence":0.9843036,"read":"WORKED SO","wide":[329,11522,573,11565]},
+    {"box":[394,11573,503,11617],"mlKit":"HARD.","paddle":"HARD.","confidence":0.9951984,"read":"HARD."}
   ],
   "deduped": [0,1,2],
   "clusters": [

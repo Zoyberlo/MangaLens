@@ -34,7 +34,7 @@ class OpenOcrReader(model: ByteArray) {
     fun read(lines: List<Pixels>): List<LineScores?> {
         val readings = arrayOfNulls<LineScores>(lines.size)
         val batches = lines.indices
-            .filter { lines[it].width >= MIN_CROP_PX && lines[it].height >= MIN_CROP_PX }
+            .filter { isUsable(lines[it]) }
             .groupBy { widthFor(lines[it].width, lines[it].height) }
             .flatMap { (width, indices) -> indices.chunked(batchFor(width)).map { width to it } }
         if (batches.isEmpty()) return readings.toList()
@@ -104,6 +104,21 @@ class OpenOcrReader(model: ByteArray) {
          */
         internal val POSITIONS: IntArray =
             intArrayOf(0) + IntArray(94) { it + 1 } + intArrayOf(19_684, 1560, 1561, 1556, 1557, 1553, 1552)
+
+        internal fun isUsable(line: Pixels) = line.width >= MIN_CROP_PX && line.height >= MIN_CROP_PX
+
+        /** [line] as the model takes it, [width] wide, but with its channels last ([ChipModels]). */
+        internal fun channelsLast(line: Pixels, width: Int): FloatArray {
+            val pixels = line.resizedBicubic(width, HEIGHT).pixels
+            val input = FloatArray(3 * pixels.size)
+            for (at in pixels.indices) {
+                val pixel = pixels[at]
+                input[3 * at] = ((pixel shr 16 and 0xFF) / 255f - 0.5f) / 0.5f
+                input[3 * at + 1] = ((pixel shr 8 and 0xFF) / 255f - 0.5f) / 0.5f
+                input[3 * at + 2] = ((pixel and 0xFF) / 255f - 0.5f) / 0.5f
+            }
+            return input
+        }
 
         /** The width a [width] × [height] line is resized to, its aspect ratio ignored. */
         internal fun widthFor(width: Int, height: Int): Int =

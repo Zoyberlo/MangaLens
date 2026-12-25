@@ -138,6 +138,19 @@ Reads again, on the device, the English lines the model above is unsure of. The
 input preparation and decoding in OpenOcrReader.kt follow the project's own.
 
 --------------------------------------------------------------------------------
+The same three models for the phone's graphics chip (app/src/main/assets/
+lines.tflite, second_lines.tflite, regions_page.tflite, regions_spread.tflite,
+regions_strip.tflite)
+
+Made from the three ONNX files above by tools/chip-models/convert.py, and under
+the same licence, Apache 2.0. Modified: sizes fixed, attention written with four
+dimensions, the last layer cut down to the characters the app asks for, int8
+weights turned into plain numbers, weights in half precision, LiteRT's format.
+
+They run on Google's LiteRT (https://github.com/google-ai-edge/LiteRT), version
+2.5.0, Apache License 2.0.
+
+--------------------------------------------------------------------------------
 Balsamiq Sans, a font (app/src/main/res/font/balsamiq_sans_*.ttf)
 
 From https://github.com/google/fonts (ofl/balsamiqsans), version 1.020: regular,

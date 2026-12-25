@@ -26,6 +26,7 @@ interface TranslationGraph {
     val paddleTextDetector: PaddleTextDetector
     val paddleTextRecognizer: PaddleTextRecognizer
     val openOcrTextRecognizer: OpenOcrTextRecognizer
+    val chipModels: ChipModels
 }
 
 val Context.translationGraph: TranslationGraph

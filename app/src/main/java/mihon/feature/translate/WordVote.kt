@@ -375,7 +375,7 @@ class WordVote(private val costs: WordCosts) {
 
     internal companion object {
         /** How sure the first recognizer is of a line that the second is not needed for. */
-        const val SURE = 0.985f
+        const val SURE = 0.99f
 
         /** And the second of a word the others take for a number. */
         const val SURE_OF_WORD = 0.95f

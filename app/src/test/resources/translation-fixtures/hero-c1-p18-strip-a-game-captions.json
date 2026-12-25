@@ -8,11 +8,11 @@
   "imageWidth": 900,
   "imageHeight": 16000,
   "selection": [0,1455,900,3465],
-  "readingsVersion": 17,
+  "readingsVersion": 18,
   "lines": [
-    {"box":[32,2552,474,2705],"mlKit":"PARRV","paddle":"PARRY","confidence":0.9998155,"second":"PARRY","read":"PARRY"},
-    {"box":[228,3368,633,3543],"mlKit":"BASIC","paddle":"BASIC","confidence":0.9944814,"read":"BASIC"},
-    {"box":[162,3538,694,3710],"mlKit":"ATTACK","paddle":"ATTACK","confidence":0.90670013,"read":"ATTACK"}
+    {"box":[32,2552,474,2705],"mlKit":"PARRV","paddle":"PARRY","confidence":0.99920505,"second":"PARRY","read":"PARRY"},
+    {"box":[228,3368,633,3543],"mlKit":"BASIC","paddle":"BASIC","confidence":0.99048233,"read":"BASIC"},
+    {"box":[162,3538,694,3710],"mlKit":"ATTACK","paddle":"ATTACK","confidence":0.86054903,"read":"ATTACK"}
   ],
   "deduped": [0,1,2],
   "clusters": [

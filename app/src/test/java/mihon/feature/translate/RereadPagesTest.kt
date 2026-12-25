@@ -68,14 +68,17 @@ class RereadPagesTest {
 
     /**
      * Of these, the line that was found in [box]: itself, or, when it was half a
-     * line or a scrap of one, the whole one, whose box lies over it the most.
+     * line or a scrap of one, the whole one, whose box lies over it the most. Two rows may come out of
+     * one box of ML Kit's that lay over both: then the one that reads as [text] did.
      */
-    private fun List<ReadLine>.holding(box: TextBox): ReadLine =
-        firstOrNull { it.found?.box == box } ?: maxBy { now ->
+    private fun List<ReadLine>.holding(box: TextBox, text: String? = null): ReadLine {
+        val own = filter { it.found?.box == box }
+        return own.firstOrNull { it.text == text } ?: own.firstOrNull() ?: maxBy { now ->
             val width = minOf(now.box.right, box.right) - maxOf(now.box.left, box.left)
             val height = minOf(now.box.bottom, box.bottom) - maxOf(now.box.top, box.top)
             width.coerceAtLeast(0) * height.coerceAtLeast(0)
         }
+    }
 
     /** Rewrites the regression set's readings from its page images. */
     @Test
@@ -99,7 +102,8 @@ class RereadPagesTest {
             }
 
             // A line ML Kit cut in two is one now: every number of a line moves
-            fun numberNow(line: Int) = read.lines.indexOf(read.lines.holding(found[line].box.toTextBox()))
+            fun numberNow(line: Int) =
+                read.lines.indexOf(read.lines.holding(found[line].box.toTextBox(), found[line].read))
             fun List<Int>.renumbered() = filter { trace.lines[it].mlKit != null }
                 .map { numberNow(found.indexOf(trace.lines[it])) }.distinct()
             name to trace.copy(

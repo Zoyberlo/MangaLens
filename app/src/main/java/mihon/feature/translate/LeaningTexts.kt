@@ -117,9 +117,12 @@ class LeaningTexts(
 
         fun isAt(line: ReadLine, row: Row) = coveredOf(piece.boxOf(line), listOf(row)) > MIN_TOUCHED / 2
 
-        // Of the text itself, in a level box: "I had you" of "awesome because I had you", or what nobody could read
-        fun isScrap(line: ReadLine) = line.isDoubtful ||
-            rows.any { isAt(line, it) && wordsOf(line.text) in wordsOf(it.reading.text) }
+        // Of the text itself, in a level box: "I had you" of "awesome because I had you", what nobody could read, or
+        // what was read across two rows: "And let us too!" of "And let us write | in yours too!"
+        fun isScrap(line: ReadLine): Boolean {
+            val under = rows.filter { isAt(line, it) }.sortedBy { it.box.top }
+            return line.isDoubtful || isInOrder(wordsOf(line.text), under.flatMap { wordsOf(it.reading.text) })
+        }
         // Level speech beside it is another text, and what no line has may be the drawing
         val beside = lines.filter {
             !leans(it) && coveredOf(piece.boxOf(it), rows) in MIN_TOUCHED..MIN_COVERED && !isScrap(it)
@@ -173,9 +176,13 @@ class LeaningTexts(
             lines.sortedBy { it.box.top }.map { plain(it.text) } !=
             lines.sortedBy { piece.boxOf(it).top }.map { plain(it.text) }
 
-    /** The words of [text] and nothing else, each between spaces: " i had you ". */
-    private fun wordsOf(text: String): String =
-        text.split(' ').map(::plain).filter { it.isNotEmpty() }.joinToString(" ", prefix = " ", postfix = " ")
+    private fun wordsOf(text: String): List<String> = text.split(' ').map(::plain).filter { it.isNotEmpty() }
+
+    /** Whether [some] are among [all] one after the other, others between them or not. */
+    private fun isInOrder(some: List<String>, all: List<String>): Boolean {
+        val rest = all.iterator()
+        return some.isNotEmpty() && some.all { word -> rest.asSequence().any { it == word } }
+    }
 
     private fun leans(line: ReadLine) =
         line.corners?.let { abs(LineReader.angleOf(it)) >= LineReader.MIN_ANGLE } == true

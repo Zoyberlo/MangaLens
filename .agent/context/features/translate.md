@@ -647,7 +647,7 @@ The default engine, *On-device (PaddleOCR)*, reads each line up to three times:
    the axis of lines of its own; again after each pass that cut one). Each line is cut out (`OcrLayout.lineCrop`), laid flat along the corners if it
    leans by 3° or more (`Pixels.straightened`), and read by PaddleOCR.
 3. Where that differs from ML Kit's reading, or a word is not common and PaddleOCR
-   is under 98.5% sure of the line, or a word looks like two that lost their space,
+   is under 99% sure of the line, or a word looks like two that lost their space,
    OpenOCRv2 reads the line too and `WordVote` decides word by word. `TextSlips` then
    mends what the letters give away: a lone dot, "ASI", "S0".
 4. `MissedInk` looks for letters beside each line that its box misses. A box that
@@ -694,7 +694,8 @@ The contract was verified against the real model on a desktop before any Kotlin
 was written, which is worth repeating for any future model:
 
 - input is `(1, 3, 48, width)`, RGB, **height 48** — the model's own published
-  config says 32, and 32 throws;
+  config says 32, and 32 throws; the line is filled up on its right with 0 to a width of 192, 320 or
+  640 (`PaddleReader.FILLED`), a longer one goes as it is;
 - pixels normalized to `[-1, 1]` as `(x/255 - 0.5) / 0.5`;
 - output is 438 classes for a 436-entry dictionary, i.e. `[blank] + dict + [" "]`,
   decoded greedily with blanks and repeats dropped.
@@ -741,6 +742,8 @@ JNI DETECTED ERROR IN APPLICATION: mid == null
 prevents it; the AAR ships no consumer rules. ML Kit needed the same treatment
 for the same reason.
 
+LiteRT has consumer rules, but they go by an annotation on each member, so it has a keep rule as well.
+
 **So a debug build proves nothing here.** Debug is not minified, and PaddleOCR
 read as working for weeks while every release build was broken. `mapping.txt`
 is no help either — R8 omits members whose names did not change, so a stripped
@@ -751,9 +754,9 @@ time (never an adb-installed release APK: `build-and-install.md`).
 ### PP-OCRv6's detector (`PaddleTextDetector`)
 
 - Input: `(1, 3, height, width)`, BGR, ImageNet's mean and deviation, the page
-  resized bilinearly to 1280 px of height (at most 2048 of width) but never
-  enlarged, both sides multiples of 32. A page goes in whole; an image over twice
-  as high as wide is not looked at (`RegionReader.helpsOn`).
+  resized bilinearly to 1280 px of height (at most 1792 of width) but never
+  enlarged, both sides multiples of 32, and filled up with white to 896 x 1280, a spread to 1792 x 1280,
+  a strip, which is resized to 400 px of width, to 416 x 1280 (`RegionReader.sizes`). A page goes in whole.
 - Output: `(1, 1, height, width)`, how likely each pixel is a line's core.
   `TextRegions.decode` does what PaddleOCR's own code does: over 0.2, the smallest
   turned rectangle round each piece, a mean of 0.45 or more, grown by 1.4.
@@ -770,6 +773,21 @@ time (never an adb-installed release APK: `build-and-install.md`).
 
 On 56 lines from four pages the phone and the PC read the same, letter for
 letter. `PaddleSelfTest` reads its line with this model too.
+
+### On the graphics chip (`ChipModels`)
+
+The three models above run on the phone's graphics chip where they can (LiteRT; why, how fast, what it costs:
+`decisions.md`, "The models run on the graphics chip"). Nothing above the three wrappers knows of it:
+
+- `PaddleTextRecognizer`, `OpenOcrTextRecognizer` and `PaddleTextDetector` hand their work to `ChipModels.run`, and what comes back
+  null to ONNX Runtime. `ChipLines` puts the lines into the sizes the models have, `RegionReader` the page.
+- Models: `lines.tflite` (signatures `w192`, `w320`, `w640`, four lines at once), `second_lines.tflite` (`w64`, `w128`, `w256`, one line),
+  `regions_page.tflite`, `regions_spread.tflite`, `regions_strip.tflite`. Channels last; out come the 102 classes of
+  `LineScores.CLASSES`. Made by `tools/chip-models/convert.py`.
+- Log: `Graphics chip: lines.tflite loaded in 236 ms, tried in 38 ms: in use`, or why not. In the app: Settings → Translation →
+  Text recognition → *Test on-device recognition* says where pages are read.
+- `cacheDir/chip/known.txt` holds what was found out about the chip, model by model: `LINES true 0 0`, passed, failures,
+  trials begun. Delete it to have the chip tried anew.
 
 ### Not implemented: other on-device neural engines
 
@@ -824,3 +842,5 @@ subtitle once the matching key is set. See
 model for the current source language and fires a throwaway translation (which also
 probes/backs off dead Lingva instances). Without it the first translation costs
 10–20s.
+The graphics chip's models are loaded then only for someone who translated a page in the last two weeks
+(`ChipModels.warmUp`), else as the first page's reading starts; until they are there the processor reads.

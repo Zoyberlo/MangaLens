@@ -254,7 +254,7 @@ stayed within 3 blocks and 2 lines.
   search takes them for ink and draws the shape round them (a line's first "A"
   stayed visible beside its translation). It runs before the
   bubbles and the grouping, which then see the whole line.
-- **Where the second model is not asked:** a line PaddleOCR is 98.5% sure of when
+- **Where the second model is not asked:** a line PaddleOCR is 99% sure of (98.5% until 2026-12-25) when
   ML Kit reads the same words, a new row it is as sure of when all words are known,
   a piece of the page it can make nothing of, a line about to be read again wider.
   Of 122 such lines ML Kit agreed on, the second changed no word; of 48 sure rows it
@@ -413,7 +413,9 @@ effects for words. The tiny official one adds 15 at half the time.
     under its row by 0.44 where 0.45 is wanted, and "minute ago" stayed "minute".
   - **A level box may be a scrap of the leaning text itself:** "I had you" of "awesome because
     I had you", or "My i doe", which no two readers read alike. Taken for level speech beside
-    it, they cost a whole handwritten page its first two rows.
+    it, they cost a whole handwritten page its first two rows. So may a box ML Kit laid across two rows
+    (2026-12-25): both readers were sure of "And let us too!", and under the rows "And let us write | in yours
+    too!" lay less than half of it. A line whose words are all in the rows under it, in their order, gives way.
   - Not taken: a row of which level speech beside it has a part, a row no line had unless both
     are sure of it, and one that is flat and at the piece's upper or lower edge. "BUT Y" was half
     of "BUT YOU'RE" beyond it.
@@ -467,6 +469,72 @@ effects for words. The tiny official one adds 15 at half the time.
   app's memory after four pages by 35 MB (478 → 512).
 **Don't:** cut a page into tiles (lines double at the seams), resize by the longer
 side (a spread's small captions vanish), or put `box` where `textBox` goes.
+
+## The models run on the graphics chip
+
+**What** (2026-12-25, `ChipModels`, `ChipLines`, `ChipVerdicts`): the second finder and both line readers
+run on the phone's graphics chip through LiteRT 2.5.0 (OpenCL, half precision), with the same weights as
+the ONNX files, converted by `tools/chip-models/`. ONNX Runtime stays: it reads until a model is loaded,
+on phones whose chip can't, and what has no size there.
+**Why:** the owner's goal is 1.5 to 2 s a page, up to 5 for one full of text, and four fifths of a page's time
+was these models on the processor. On the MI 9 (Adreno 640), ms:
+
+| | ONNX Runtime, four threads | the chip |
+|---|---|---|
+| finder, a page | 480 to 580 | 90 to 110 |
+| first reader, 4 lines of 192 / 320 / 640 | 60 / 95 / 190 | 14 / 27 / 42 |
+| second reader, a line of 64 / 128 / 256 | 56 / 82 / 150 | 15 / 21 / 44 |
+
+Whole pages, the app's build without the debuggable flag, warm, screen lit, translation cached, medians of mirrored
+rounds, before → after in ms (reading alone in brackets):
+
+| Page | Processor | The chip |
+|---|---|---|
+| *cja00* p3, 158 lines | 7935 (6285) | 3688 (2590) |
+| *cja14* p3, handwriting, leaning | 6774 (5529) | 2940 (1976) |
+| *World God* p2, the cover, long small lines | 8858 (7913) | 5844 (4774) |
+| *aja16* p6 | 3625 (2589) | 1626 (872) |
+| *INKYA* p7, a spread | 2649 (2121) | 1188 (732) |
+| *Kagura* p10 | 2061 (1480) | 854 (437) |
+| *SPY* p11 | 1807 (1353) | 778 (456) |
+
+The first page after the app's start is no faster yet when it is asked for at once: the chip's models take some 3 s
+to load, and until then the processor reads. The very first time, with the driver's programs to make and the trial against the
+processor, it is 12 s, and a page read meanwhile takes twice as long.
+**Tried and worse:** XNNPACK and NNAPI in ONNX Runtime, its WebGPU (1.28), LiteRT on the processor. ONNX Runtime 1.28
+is a fifth quicker on the second reader only, and from 1.29 on it has telemetry on Android: stay at 1.20.
+**Fixed sizes, on the processor too,** so that both read the same and the fixtures hold what the phone reads
+(OpenCL takes no open ones):
+- **A line** of the first reader is filled up on its right to 192, 320 or 640 with 0, the middle grey the model was trained with.
+  White, or the edge's own colour, is read much worse. A line filled up is read more surely, so
+  `WordVote.SURE` went from 0.985 to 0.99 ("IAM").
+- **A page** is filled up to 896 x 1280 with white (86% of the pages are just that wide), a spread to 1792, a strip to 416. Of 995
+  regions 7 went missing and 8 came new; with grey 18 and 10. A page a little wider than 896 is made a little smaller. A
+  picture that fills less than a fifth of its size is done by the processor as it is, which is sooner: a
+  few lines selected by hand, a text turned level.
+- On 847 pages 200 texts change in a mark, a space or a capital, and about 55 in their letters, as many for the better as for the
+  worse. The set stays at 188 of 191 blocks read right and 186 grouped, the checked lines at 1,367 of 1,373.
+- A line filled up loses a lone "I" at its start a little more often. ML Kit has it as a mark at the next word, "/CAN DO": then the
+  second reader is asked too (`TextSlips.hasLostStroke`).
+- A phone without a usable chip pays 7 to 13% more time a page than before for the filling.
+**What goes to the processor in any case:** lines over 640 wide (2%) and, for the second reader, over 256 (6%): with their sizes
+the chip's memory would be 540 MB for that model, not 130. They are read while the chip reads the rest (`onChipOr`). A whole
+strip 690 to 760 wide asked for in one go has pieces of 2560 rows, twice what the size holds; what a screen shows of one fits.
+**It is trusted only after a trial** (`Trial`): a drawn word, or a page with one line, has to be read right each time a
+model is loaded, for a driver may answer nonsense without failing. The first time in a version it also has to be quicker than the
+processor. Three failures in a row, or two ends of the app while a model was being tried, and it is left alone until the
+app's version or the phone's system changes. One failure may be a hot phone, or one with its screen off, when the chip is half as fast.
+**Memory:** after four pages 420 → 750 MB on the MI 9, 240 of it the chip's, and 960 with the spread's finder loaded too. So: loaded
+when the reader opens only for someone who translated in the last two weeks, else at the first translation; a model unused for five
+minutes is let go, and all of them when Android runs short; never on a phone under 4 GB. The programs the driver makes are kept in
+`cacheDir/chip` (126 MB): with them a model loads in 0.2 to 1.8 s, without in 0.6 to 5.
+**The models are loaded on a thread of the usual priority** (`ChipModels.loader`): the driver's own threads are made there and
+take it over. On a thread of low priority every third answer came 25 to 30 ms late, whatever its size, a second on a page of 158
+lines; nothing else brought it down, not one thread for all runs, an urgent one, nor LiteRT's priorities.
+**Page turning** while a page is read: 4 to 6% of the frames come late, 2 to 3% when the processor reads; 15% while the models load. LiteRT's priority `LOW` cures
+that, but reading then takes a third to a half longer, with nothing else on the screen too: not set.
+**Don't:** measure with the screen off; move the sizes without converting anew (`MODELS_VERSION`); pad with another
+colour; or run onnx2tf on a file in the repository: it overwrites its input.
 
 ## A letter any recognizer read as a capital is a capital
 

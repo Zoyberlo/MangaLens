@@ -37,6 +37,7 @@ class PageTranslator(
     private val lexicon: EnglishLexicon,
     private val paddle: PaddleTextRecognizer,
     private val openOcr: OpenOcrTextRecognizer,
+    private val chip: ChipModels,
     private val detector: PaddleTextDetector,
 ) {
 
@@ -117,6 +118,7 @@ class PageTranslator(
             if (primaryEngineFor(from) == OcrEngine.ON_DEVICE_PADDLE) {
                 paddle.preload()
                 detector.preload()
+                chip.warmUp()
             }
         } catch (e: Exception) {
             logcat(LogPriority.WARN, e) { "Lexicon warm-up failed" }
@@ -764,6 +766,7 @@ class PageTranslator(
         val began = System.nanoTime()
         val page = source.toPixels()
         fun sinceBegan() = (System.nanoTime() - began) / 1_000_000
+        chip.prepare()
         val regions = async(Dispatchers.Default) {
             detector.find(page, stripWidth, selection).also {
                 logcat(LogPriority.DEBUG) { "Detector: ${it.size} regions after ${sinceBegan()} ms" }

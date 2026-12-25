@@ -21,7 +21,7 @@ import org.junit.Test
 class PaddleTextRecognizerTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val recognizer = PaddleTextRecognizer(context)
+    private val recognizer = PaddleTextRecognizer(context, ChipModels(context))
 
     /** White background, black text — a stand-in for a speech balloon. */
     private fun render(text: String, typeface: Typeface, sizePx: Float = 64f): Bitmap {

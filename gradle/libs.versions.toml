@@ -59,6 +59,7 @@ materialKolor = "5.0.1"
 metro = "1.6.1"
 mlkit-text = "16.0.1"
 onnxruntime = "1.20.0"
+litert = "2.5.0"
 # Fork: the translation cache. Upstream dropped it with the chapter cache.
 disklrucache = "2.0.2"
 mockk = "1.14.13"
@@ -175,6 +176,8 @@ mlkit-text-japanese = { module = "com.google.mlkit:text-recognition-japanese", v
 mlkit-text-korean = { module = "com.google.mlkit:text-recognition-korean", version.ref = "mlkit-text" }
 mlkit-text-latin = { module = "com.google.mlkit:text-recognition", version.ref = "mlkit-text" }
 onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android", version.ref = "onnxruntime" }
+litert = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }
+litert-gpu = { module = "com.google.ai.edge.litert:litert-gpu", version.ref = "litert" }
 disklrucache = { module = "com.jakewharton:disklrucache", version.ref = "disklrucache" }
 metro-runtime = { module = "dev.zacsweers.metro:runtime", version.ref = "metro" }
 metrox-viewmodel = { module = "dev.zacsweers.metro:metrox-viewmodel", version.ref = "metro" }

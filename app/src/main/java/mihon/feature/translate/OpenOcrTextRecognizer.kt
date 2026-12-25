@@ -15,7 +15,16 @@ import tachiyomi.core.common.util.system.logcat
  */
 @Inject
 @SingleIn(AppScope::class)
-class OpenOcrTextRecognizer(private val context: Context) {
+class OpenOcrTextRecognizer(private val context: Context, private val chip: ChipModels) {
+
+    private val onChip = ChipRun { size, input -> chip.run(ChipModels.Model.SECOND_LINES, size, input) }
+
+    init {
+        chip.offer(
+            ChipModels.Model.SECOND_LINES,
+            lineTrial(onChip = ChipLines::readSecond, onProcessor = { reader?.read(it) }),
+        )
+    }
 
     private val reader: OpenOcrReader? by lazy {
         try {
@@ -40,7 +49,11 @@ class OpenOcrTextRecognizer(private val context: Context) {
      * model is unavailable or fails. The caller keeps the first reading then.
      */
     fun recognize(lines: List<Pixels>): List<LineScores?> = try {
-        reader?.read(lines)
+        val chipReads = { some: List<Pixels> -> ChipLines.readSecond(some, onChip) }
+        val isChipReady = chip.isReady(ChipModels.Model.SECOND_LINES)
+        onChipOr(lines, ChipLines::fitsSecond, chipReads.takeIf { isChipReady }) { left ->
+            reader?.read(left) ?: left.map { null }
+        }
     } catch (e: Throwable) {
         // Out of memory too: the first reading is still there
         logcat(LogPriority.WARN, e) { "OpenOCR recognition failed" }

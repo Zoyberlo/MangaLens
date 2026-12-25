@@ -212,10 +212,19 @@ class LineReader(
         }
         if (text.isBlank()) return line.mlKit
         val mended = TextSlips.mended(text, line.mlKit, costs)
-        return listOfNotNull(line.mlKit, first?.best?.text).fold(mended) { chosen, other ->
+        val chosen = listOfNotNull(line.mlKit, first?.best?.text).fold(mended) { chosen, other ->
             OcrText.withCapitalsOf(other, chosen)
         }
+        return if (hasLostHyphen(chosen, line.mlKit)) "$chosen-" else chosen
     }
+
+    /**
+     * Whether [text] breaks off without the hyphen that [mlKit] has after the same letters: "DISCOVER" for
+     * "DISCOVER-". A line that ends in another mark has that instead: "HEY~"; a short word is whole: "THE".
+     */
+    private fun hasLostHyphen(text: String, mlKit: String): Boolean =
+        text.takeLastWhile(Char::isLetter).length >= LEAST_BROKEN && mlKit.trimEnd().endsWith('-') &&
+            text.filter(Char::isLetterOrDigit).equals(mlKit.filter(Char::isLetterOrDigit), ignoreCase = true)
 
     /** The lines [widened] past what was [read], by their index, read again; only those that are the better for it. */
     private fun readWider(page: Pixels, read: List<ReadLine>, widened: Map<Int, TextBox>): Map<Int, ReadLine> {
@@ -322,6 +331,9 @@ class LineReader(
 
         /** A line leaning less than this, in degrees, is cut out as it stands. */
         const val MIN_ANGLE = 3f
+
+        /** Letters before a hyphen that breaks a word at a line's end. */
+        private const val LEAST_BROKEN = 4
 
         /** A box that grew by less, in its line's heights, took in no letter. */
         private const val MIN_GROWTH = 0.45

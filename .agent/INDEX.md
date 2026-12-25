@@ -82,6 +82,7 @@ more than a line.
 - On-device OCR with ML Kit; a wrong-script reading retried with another model — `PageTextRecognizer.kt`, `OcrText.kt` (`fallbackLanguageFor`)
 - PaddleOCR English recognition, the default engine, and its self-test — `PaddleTextRecognizer.kt`, `PaddleReader.kt`, `PaddleSelfTest.kt`
 - How an English line is found and read: ML Kit and a second finder, straightened, two models and ML Kit, a vote word by word, ink the boxes miss — `PaddleTextDetector.kt`, `RegionReader.kt`, `TextRegions.kt`, `LineReader.kt`, `WordVote.kt`, `MissedInk.kt`, `RowSearch.kt`, `LineScores.kt`, `Pixels.kt`, `OpenOcrReader.kt`
+- The models on the phone's graphics chip, the processor where it can't — `ChipModels.kt`, `ChipLines.kt`, `ChipVerdicts.kt`; their files are made by `tools/chip-models/convert.py`
 - Cloud OCR on the user's own keys (Google Vision, Azure, Gemini) — `CloudTextRecognizer.kt`
 - Which engine reads, per-language overrides, fallback to on-device — `PageTranslator.kt` (`primaryEngineFor`), `TranslationModels.kt` (`OcrEngine`, `ocrOverrideFor`)
 - Re-read one block with the cloud engine (↻) — `PageTranslator.kt` (`retryBlockWithCloud`), `PageTranslationBinder.kt`
