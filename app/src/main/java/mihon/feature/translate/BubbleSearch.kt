@@ -45,7 +45,7 @@ internal object BubbleSearch {
         val waiting = ArrayDeque(
             todo.groupBy { max(1, max(MIN_SIZE, sizeOf(lines[it])) / LINE_PX) }.toSortedMap()
                 .flatMap { (factor, some) ->
-                    val picture by lazy { Picture(luma, lines, factor) }
+                    val picture by lazy { Picture(luma, lines, some, factor) }
                     some.map { line -> line to { picture } }
                 },
         )
@@ -89,8 +89,16 @@ internal object BubbleSearch {
         line.height
     }
 
-    /** The region shrunk [factor] times, each pixel the darkest of its square, so thin outlines stay closed. */
-    private class Picture(private val luma: Luma, lines: List<TextBox>, private val factor: Int) {
+    /**
+     * The region shrunk [factor] times, each pixel the darkest of its square, so thin
+     * outlines stay closed: for the searches of [some] of its [lines].
+     */
+    private class Picture(
+        private val luma: Luma,
+        lines: List<TextBox>,
+        some: List<Int>,
+        private val factor: Int,
+    ) {
         val width = luma.width / factor
         val height = luma.height / factor
         val grey = if (factor == 1) {
@@ -118,6 +126,9 @@ internal object BubbleSearch {
             )
         }
         private val sizes = boxes.map(::sizeOf)
+
+        /** The largest ball any of its searches has, in [Masks.PIXEL]s. */
+        private val largestBall = (RADII.last() * max(MIN_SIZE, some.maxOf(sizes::get)) * Masks.PIXEL).toInt()
         private val covered = BooleanArray(width * height).also { covered ->
             boxes.forEach { box -> inPicture(box) { covered[it] = true } }
         }
@@ -129,14 +140,17 @@ internal object BubbleSearch {
         }
 
         /** One for all the lines on about the same ground (null: white): preparing it is half the work. */
-        private val fields = HashMap<Int?, Lazy<Field>>()
+        private val fields = HashMap<Int?, Field>()
 
         /** Lines standing where a search has failed already: one caption's black page is another's. */
         private val hopeless = BooleanArray(lines.size)
 
         fun isHopeless(line: Int) = hopeless[line]
 
-        /** The search for [line], ready to run. */
+        /**
+         * The search for [line], ready to run. Makes the field it needs on all the
+         * threads at once: every other search for this ground would wait for it.
+         */
         fun prepare(line: Int): Search {
             val ground = groundOf(boxes[line], max(MIN_SIZE, sizes[line])) ?: return Search(line, null)
             // A dark or coloured one has to be more even still
@@ -147,14 +161,14 @@ internal object BubbleSearch {
             val level = ground.level.takeIf { it < WHITE_GROUND }
             val key = level?.let { (it / SAME_GROUND).roundToInt() }
             val isFirst = key !in fields
-            val field = fields.getOrPut(key) { lazy { Field(level) } }
+            val field = fields.getOrPut(key) { Field(level) }
             return Search(line, ground, field, key, isFirst)
         }
 
         /** Takes in what [search] found out for the lines after it. */
         fun learn(search: Search) {
             search.hopeless.forEach { hopeless[it] = true }
-            search.field?.value?.ragged?.addAll(search.ragged)
+            search.field?.ragged?.addAll(search.ragged)
         }
 
         /** Drops the field made for [search], which was not needed after all. */
@@ -171,7 +185,7 @@ internal object BubbleSearch {
         inner class Search(
             val line: Int,
             private val ground: Ground?,
-            val field: Lazy<Field>? = null,
+            val field: Field? = null,
             val key: Int? = null,
             val isFirst: Boolean = false,
         ) {
@@ -183,7 +197,7 @@ internal object BubbleSearch {
             val ragged = mutableListOf<Core>()
 
             fun run(blocks: List<List<Int>>, isNoted: Boolean) {
-                found = search(this, ground ?: return, field!!.value, blocks) { if (isNoted) notes += it() }
+                found = search(this, ground ?: return, field!!, blocks) { if (isNoted) notes += it() }
             }
         }
 
@@ -221,7 +235,12 @@ internal object BubbleSearch {
             val last = cores.lastOrNull() ?: return null
             val others = boxes.indices.filter { it != line && max(MIN_SIZE, sizes[it]) == size }
                 .groupBy { middleOf(boxes[it]) }
-            for (i in 0 until last.count) others[last.at[i]]?.let { search.hopeless += it }
+            val reached = last.reached!!
+            for (i in 0 until last.count) {
+                val x = window.left + reached.at[i] % window.width
+                val y = window.top + reached.at[i] / window.width
+                others[y * width + x]?.let { search.hopeless += it }
+            }
             return null
         }
 
@@ -264,39 +283,53 @@ internal object BubbleSearch {
         }
 
         /**
-         * The pixels ([at], the first [count]) further than [share] of a line from
-         * any ink, joined to the line's middle.
+         * The pixels further than [share] of a line from any ink, joined to the line's
+         * middle: the first [count] of those a search [reached].
          */
         class Core(
             val share: Double,
             val radius: Int,
-            val at: IntArray,
             val count: Int,
             val box: TextBox,
-            private val reached: Reached?,
-        ) {
-            /** Whether the pixel ([x], [y]) is in it. */
-            fun holds(x: Int, y: Int) = reached!!.rankOf(x, y) < count
-        }
+            val reached: Reached?,
+        )
 
-        /** Of the pixels in [window], as the how-many-th a search took each in. */
-        class Reached(private val window: TextBox) {
-            private val ranks = IntArray(window.width * window.height)
+        /** What a search took in of the pixels in [window]: [at], one after the other. */
+        class Reached(val window: TextBox) {
+            /** As the how-many-th each was taken in, from 1; 0 for none. */
+            val ranks = IntArray(window.width * window.height)
+            var at = IntArray(0)
 
-            private fun indexOf(x: Int, y: Int) = (y - window.top) * window.width + x - window.left
+            /**
+             * For the first [count] pixels each, how many of the first have to be there for it and
+             * the four beside it to be in: past that it is no longer on the border.
+             */
+            private var inside: IntArray? = null
 
-            fun covers(x: Int, y: Int) = x >= window.left && x < window.right && y >= window.top && y < window.bottom
-
-            fun isNew(x: Int, y: Int) = ranks[indexOf(x, y)] == 0
-
-            fun set(x: Int, y: Int, rank: Int) {
-                ranks[indexOf(x, y)] = rank + 1
+            /** How many of the first [count] have one beside them that is not among these. */
+            fun borderOf(count: Int): Int {
+                val from = inside?.takeIf { it.size >= count } ?: IntArray(count) { index ->
+                    val pixel = at[index]
+                    val x = pixel % window.width
+                    // Off the window counts as never
+                    if (x == 0 || x == window.width - 1 || pixel < window.width || pixel >= ranks.size - window.width) {
+                        Int.MAX_VALUE
+                    } else {
+                        max(
+                            index + 1,
+                            max(
+                                max(rankAt(pixel - 1), rankAt(pixel + 1)),
+                                max(rankAt(pixel - window.width), rankAt(pixel + window.width)),
+                            ),
+                        )
+                    }
+                }.also { inside = it }
+                var border = 0
+                for (index in 0 until count) if (from[index] > count) border++
+                return border
             }
 
-            fun rankOf(x: Int, y: Int): Int {
-                val rank = if (covers(x, y)) ranks[indexOf(x, y)] else 0
-                return if (rank == 0) Int.MAX_VALUE else rank - 1
-            }
+            private fun rankAt(index: Int) = ranks[index].let { if (it == 0) Int.MAX_VALUE else it }
 
             companion object {
                 const val WAITING = Int.MAX_VALUE - 1
@@ -317,8 +350,8 @@ internal object BubbleSearch {
                 eraseLetters()
             }
 
-            /** In [Masks.PIXEL]s. The picture's edge is a wall. */
-            private val clear = Masks.distances(ink, width, height, edgeCounts = true)
+            /** In [Masks.PIXEL]s, as far as the largest ball reaches. The picture's edge is a wall. */
+            private val clear = Masks.distancesUpTo(largestBall, ink, width, height, edgeCounts = true)
 
             fun isInk(x: Int, y: Int) = ink[y * width + x]
 
@@ -328,50 +361,20 @@ internal object BubbleSearch {
              * speck may be part of a dashed outline.
              */
             private fun eraseLetters() {
-                val seen = BooleanArray(width * height)
-                var queue = IntArray(1024)
                 val largest = boxes.indices.maxOf { maxOf(boxes[it].width, boxes[it].height) + 2 * sizes[it] }
-                for (start in ink.indices) {
-                    if (!ink[start] || seen[start]) continue
-                    var head = 0
-                    var tail = 0
-                    seen[start] = true
-                    queue[tail++] = start
-                    var minX = width
-                    var minY = height
-                    var maxX = -1
-                    var maxY = -1
-                    while (head < tail) {
-                        val index = queue[head++]
-                        val x = index % width
-                        val y = index / width
-                        if (x < minX) minX = x
-                        if (x > maxX) maxX = x
-                        if (y < minY) minY = y
-                        if (y > maxY) maxY = y
-                        for (ny in max(y - 1, 0)..min(y + 1, height - 1)) {
-                            for (nx in max(x - 1, 0)..min(x + 1, width - 1)) {
-                                val next = ny * width + nx
-                                if (!ink[next] || seen[next]) continue
-                                seen[next] = true
-                                if (tail == queue.size) queue = queue.copyOf(queue.size * 2)
-                                queue[tail++] = next
-                            }
-                        }
-                    }
-                    val wide = maxX - minX + 1
-                    val tall = maxY - minY + 1
-                    if (wide > largest || tall > largest) continue
-                    val letter = boxes.indices.any { line ->
+                val pieces = Masks.pieces(ink, width, height)
+                val isLetter = BooleanArray(pieces.boxes.size) { piece ->
+                    val around = pieces.boxes[piece]
+                    around.width <= largest && around.height <= largest && boxes.indices.any { line ->
                         val box = boxes[line]
                         val size = sizes[line]
-                        val speck = wide < SPECK * size && tall < SPECK * size
+                        val speck = around.width < SPECK * size && around.height < SPECK * size
                         val margin = (if (speck) SPECK_REACH else LETTER_REACH) * size
-                        minX >= box.left - margin && maxX + 1 <= box.right + margin &&
-                            minY >= box.top - margin && maxY + 1 <= box.bottom + margin
+                        around.left >= box.left - margin && around.right <= box.right + margin &&
+                            around.top >= box.top - margin && around.bottom <= box.bottom + margin
                     }
-                    if (letter) for (i in 0 until tail) ink[queue[i]] = false
                 }
+                for (index in ink.indices) if (ink[index] && isLetter[pieces.of[index]]) ink[index] = false
             }
 
             /**
@@ -384,75 +387,87 @@ internal object BubbleSearch {
                 val radii = IntArray(RADII.size) { (RADII[it] * size * Masks.PIXEL).toInt() }
                 if (clear[start] <= 0) return emptyList()
                 val reached = Reached(window)
+                val ranks = reached.ranks
+                val across = window.width
+
+                // Where the largest ball it lets through stands in [radii], -1 for ink
+                fun levelOf(index: Int, now: Int): Int {
+                    var level = now
+                    while (level >= 0 && clear[index] <= radii[level]) level--
+                    return level
+                }
+
+                // The pixels reached, as in the window, in the order they were taken in
                 var at = IntArray(4096)
                 var head = 0
                 var tail = 0
                 // Pixels reached, waiting for a ball small enough
                 val waiting = Array(radii.size) { IntArray(64) }
                 val waitingCount = IntArray(radii.size)
-                fun reach(x: Int, y: Int, now: Int) {
-                    // Past the window it has leaked: the search ends there
-                    if (!reached.covers(x, y) || !reached.isNew(x, y)) return
-                    val index = y * width + x
-                    var level = now
-                    while (level >= 0 && clear[index] <= radii[level]) level--
-                    reached.set(x, y, Reached.WAITING)
-                    if (level < 0) return
-                    if (level == now) {
-                        if (tail == at.size) at = at.copyOf(at.size * 2)
-                        reached.set(x, y, tail)
-                        at[tail++] = index
-                    } else {
-                        val count = waitingCount[level]
-                        if (count == waiting[level].size) waiting[level] = waiting[level].copyOf(count * 2)
-                        waiting[level][count] = index
-                        waitingCount[level]++
-                    }
-                }
-                var minX = width
-                var minY = height
+                val first = (start / width - window.top) * across + start % width - window.left
+                ranks[first] = Reached.WAITING + 1
+                levelOf(start, radii.size - 1).let { level -> waiting[level][waitingCount[level]++] = first }
+                var minX = across
+                var minY = window.height
                 var maxX = -1
                 var maxY = -1
                 val found = mutableListOf<Core>()
-                reach(start % width, start / width, radii.size - 1)
+                val sideways = intArrayOf(-1, 1, 0, 0)
+                val downwards = intArrayOf(0, 0, -1, 1)
                 for (level in radii.indices.reversed()) {
                     for (i in 0 until waitingCount[level]) {
                         if (tail == at.size) at = at.copyOf(at.size * 2)
                         val index = waiting[level][i]
-                        reached.set(index % width, index / width, tail)
                         at[tail++] = index
+                        ranks[index] = tail
                     }
                     var leaked = false
                     while (head < tail && !leaked) {
                         val index = at[head++]
-                        val x = index % width
-                        val y = index / width
+                        val x = index % across
+                        val y = index / across
                         if (x < minX) minX = x
                         if (x > maxX) maxX = x
                         if (y < minY) minY = y
                         if (y > maxY) maxY = y
-                        leaked = (x == window.left && x > 0) || (y == window.top && y > 0) ||
-                            (x == window.right - 1 && x < width - 1) || (y == window.bottom - 1 && y < height - 1)
-                        reach(x - 1, y, level)
-                        reach(x + 1, y, level)
-                        reach(x, y - 1, level)
-                        reach(x, y + 1, level)
+                        leaked = (x == 0 && window.left + x > 0) || (y == 0 && window.top + y > 0) ||
+                            (x == across - 1 && window.right < width) ||
+                            (y == window.height - 1 && window.bottom < height)
+                        for (side in 0..3) {
+                            // Past the window it has leaked: the search ends there
+                            val toX = x + sideways[side]
+                            val toY = y + downwards[side]
+                            if (toX < 0 || toY < 0 || toX >= across || toY >= window.height) continue
+                            val next = toY * across + toX
+                            if (ranks[next] != 0) continue
+                            val fits = levelOf((window.top + toY) * width + window.left + toX, level)
+                            if (fits == level) {
+                                if (tail == at.size) at = at.copyOf(at.size * 2)
+                                at[tail++] = next
+                                ranks[next] = tail
+                            } else {
+                                ranks[next] = Reached.WAITING + 1
+                                if (fits < 0) continue
+                                val count = waitingCount[fits]++
+                                if (count == waiting[fits].size) waiting[fits] = waiting[fits].copyOf(count * 2)
+                                waiting[fits][count] = next
+                            }
+                        }
                     }
                     if (leaked) break
                     if (tail > 0) {
-                        found +=
-                            Core(
-                                RADII[level],
-                                radii[level],
-                                at,
-                                tail,
-                                TextBox(minX, minY, maxX + 1, maxY + 1),
-                                reached,
-                            )
+                        val box = TextBox(
+                            window.left + minX,
+                            window.top + minY,
+                            window.left + maxX + 1,
+                            window.top + maxY + 1,
+                        )
+                        found += Core(RADII[level], radii[level], tail, box, reached)
                     }
                 }
-                // The array may have been replaced by a larger one since: that one has them all
-                return found.map { Core(it.share, it.radius, at, it.count, it.box, reached) }.reversed()
+                // Only now is the list whole
+                reached.at = at
+                return found.asReversed()
             }
 
             /** Regions that filled little of their hull. [learn] adds to them while other searches go through them. */
@@ -477,18 +492,15 @@ internal object BubbleSearch {
                 val rows = core.box.height
                 val first = IntArray(rows) { Int.MAX_VALUE }
                 val last = IntArray(rows) { -1 }
-                var border = 0L
+                val window = core.reached!!.window
+                val at = core.reached.at
                 for (i in 0 until core.count) {
-                    val index = core.at[i]
-                    val x = index % width
-                    val y = index / width
-                    val row = y - core.box.top
+                    val x = window.left + at[i] % window.width
+                    val row = window.top + at[i] / window.width - core.box.top
                     if (x < first[row]) first[row] = x
                     if (x > last[row]) last[row] = x
-                    val isInside = core.holds(x - 1, y) && core.holds(x + 1, y) &&
-                        core.holds(x, y - 1) && core.holds(x, y + 1)
-                    if (!isInside) border++
                 }
+                val border = core.reached.borderOf(core.count).toLong()
                 val radius = core.radius.toDouble() / Masks.PIXEL
                 // A border of n pixels is at most 1.5 n long, and round its ends a ball fits
                 val grown = core.count + 1.5 * border * radius + 4 * radius * radius
@@ -498,9 +510,11 @@ internal object BubbleSearch {
             /** [core] over [box] (the picture's pixels). */
             fun maskOf(core: Core, box: TextBox): BooleanArray {
                 val mask = BooleanArray(box.width * box.height)
+                val window = core.reached!!.window
+                val at = core.reached.at
                 for (i in 0 until core.count) {
-                    val index = core.at[i]
-                    mask[(index / width - box.top) * box.width + index % width - box.left] = true
+                    val y = window.top + at[i] / window.width - box.top
+                    mask[y * box.width + window.left + at[i] % window.width - box.left] = true
                 }
                 return mask
             }
@@ -509,9 +523,15 @@ internal object BubbleSearch {
             fun grown(core: Core, mask: BooleanArray, box: TextBox): BooleanArray {
                 if (core.radius == 0) return mask
                 val away = Masks.distances(mask, box.width, box.height, edgeCounts = false)
-                return BooleanArray(mask.size) { index ->
-                    away[index] <= core.radius && !isInk(box.left + index % box.width, box.top + index / box.width)
+                val grown = BooleanArray(mask.size)
+                for (y in 0 until box.height) {
+                    val row = (box.top + y) * width + box.left
+                    for (x in 0 until box.width) {
+                        val index = y * box.width + x
+                        grown[index] = away[index] <= core.radius && !ink[row + x]
+                    }
                 }
+                return grown
             }
         }
 
@@ -527,9 +547,12 @@ internal object BubbleSearch {
         private fun linesNear(core: Core): List<Int> = boxes.indices.filter { line ->
             val box = boxes[line]
             val spread = core.radius / Masks.PIXEL + max(MIN_SIZE, sizes[line])
-            for (y in max(box.top - spread, 0) until min(box.bottom + spread, height)) {
-                for (x in max(box.left - spread, 0) until min(box.right + spread, width)) {
-                    if (core.holds(x, y)) return@filter true
+            val window = core.reached!!.window
+            val ranks = core.reached.ranks
+            for (y in max(box.top - spread, window.top) until min(box.bottom + spread, window.bottom)) {
+                val row = (y - window.top) * window.width - window.left
+                for (x in max(box.left - spread, window.left) until min(box.right + spread, window.right)) {
+                    if (ranks[row + x] in 1..core.count) return@filter true
                 }
             }
             false
@@ -546,7 +569,7 @@ internal object BubbleSearch {
             val line = search.line
             fun noteRagged(solid: Double) {
                 if (solid >= CLEARLY_RAGGED) return
-                search.ragged += Core(core.share, core.radius, IntArray(0), core.count, core.box, reached = null)
+                search.ragged += Core(core.share, core.radius, core.count, core.box, reached = null)
             }
             val spread = core.radius / Masks.PIXEL + 1
             val box = TextBox(
@@ -569,17 +592,15 @@ internal object BubbleSearch {
             }
             val region = field.grown(core, field.maskOf(core, box), box)
             val area = region.count { it }
-            fun pixelsIn(of: TextBox, visit: (Int) -> Unit) {
+            val held = reached.filter { near ->
+                val of = boxes[near]
+                var inside = 0
                 for (y in max(of.top, box.top) until min(of.bottom, box.bottom)) {
                     for (x in max(of.left, box.left) until min(of.right, box.right)) {
-                        visit((y - box.top) * width + x - box.left)
+                        if (region[(y - box.top) * width + x - box.left]) inside++
                     }
                 }
-            }
-            val held = reached.filter { near ->
-                var inside = 0
-                pixelsIn(boxes[near]) { if (region[it]) inside++ }
-                inside >= HELD * boxes[near].width * boxes[near].height
+                inside >= HELD * of.width * of.height
             }
             if (line !in held) return Verdict("the text is outside", stop = true)
             val text = held.map(boxes::get).reduce(TextBox::union)
@@ -658,9 +679,15 @@ internal object BubbleSearch {
             var room = 0
             var seen = 0
             var other = 0
+            val isAround = BooleanArray(whole.width)
             for (y in whole.top until whole.bottom) {
+                isAround.fill(false)
+                for (part in areas) {
+                    if (y < part.top || y >= part.bottom || part.right <= part.left) continue
+                    isAround.fill(true, part.left - whole.left, part.right - whole.left)
+                }
                 for (x in whole.left until whole.right) {
-                    if (areas.none { x >= it.left && x < it.right && y >= it.top && y < it.bottom }) continue
+                    if (!isAround[x - whole.left]) continue
                     around++
                     if (x < box.left || y < box.top || x >= box.right || y >= box.bottom) continue
                     if (!full[(y - box.top) * width + x - box.left]) continue
@@ -702,11 +729,15 @@ internal object BubbleSearch {
         private fun shareOfOtherGround(ground: Ground, region: BooleanArray, box: TextBox): Double {
             var all = 0
             var other = 0
-            for (index in region.indices) {
-                val at = (box.top + index / box.width) * width + box.left + index % box.width
-                if (!region[index] || covered[at]) continue
-                all++
-                if (abs(grey[at] - ground.level) in OTHER_LEVELS) other++
+            val level = ground.level
+            for (y in 0 until box.height) {
+                for (x in 0 until box.width) {
+                    val at = (box.top + y) * width + box.left + x
+                    if (!region[y * box.width + x] || covered[at]) continue
+                    all++
+                    val off = abs(grey[at] - level)
+                    if (off >= LEAST_OTHER_LEVELS && off <= MOST_OTHER_LEVELS) other++
+                }
             }
             return if (all == 0) 0.0 else other.toDouble() / all
         }
@@ -794,7 +825,8 @@ internal object BubbleSearch {
     private const val SOFT_LEVELS = 12
 
     // Further from the text's ground than its own shades are, and not yet ink; and how much of a shape may be so
-    private val OTHER_LEVELS = 16.0..70.0
+    private const val LEAST_OTHER_LEVELS = 16.0
+    private const val MOST_OTHER_LEVELS = 70.0
     private const val MAX_OTHER_GROUND = 0.28
     private const val MAX_SOFT = 0.25
 

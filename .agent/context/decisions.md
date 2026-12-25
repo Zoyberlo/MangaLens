@@ -962,6 +962,17 @@ Of the 169 shapes of this search on 234 pages the rule rejects that one, a scanl
 mark and a sound effect; the next has 22%. Without a shape the caption counts as plain
 ground. **Don't** compare the middle level far from the text instead: a shape that
 holds the caption and a part of the panel passes.
+**Its loops are written for speed** (2026-12-24, `BubbleSearch`, `Masks`), all shapes, masks and
+colours of 847 pages the same to the pixel before and after:
+- **No call for each pixel.** A lambda `(Int) -> Unit` of a local function, `in 16.0..70.0`, a list's
+  iterator: each makes an object a pixel. Plain loops, or `inline`, in whatever goes over a mask.
+- **Runs, not pixels** (`Masks.Runs`), for pieces, the largest piece and holes: there are far
+  fewer of them.
+- **What all wait for is made on all threads.** Every search for one ground needs the distances over the
+  whole page; one thread made them while three waited. Now four do, a band of rows each
+  (`Masks.distancesUpTo`): right as far as the largest ball reaches, which is all that is compared.
+- **The border of a region is counted once** for all twelve balls (`Reached.borderOf`): a pixel leaves it when
+  the last of the four beside it is taken in, and that is known from the order they were.
 
 ## One shape may hold several utterances
 

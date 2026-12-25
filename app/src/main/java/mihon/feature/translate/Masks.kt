@@ -54,25 +54,52 @@ internal object Masks {
      * thresholds were measured with). With [edgeCounts] the pixels just past
      * the picture's edge are such ones too.
      */
-    fun distances(near: BooleanArray, width: Int, height: Int, edgeCounts: Boolean): IntArray {
+    fun distances(near: BooleanArray, width: Int, height: Int, edgeCounts: Boolean): IntArray =
+        IntArray(width * height).also { distancesOf(near, width, height, edgeCounts, 0, height, 0, it) }
+
+    /**
+     * The same on several threads, for a whole page: right up to [most], and more than
+     * that wherever it is more. A part of the rows is enough for it, with as many more
+     * above and below as a pixel [most] away may be. Not for work of [SideBySide]'s own.
+     */
+    fun distancesUpTo(most: Int, near: BooleanArray, width: Int, height: Int, edgeCounts: Boolean): IntArray {
+        val rows = height / SideBySide.THREADS + 1
+        val all = IntArray(width * height)
+        SideBySide.map((0 until height step rows).toList()) { from ->
+            distancesOf(near, width, height, edgeCounts, from, minOf(from + rows, height), most / PIXEL + 1, all)
+        }
+        return all
+    }
+
+    /** Of the rows from [from] to before [to], and [more] either side for them, into [into]. */
+    private fun distancesOf(
+        near: BooleanArray,
+        width: Int,
+        height: Int,
+        edgeCounts: Boolean,
+        from: Int,
+        to: Int,
+        more: Int,
+        into: IntArray,
+    ) {
+        val top = maxOf(from - more, 0)
+        val bottom = minOf(to + more, height)
         // Two pixels of margin all round, so no neighbour needs a bounds check
         val stride = width + 4
         val far = Int.MAX_VALUE / 2
-        val distance = IntArray(stride * (height + 4)) { far }
+        val distance = IntArray(stride * (bottom - top + 4)) { far }
         if (edgeCounts) {
-            for (x in 1..width + 2) {
-                distance[stride + x] = 0
-                distance[(height + 2) * stride + x] = 0
-            }
-            for (y in 1..height + 2) {
-                distance[y * stride + 1] = 0
-                distance[y * stride + width + 2] = 0
+            if (top == 0) distance.fill(0, stride + 1, stride + width + 3)
+            if (bottom == height) (bottom - top + 2).let { distance.fill(0, it * stride + 1, it * stride + width + 3) }
+            for (row in 2 until bottom - top + 2) {
+                distance[row * stride + 1] = 0
+                distance[row * stride + width + 2] = 0
             }
         }
-        for (y in 0 until height) {
-            var at = (y + 2) * stride + 2
-            for (x in 0 until width) {
-                if (near[y * width + x]) {
+        for (y in top until bottom) {
+            var at = (y - top + 2) * stride + 2
+            for (x in y * width until (y + 1) * width) {
+                if (near[x]) {
                     distance[at] = 0
                 } else {
                     var d = far
@@ -85,10 +112,9 @@ internal object Masks {
                 at++
             }
         }
-        val result = IntArray(width * height)
-        for (y in height - 1 downTo 0) {
-            var at = (y + 2) * stride + width + 1
-            for (x in width - 1 downTo 0) {
+        for (y in bottom - 1 downTo from) {
+            var at = (y - top + 2) * stride + width + 1
+            for (x in (y + 1) * width - 1 downTo y * width) {
                 var d = distance[at]
                 if (d > 0) {
                     d = minOf(d, distance[at + 1] + STRAIGHT, distance[at + stride] + STRAIGHT)
@@ -97,42 +123,24 @@ internal object Masks {
                     d = minOf(d, distance[at + 2 * stride + 1] + KNIGHT, distance[at + 2 * stride - 1] + KNIGHT)
                     distance[at] = d
                 }
-                result[y * width + x] = d
+                if (y < to) into[x] = d
                 at--
             }
         }
-        return result
     }
 
     /** [mask] with its holes filled: all but what the picture's edge reaches without crossing it. */
     fun filled(mask: BooleanArray, width: Int, height: Int): BooleanArray {
-        val outside = BooleanArray(mask.size)
-        var queue = IntArray(4096)
-        var tail = 0
-        fun push(index: Int) {
-            if (mask[index] || outside[index]) return
-            outside[index] = true
-            if (tail == queue.size) queue = queue.copyOf(queue.size * 2)
-            queue[tail++] = index
+        val gaps = Runs(mask, width, height, value = false, byCorners = false)
+        val isOutside = BooleanArray(gaps.count)
+        gaps.forEach { run, y, from, to ->
+            if (y == 0 || y == height - 1 || from == 0 || to == width) isOutside[gaps.rootOf(run)] = true
         }
-        for (x in 0 until width) {
-            push(x)
-            push((height - 1) * width + x)
+        val filled = BooleanArray(mask.size) { true }
+        gaps.forEach { run, y, from, to ->
+            if (isOutside[gaps.rootOf(run)]) filled.fill(false, y * width + from, y * width + to)
         }
-        for (y in 0 until height) {
-            push(y * width)
-            push(y * width + width - 1)
-        }
-        var head = 0
-        while (head < tail) {
-            val index = queue[head++]
-            val x = index % width
-            if (x > 0) push(index - 1)
-            if (x < width - 1) push(index + 1)
-            if (index >= width) push(index - width)
-            if (index + width < mask.size) push(index + width)
-        }
-        return BooleanArray(mask.size) { !outside[it] }
+        return filled
     }
 
     /** The area of the convex hull round the pixel centres of [mask]. */
@@ -246,23 +254,39 @@ internal object Masks {
     /** [mask] grown [by] pixels to every side, corners too. */
     fun grown(mask: BooleanArray, width: Int, height: Int, by: Int): BooleanArray {
         // Along the rows, then down the columns: how many pixels since the last one set, and until the next
-        fun along(from: BooleanArray, lines: Int, length: Int, index: (Int, Int) -> Int): BooleanArray {
-            val grown = BooleanArray(from.size)
-            for (line in 0 until lines) {
-                var reach = -1
-                for (at in 0 until length) {
-                    if (from[index(line, at)]) reach = at + by
-                    if (at <= reach) grown[index(line, at)] = true
-                }
-                reach = length
-                for (at in length - 1 downTo 0) {
-                    if (from[index(line, at)]) reach = at - by
-                    if (at >= reach) grown[index(line, at)] = true
-                }
+        val along = BooleanArray(mask.size)
+        for (y in 0 until height) {
+            val row = y * width
+            var reach = -1
+            for (x in 0 until width) {
+                if (mask[row + x]) reach = x + by
+                if (x <= reach) along[row + x] = true
             }
-            return grown
+            reach = width
+            for (x in width - 1 downTo 0) {
+                if (mask[row + x]) reach = x - by
+                if (x >= reach) along[row + x] = true
+            }
         }
-        return along(along(mask, height, width) { y, x -> y * width + x }, width, height) { x, y -> y * width + x }
+        // All columns at once, a row at a time: that is how the pixels lie in memory
+        val grown = BooleanArray(mask.size)
+        val reaches = IntArray(width) { -1 }
+        for (y in 0 until height) {
+            val row = y * width
+            for (x in 0 until width) {
+                if (along[row + x]) reaches[x] = y + by
+                if (y <= reaches[x]) grown[row + x] = true
+            }
+        }
+        reaches.fill(height)
+        for (y in height - 1 downTo 0) {
+            val row = y * width
+            for (x in 0 until width) {
+                if (along[row + x]) reaches[x] = y - by
+                if (y >= reaches[x]) grown[row + x] = true
+            }
+        }
+        return grown
     }
 
     /** The 8-connected pieces of a mask: [of] each pixel, -1 outside any, and the bounds of each. */
@@ -270,12 +294,92 @@ internal object Masks {
 
     /** The pieces of [mask], corners touching counted as joined, in the order their first pixels are read in. */
     fun pieces(mask: BooleanArray, width: Int, height: Int): Pieces {
-        // Run by run, not pixel by pixel: a run belongs with those of the row above it that touch it
-        var starts = IntArray(1024)
-        var ends = IntArray(1024)
-        var parents = IntArray(1024)
-        val rows = IntArray(height + 1)
-        var count = 0
+        val runs = Runs(mask, width, height, value = true, byCorners = true)
+        val piece = IntArray(mask.size) { -1 }
+        val numbers = IntArray(runs.count)
+        val bounds = mutableListOf<IntArray>()
+        runs.forEach { run, y, from, to ->
+            val root = runs.rootOf(run)
+            if (root == run) {
+                numbers[run] = bounds.size
+                bounds += intArrayOf(from, y, to, y + 1)
+            }
+            val number = numbers[root]
+            piece.fill(number, y * width + from, y * width + to)
+            val box = bounds[number]
+            box[0] = minOf(box[0], from)
+            box[2] = maxOf(box[2], to)
+            box[3] = y + 1
+        }
+        return Pieces(piece, bounds.map { (left, top, right, bottom) -> TextBox(left, top, right, bottom) })
+    }
+
+    /** The largest 4-connected piece of [mask], the first of those as large; null when it is empty. */
+    fun largestPiece(mask: BooleanArray, width: Int, height: Int): BooleanArray? {
+        val runs = Runs(mask, width, height, value = true, byCorners = false)
+        if (runs.count == 0) return null
+        val sizes = IntArray(runs.count)
+        runs.forEach { run, _, from, to -> sizes[runs.rootOf(run)] += to - from }
+        var best = 0
+        for (root in sizes.indices) if (sizes[root] > sizes[best]) best = root
+        val largest = BooleanArray(mask.size)
+        runs.forEach { run, y, from, to ->
+            if (runs.rootOf(run) == best) largest.fill(true, y * width + from, y * width + to)
+        }
+        return largest
+    }
+
+    /**
+     * The runs of [value] in a mask's rows, and which belong together: those of two
+     * rows that touch, with [byCorners] at a corner too. Far fewer than the pixels are.
+     */
+    private class Runs(mask: BooleanArray, width: Int, private val height: Int, value: Boolean, byCorners: Boolean) {
+        private var starts = IntArray(1024)
+        private var ends = IntArray(1024)
+        private var parents = IntArray(1024)
+        private val rows = IntArray(height + 1)
+        val count: Int
+
+        init {
+            // How far apart two may be and still touch
+            val gap = if (byCorners) 0 else 1
+            var count = 0
+            for (y in 0 until height) {
+                val row = y * width
+                var above = if (y == 0) 0 else rows[y - 1]
+                var x = 0
+                while (x < width) {
+                    if (mask[row + x] != value) {
+                        x++
+                        continue
+                    }
+                    val start = x
+                    while (x < width && mask[row + x] == value) x++
+                    if (count == starts.size) {
+                        starts = starts.copyOf(count * 2)
+                        ends = ends.copyOf(count * 2)
+                        parents = parents.copyOf(count * 2)
+                    }
+                    starts[count] = start
+                    ends[count] = x
+                    parents[count] = count
+                    while (above < rows[y] && ends[above] < start + gap) above++
+                    var touching = above
+                    while (touching < rows[y] && starts[touching] <= x - gap) {
+                        // The earlier of two roots stays: it has the piece's first pixel
+                        val one = rootOf(touching)
+                        val other = rootOf(count)
+                        if (one < other) parents[other] = one else parents[one] = other
+                        touching++
+                    }
+                    count++
+                }
+                rows[y + 1] = count
+            }
+            this.count = count
+        }
+
+        /** The first run of the piece [run] is of. */
         fun rootOf(run: Int): Int {
             var root = run
             while (parents[root] != root) {
@@ -284,95 +388,13 @@ internal object Masks {
             }
             return root
         }
-        for (y in 0 until height) {
-            val row = y * width
-            var above = if (y == 0) 0 else rows[y - 1]
-            var x = 0
-            while (x < width) {
-                if (!mask[row + x]) {
-                    x++
-                    continue
-                }
-                val start = x
-                while (x < width && mask[row + x]) x++
-                if (count == starts.size) {
-                    starts = starts.copyOf(count * 2)
-                    ends = ends.copyOf(count * 2)
-                    parents = parents.copyOf(count * 2)
-                }
-                starts[count] = start
-                ends[count] = x
-                parents[count] = count
-                while (above < rows[y] && ends[above] < start) above++
-                var touching = above
-                while (touching < rows[y] && starts[touching] <= x) {
-                    // The earlier of two roots stays: it has the piece's first pixel
-                    val one = rootOf(touching)
-                    val other = rootOf(count)
-                    if (one < other) parents[other] = one else parents[one] = other
-                    touching++
-                }
-                count++
-            }
-            rows[y + 1] = count
-        }
 
-        val piece = IntArray(mask.size) { -1 }
-        val numbers = IntArray(count)
-        val bounds = mutableListOf<IntArray>()
-        for (y in 0 until height) {
-            for (run in rows[y] until rows[y + 1]) {
-                val root = rootOf(run)
-                if (root == run) {
-                    numbers[run] = bounds.size
-                    bounds += intArrayOf(starts[run], y, ends[run], y + 1)
-                }
-                val number = numbers[root]
-                piece.fill(number, y * width + starts[run], y * width + ends[run])
-                val box = bounds[number]
-                box[0] = minOf(box[0], starts[run])
-                box[2] = maxOf(box[2], ends[run])
-                box[3] = y + 1
+        /** Each run in order: its number, its row, and from which to before which pixel it goes. */
+        inline fun forEach(visit: (run: Int, y: Int, from: Int, to: Int) -> Unit) {
+            for (y in 0 until height) {
+                for (run in rows[y] until rows[y + 1]) visit(run, y, starts[run], ends[run])
             }
         }
-        return Pieces(piece, bounds.map { (left, top, right, bottom) -> TextBox(left, top, right, bottom) })
-    }
-
-    /** The largest 4-connected piece of [mask], null when it is empty. */
-    fun largestPiece(mask: BooleanArray, width: Int, height: Int): BooleanArray? {
-        val piece = IntArray(width * height)
-        var queue = IntArray(4096)
-        var best = 0
-        var bestSize = 0
-        var pieces = 0
-        for (start in mask.indices) {
-            if (!mask[start] || piece[start] != 0) continue
-            pieces++
-            var head = 0
-            var tail = 0
-            piece[start] = pieces
-            queue[tail++] = start
-            fun push(next: Int) {
-                if (!mask[next] || piece[next] != 0) return
-                piece[next] = pieces
-                if (tail == queue.size) queue = queue.copyOf(queue.size * 2)
-                queue[tail++] = next
-            }
-            while (head < tail) {
-                val index = queue[head++]
-                val x = index % width
-                if (x > 0) push(index - 1)
-                if (x < width - 1) push(index + 1)
-                if (index >= width) push(index - width)
-                if (index + width < mask.size) push(index + width)
-            }
-            if (tail > bestSize) {
-                bestSize = tail
-                best = pieces
-            }
-        }
-        if (best == 0) return null
-        return BooleanArray(mask.size) { piece[it] == best }
     }
 
     /**
