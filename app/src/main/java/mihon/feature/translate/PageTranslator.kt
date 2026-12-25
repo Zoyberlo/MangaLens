@@ -50,23 +50,30 @@ class PageTranslator(
     /**
      * The engine that will actually read a fresh selection, for [language]. A
      * per-language override wins over the global setting; an engine that is not
-     * set up, or cannot produce block geometry, falls back to ML Kit so the
-     * automatic path never stops working. The reader reports that fallback, so
+     * set up, or cannot produce block geometry, falls back to those on the
+     * device so the automatic path never stops working. The reader reports that fallback, so
      * it is not mistaken for the chosen engine doing nothing.
      */
     fun primaryEngineFor(language: TranslationSourceLanguage): OcrEngine {
         val engine = requestedEngineFor(language)
-        val usable = when {
-            // The bundled PP-OCR model reads English only. Pointing it at
-            // Japanese would return confident gibberish, so the language
-            // decides this, not the user.
-            engine == OcrEngine.ON_DEVICE_PADDLE ->
-                paddle.isAvailable && language == TranslationSourceLanguage.ENGLISH
-            engine.isCloud -> cloudRecognizer.isConfigured(engine)
-            else -> true
+        return when {
+            engine == OcrEngine.ON_DEVICE -> engine
+            engine.isCloud && engine.canDetectLayout && cloudRecognizer.isConfigured(engine) -> engine
+            else -> onDeviceEngineFor(language)
         }
-        return engine.takeIf { it.canDetectLayout && usable } ?: OcrEngine.ON_DEVICE
     }
+
+    /**
+     * What reads [language] without the net: our own models where they can. They
+     * read English only. Pointing them at Japanese would return confident
+     * gibberish, so the language decides this, not the user.
+     */
+    private fun onDeviceEngineFor(language: TranslationSourceLanguage): OcrEngine =
+        if (paddle.isAvailable && language == TranslationSourceLanguage.ENGLISH) {
+            OcrEngine.ON_DEVICE_PADDLE
+        } else {
+            OcrEngine.ON_DEVICE
+        }
 
     /** The engine the retry button on a block runs, for [language]. */
     fun retryEngineFor(language: TranslationSourceLanguage): OcrEngine =
@@ -219,14 +226,15 @@ class PageTranslator(
         // same bitmap when the region is read in one piece
         val whole = if (bubbles && bands.size == 1) decoded(image, padded) else null
         var grey: RegionPixels? = null
+        var used = primaryEngineFor(from)
         val recognition = try {
             coroutineScope {
                 if (bubbles) launch(Dispatchers.Default) { grey = greyOf(image, padded, whole) }
                 try {
-                    val engine = primaryEngineFor(from)
+                    val engine = used
                     val perBand = bands.map { band ->
                         val rect = android.graphics.Rect(band.left, band.top, band.right, band.bottom)
-                        recognizeBand(image, rect, clamped, engine, from, whole)
+                        recognizeBand(image, rect, clamped, engine, from, whole) { used = it }
                     }
                     val blocks = perBand.flatMap { it.blocks }
                     val language = perBand.firstOrNull { it.blocks.isNotEmpty() }?.language ?: from
@@ -291,7 +299,7 @@ class PageTranslator(
         val keptClusters = layout.kept
 
         trace?.let { recorder ->
-            recorder.engine = primaryEngineFor(from).name
+            recorder.engine = used.name
             recorder.language = recognizedLanguage.name
             recorder.repair = translationPreferences.repairRecognizedWords.get() &&
                 recognizedLanguage == TranslationSourceLanguage.ENGLISH &&
@@ -365,7 +373,6 @@ class PageTranslator(
         val originalFirst = translationPreferences.translateShowOriginalFirst.get() &&
             display == TranslateResultDisplay.OVERLAY
         val requested = requestedEngineFor(from)
-        val used = primaryEngineFor(from)
         val shown = onShown.takeIf { display == TranslateResultDisplay.OVERLAY }
         val translated = seen.use {
             coroutineScope {
@@ -700,6 +707,7 @@ class PageTranslator(
      * Decodes one band, upscales it and recognizes it, returning blocks in
      * **full-image** coordinates, in which the [selection] is too. [given]: the
      * band when it was decoded already, whoever did that recycles it.
+     * [onFallback] gets the engine that read it when [engine] gave nothing.
      */
     private suspend fun recognizeBand(
         image: PageImage,
@@ -708,6 +716,7 @@ class PageTranslator(
         engine: OcrEngine,
         language: TranslationSourceLanguage,
         given: android.graphics.Bitmap?,
+        onFallback: (OcrEngine) -> Unit,
     ): RecognitionResult {
         val decoded = given ?: image.decodeRegion(band) ?: return RecognitionResult(emptyList(), language)
 
@@ -717,8 +726,16 @@ class PageTranslator(
         val bitmap = if (upscale > 1f) upscaleForOcr(decoded, upscale) else decoded
 
         val result = try {
-            when (engine) {
-                OcrEngine.ON_DEVICE_PADDLE -> chip.readingPage {
+            val byCloud = if (engine.isCloud) {
+                cloudRecognizer.recognize(engine, bitmap, language)?.takeIf { it.isNotEmpty() }
+            } else {
+                null
+            }
+            val onDevice = if (engine.isCloud) onDeviceEngineFor(language) else engine
+            if (engine.isCloud && byCloud == null) onFallback(onDevice)
+            when {
+                byCloud != null -> RecognitionResult(byCloud, language).shrunkBy(upscale)
+                onDevice == OcrEngine.ON_DEVICE_PADDLE -> chip.readingPage {
                     recognizeWithPaddle(
                         bitmap,
                         decoded,
@@ -729,13 +746,7 @@ class PageTranslator(
                         stripWidth = RegionReader.stripWidth(image.width, image.height),
                     )
                 }
-                else -> {
-                    val read = cloudRecognizer.recognize(engine, bitmap, language)
-                        ?.takeIf { it.isNotEmpty() }
-                        ?.let { RecognitionResult(it, language) }
-                        ?: recognizer.recognize(bitmap, language)
-                    read.shrunkBy(upscale)
-                }
+                else -> recognizer.recognize(bitmap, language).shrunkBy(upscale)
             }
         } finally {
             if (bitmap !== decoded) bitmap.recycle()

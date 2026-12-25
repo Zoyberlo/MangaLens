@@ -19,6 +19,7 @@ import mihon.feature.translate.saved.PageHalf
 import mihon.feature.translate.saved.SavedPageNames
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
+import java.lang.ref.SoftReference
 import java.util.Collections
 import java.util.WeakHashMap
 
@@ -74,8 +75,21 @@ class PageTranslationBinder(
     private fun imageOf(bytes: ByteArray, isCropped: Boolean): PageImage =
         if (isCropped) CroppedPageImage(view.context, bytes) else BitmapRegionPageImage(bytes)
 
-    /** The page as recognition reads it, or null when it has not loaded. */
-    suspend fun image(): ByteArray? = pageBytes()
+    /** What [image] gave the last time, and for which page. */
+    @Volatile
+    private var lastImage: SoftReference<Pair<String, ByteArray>>? = null
+
+    /**
+     * The page as recognition reads it, or null when it has not loaded. Kept while there is memory: half of a double
+     * page, or one turned to fit, is decoded and written as a JPEG for each request.
+     */
+    suspend fun image(): ByteArray? = pageKey().let { if (it == null) pageBytes() else image(it) }
+
+    private suspend fun image(key: String): ByteArray? {
+        lastImage?.get()?.let { (page, bytes) -> if (page == key) return bytes }
+        // A strip's holder may have gone on to another page meanwhile
+        return pageBytes()?.also { if (pageKey() == key) lastImage = SoftReference(key to it) }
+    }
 
     /**
      * [viewRect], in [view]'s coordinates, on the image as it is displayed, and
@@ -89,6 +103,7 @@ class PageTranslationBinder(
     /** Call from the holder's bind. */
     fun bind() = with(view) {
         bound += this@PageTranslationBinder
+        lastImage = null
         setTranslation(null)
         onTranslationBlocksChanged = { blocks ->
             pageKey()?.let { pageTranslator.replaceOverlay(it, blocks) }
@@ -106,6 +121,7 @@ class PageTranslationBinder(
      */
     fun recycle() {
         bound -= this
+        lastImage = null
         view.setTranslation(null)
     }
 
@@ -146,7 +162,7 @@ class PageTranslationBinder(
             var firstBoxMs: Long? = null
             var page: ByteArray? = null
             val result = try {
-                val bytes = pageBytes()
+                val bytes = image(key)
                 if (bytes == null) {
                     logcat(LogPriority.INFO) { "Translate area: page $key has no image yet" }
                     return@launch
@@ -261,7 +277,7 @@ class PageTranslationBinder(
         view.setTranslationBusyBlock(block)
         scope.launch(Dispatchers.IO) {
             val result = try {
-                val bytes = pageBytes()
+                val bytes = image(key)
                 if (bytes == null) {
                     CloudRetryResult.Failed
                 } else {

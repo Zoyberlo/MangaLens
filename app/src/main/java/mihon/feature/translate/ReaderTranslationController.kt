@@ -193,7 +193,7 @@ class ReaderTranslationController(
     private fun hide(reason: String) {
         if (panel?.visibility == View.VISIBLE) logcat(LogPriority.DEBUG) { "Panel hidden: $reason" }
         lookupJob?.cancel()
-        dictation().stop()
+        dictation().cancel()
         pendingEditTarget = null
         editOriginal = null
         panel?.onHidden()
@@ -239,6 +239,7 @@ class ReaderTranslationController(
         if (original != null && original != text) {
             logcat(LogPriority.INFO) { "Corrected by the user: '$original' -> '$text'" }
         }
+        dictation().cancel()
         panel.showTranslating()
         lookupJob?.cancel()
         lookupJob = scope.launch(Dispatchers.IO) {

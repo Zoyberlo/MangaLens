@@ -39,6 +39,9 @@ class ReaderDictation(
     private var recognizer: SpeechRecognizer? = null
     private var listening = false
 
+    /** False when nobody waits for the result any more. One already on its way comes after [cancel] too. */
+    private var isWanted = false
+
     /** Editor content when dictation started, so speech appends instead of replacing. */
     private var prefix = ""
 
@@ -58,11 +61,23 @@ class ReaderDictation(
         if (granted) start() else activity.toast(MR.strings.voice_input_permission_required)
     }
 
+    /** Ends the dictation; what was said is still written into the editor. */
     fun stop() {
         if (!listening) return
         listening = false
         editor()?.setListening(false)
         recognizer?.stopListening()
+    }
+
+    /**
+     * Ends it and drops what was said: the panel was closed or its text sent, and a late result would open the editor
+     * again, keyboard and all.
+     */
+    fun cancel() {
+        isWanted = false
+        listening = false
+        editor()?.setListening(false)
+        recognizer?.cancel()
     }
 
     fun destroy() {
@@ -96,13 +111,14 @@ class ReaderDictation(
         }
         logcat(LogPriority.DEBUG) { "Dictation started ($language)" }
         listening = true
+        isWanted = true
         editor.setListening(true)
         recognizer.startListening(intent)
     }
 
     /** Writes [spoken] after whatever was already in the editor. */
     private fun apply(spoken: String) {
-        if (spoken.isBlank()) return
+        if (spoken.isBlank() || !isWanted) return
         editor()?.setEditorText(if (prefix.isBlank()) spoken else "$prefix $spoken")
     }
 
@@ -118,6 +134,8 @@ class ReaderDictation(
         }
 
         override fun onError(error: Int) {
+            // Some services answer a cancel with an error
+            if (!isWanted) return
             listening = false
             editor()?.setListening(false)
             // Silence and "no match" are normal ways to stop talking, not failures

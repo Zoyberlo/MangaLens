@@ -228,8 +228,8 @@ data class PageTranslation(
 sealed interface RegionTranslateResult {
     /**
      * [usedEngine] is the engine that actually read the page, which is not
-     * always [requestedEngine]: an engine whose model failed to load falls back
-     * to ML Kit. That fallback used to be silent, so "I see no difference"
+     * always [requestedEngine]: one whose model failed to load falls back to ML
+     * Kit, and one in the cloud that gave nothing to those on the device. That fallback used to be silent, so "I see no difference"
      * could equally mean "the engine you picked never ran".
      */
     data class Success(

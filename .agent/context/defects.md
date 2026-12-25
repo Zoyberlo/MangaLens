@@ -47,6 +47,7 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 
 | Since | Who | Task | Files |
 |---|---|---|---|
+| 2026-12-25 | MangaLens side session (5cb5b685) | The reviewers' last findings, then touches on translated blocks (DEF-20, DEF-45), then 60 more pages looked at | `mihon/feature/translate/` and its tests; `ReaderPageImageView.kt`, `PagerViewer.kt`, `WebtoonViewer.kt`; the docs of the feature |
 
 ## Known defects
 

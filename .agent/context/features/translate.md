@@ -614,8 +614,11 @@ Two settings decide who runs, each with a per-source-language override stored as
 - **`ocrEngine`** — the automatic pass, i.e. every area the user selects.
   Default `ON_DEVICE_PADDLE` (on-device, free), because a cloud engine here
   bills on every selection.
-  `PageTranslator.primaryEngineFor()` silently drops back to on-device when the
-  chosen engine is unconfigured or cannot do layout.
+  `PageTranslator.primaryEngineFor()` drops back to on-device when the
+  chosen engine is unconfigured or cannot do layout, and `recognizeBand` when a
+  cloud engine fails or finds nothing: to our own readers for English, to ML Kit
+  for the rest. The result names the engine that read (`usedEngine`), and a toast
+  says so.
 - **`ocrRetryEngine`** — the purple ↻ button on a selected block. Default
   `GEMINI`. `retryBlockWithCloud()` crops that one block from the original
   image, re-reads it, re-translates and writes **both** back. The crop is sent
@@ -740,7 +743,7 @@ where ML Kit mangles it — the reason to think this helps at all.
 of this it reads the lettering correctly where ML Kit misread it
 systematically. The bundled model is **English-only**, so a non-English source
 language falls back to ML Kit regardless of the setting — enforced in
-`primaryEngineFor`, not left to configuration: pointing an English model at
+`onDeviceEngineFor`, not left to configuration: pointing an English model at
 Japanese returns confident gibberish.
 
 **Verify it before trusting it.** Settings → Translation → Text recognition →

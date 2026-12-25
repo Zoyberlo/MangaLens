@@ -11,6 +11,7 @@ import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.network.awaitSuccess
 import eu.kanade.tachiyomi.network.parseAs
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -488,9 +489,15 @@ class TextTranslator(
      * same clients as a translation. Falls back to just the main translation
      * when the dictionary section is unavailable.
      */
-    suspend fun lookupVariants(text: String, from: String, to: String): List<String> {
+    suspend fun lookupVariants(text: String, from: String, to: String): List<String> = coroutineScope {
+        // Beside each other: the panel waits for both
+        val main = async { translate(text, from, to) }
+        val others = dictionaryOf(text, from, to)
+        (listOfNotNull(main.await()) + others).distinctBy { it.lowercase() }.take(MAX_VARIANTS)
+    }
+
+    private suspend fun dictionaryOf(text: String, from: String, to: String): List<String> {
         val variants = mutableListOf<String>()
-        translate(text, from, to)?.let { variants += it }
         try {
             val body = googleGet(asSent(text), from, to, "bd")
             if (body == null) {
@@ -508,7 +515,7 @@ class TextTranslator(
         } catch (e: Exception) {
             logcat(LogPriority.WARN, e) { "Variant lookup failed" }
         }
-        return variants.distinctBy { it.lowercase() }.take(MAX_VARIANTS)
+        return variants
     }
 
     /**

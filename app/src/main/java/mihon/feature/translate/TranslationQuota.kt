@@ -55,6 +55,9 @@ class QuotaNotifier {
  *
  * [cost] is whatever the service bills — requests for the OCR engines,
  * characters for DeepL.
+ *
+ * A page's blocks are asked for side by side, so the counter is read and
+ * written under a lock: it guards the user's bill, and must lose nothing.
  */
 class QuotaTracker(
     private val kind: QuotaKind,
@@ -66,12 +69,14 @@ class QuotaTracker(
 
     fun limit(): Int = limitPref.get()
 
+    @Synchronized
     fun used(): Int {
         rollover()
         return usagePref.get()
     }
 
     /** False when [cost] would take the user past their own limit. */
+    @Synchronized
     fun canSpend(cost: Int): Boolean {
         rollover()
         val limit = limitPref.get()
@@ -83,6 +88,7 @@ class QuotaTracker(
         return true
     }
 
+    @Synchronized
     fun record(cost: Int) {
         rollover()
         usagePref.getAndSet { it + cost }
