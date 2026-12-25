@@ -25,6 +25,9 @@ internal object ChipLines {
     /** The first reader's lines at once. */
     const val TOGETHER = 4
 
+    /** So many of [width]: four of the longest at once take the chip as long as one after the other. */
+    private fun togetherOf(width: Int) = if (width > 640) 1 else TOGETHER
+
     /** Whether the chip has a size for [line] in the first reader. */
     fun fitsFirst(line: Pixels) =
         PaddleReader.isUsable(line) && PaddleReader.filledWidthFor(line) in PaddleReader.FILLED
@@ -37,16 +40,17 @@ internal object ChipLines {
         val readings = arrayOfNulls<LineScores>(lines.size)
         val bySize = lines.indices.groupBy { PaddleReader.filledWidthFor(lines[it]) }
         for ((width, indices) in bySize) {
-            for (some in indices.chunked(TOGETHER)) {
+            val together = togetherOf(width)
+            for (some in indices.chunked(together)) {
                 val scores = chip.run("w$width") {
                     val each = PaddleReader.HEIGHT * width * CHANNELS
-                    FloatArray(TOGETHER * each).also { input ->
+                    FloatArray(together * each).also { input ->
                         some.forEachIndexed { place, line ->
                             PaddleReader.write(lines[line], width, input, place * each)
                         }
                     }
                 } ?: return readings.toList()
-                val steps = scores.size / TOGETHER / LineScores.CLASSES
+                val steps = scores.size / together / LineScores.CLASSES
                 some.forEachIndexed { place, index ->
                     val start = place * steps * LineScores.CLASSES
                     readings[index] = LineScores.fromProbabilities(steps) { step, letter ->

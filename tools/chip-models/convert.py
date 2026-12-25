@@ -25,8 +25,9 @@ ALPHABET = Path(__file__).with_name("alphabet.txt").read_text(encoding="utf-8")
 # Where the second reader has them among its 19,685 classes (OpenOcrReader.POSITIONS)
 SECOND_READER_CLASSES = [0, *range(1, 95), 19684, 1560, 1561, 1556, 1557, 1553, 1552]
 
-FIRST_WIDTHS = (192, 320, 640)
-FIRST_LINES_AT_ONCE = 4
+# How wide the first reader's lines are, and how many it takes at once. Of the longest, four at once take the chip
+# as long as one after the other, and more memory
+FIRST_SIZES = {192: 4, 320: 4, 640: 4, 1280: 1}
 SECOND_WIDTHS = (64, 128, 256)
 FINDER_SIZES = {"page": (1280, 896), "spread": (1280, 1792), "strip": (1280, 416)}
 
@@ -395,9 +396,9 @@ def main():
             shutil.copy(options.assets / name, work / name)
 
         parts = {}
-        for width in FIRST_WIDTHS:
+        for width, lines in FIRST_SIZES.items():
             source = work / "paddle_rec_en.onnx"
-            model, classes, known = first_reader(source, dictionary, FIRST_LINES_AT_ONCE, width)
+            model, classes, known = first_reader(source, dictionary, lines, width)
             print(f"first reader, {width} wide: off by {off_by(source, model, classes, known, True):.1e}")
             parts[f"w{width}"] = halved(to_tflite(model, work / f"first{width}"))
         merged(parts, options.out / "lines.tflite")

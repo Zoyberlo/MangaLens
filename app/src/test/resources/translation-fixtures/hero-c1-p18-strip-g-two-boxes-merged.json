@@ -8,7 +8,7 @@
   "imageWidth": 900,
   "imageHeight": 16000,
   "selection": [0,14570,900,16000],
-  "readingsVersion": 20,
+  "readingsVersion": 21,
   "lines": [
     {"box":[196,15288,444,15332],"mlKit":"OMAY BE THE","paddle":"I MAY BE THE","confidence":0.949686,"second":"I MAY BETHE","read":"I MAY BE THE"},
     {"box":[144,15335,499,15383],"mlKit":"HERO, BUTO DIDNT","paddle":"HERO, BUT I DIDN'T","confidence":0.877812,"second":"HERO, BUTI DIDN'T","read":"HERO, BUT I DIDN'T"},

@@ -39,6 +39,14 @@ class ChipLinesTest {
         chip.asked shouldBe listOf("w192" to 4 * 48 * 192 * 3, "w192" to 4 * 48 * 192 * 3, "w320" to 4 * 48 * 320 * 3)
     }
 
+    @Test
+    fun `a long line goes to the first reader alone`() {
+        val chip = Chip(together = 1, steps = 3)
+        ChipLines.readFirst(listOf(line(1300, 60), line(700, colour = 0)), chip).map { it?.best?.text } shouldBe
+            listOf("A", "B")
+        chip.asked shouldBe listOf("w1280" to 48 * 1280 * 3, "w1280" to 48 * 1280 * 3)
+    }
+
     /** What the processor was given, a list of widths a time. It reads nothing. */
     private val left = mutableListOf<List<Int>>()
 
@@ -50,7 +58,7 @@ class ChipLinesTest {
     @Test
     fun `what the chip has no size for is left to the processor`() {
         val first = Chip(together = 4, steps = 3)
-        val lines = listOf(line(700), line(100), line(2), line(300))
+        val lines = listOf(line(1300), line(100), line(2), line(300))
         onChipOr(lines, ChipLines::fitsFirst, { ChipLines.readFirst(it, first) }, ::processor)
             .map { it?.best?.text } shouldBe listOf(null, "A", null, "A")
         // Twelve times as wide as high, and twice
@@ -60,16 +68,16 @@ class ChipLinesTest {
         }, ::processor)
             .map { it?.best?.text } shouldBe listOf(null, "A")
         second.asked shouldBe listOf("w64" to 32 * 64 * 3)
-        left shouldBe listOf(listOf(700, 2), listOf(48 * 12))
+        left shouldBe listOf(listOf(1300, 2), listOf(48 * 12))
     }
 
     @Test
     fun `without the chip, or when it stops in the middle of a page, the processor reads every line`() {
-        val lines = listOf(line(100), line(700))
+        val lines = listOf(line(100), line(1300))
         onChipOr(lines, ChipLines::fitsFirst, null, ::processor) shouldBe listOf(null, null)
         onChipOr(lines, ChipLines::fitsFirst, { ChipLines.readFirst(it, ChipRun.NONE) }, ::processor) shouldBe
             listOf(null, null)
         ChipLines.readSecond(listOf(line(100)), ChipRun.NONE) shouldBe listOf(null)
-        left shouldBe listOf(listOf(100, 700), listOf(700), listOf(100))
+        left shouldBe listOf(listOf(100, 1300), listOf(1300), listOf(100))
     }
 }

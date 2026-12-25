@@ -8,7 +8,7 @@
   "imageWidth": 830,
   "imageHeight": 1300,
   "selection": [0,0,830,1300],
-  "readingsVersion": 20,
+  "readingsVersion": 21,
   "lines": [
     {"box":[52,78,400,108],"mlKit":"THE WORLD GOD ONLY KNOWS 1","paddle":"THE WORLD GOD ONLY KNOWS 1","confidence":0.993227,"read":"THE WORLD GOD ONLY KNOWS 1"},
     {"box":[110,588,176,600],"mlKit":"SHE WAS","paddle":"SHE WAS","confidence":0.9954138,"read":"SHE WAS"},

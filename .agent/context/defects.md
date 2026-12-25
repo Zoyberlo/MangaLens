@@ -83,9 +83,13 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
   - left to right, right to left and vertical: swipes, and tap zones in the first two; the page's own menu by a long press; the end of a chapter in a strip;
   - What's new, Migrate from another app (its first screen: this phone gives no access to files), Settings → Translation and → Text recognition,
     and both by the settings' search;
+  - the e-ink flash, on recordings of the screen: one black moment of 0.12 s for every page turned, none while a long strip is scrolled over its
+    seams, one for each seam with "Also flash in long strip" (an ordinary screen: how e-ink takes it is not seen);
+  - webtoon auto-detection on four made-up series the app had never seen: eight tall pages open as a strip; ordinary ones, one tall among
+    ordinary, and tall ones with a wide one stay paged; a mode chosen by hand afterwards stays;
   - the high quality renderer: pages show and turn, translation does not work (DEF-46).
-- **Left:** dictation; the e-ink flash; the restore preview of a migration; webtoon auto-detection on a fresh series (seen on this phone on
-  2026-12-23, DEF-34); the update check and the update, which only a release build has; an upgrade from 1.0.x keeping its downloads.
+- **Left:** dictation; the restore preview of a migration; the update check and the update, which only a release build has; an upgrade from
+  1.0.x keeping its downloads.
 - **Files a fix would touch:** whatever the check finds.
 - **Status:** open.
 
@@ -224,9 +228,10 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
   `WebGpuViewer` with `isContinuous` (webtoon and continuous vertical under the
   high-quality renderer) as a long strip. The path was confirmed in code:
   `WebGpuViewerContinuous.select` → `ReaderActivity.onPageSelected` →
-  `ReaderViewModel` `Event.PageChanged` → the flash check. **Not yet checked on
-  an e-ink device.** Close this once scrolling the WebGPU strip across seams no
-  longer flashes, and does flash with "flash in long strip" on.
+  `ReaderViewModel` `Event.PageChanged` → the flash check. Checked on the MI 9
+  on 2026-12-25 on recordings of the screen: no flash over the seams of the
+  WebGPU strip, one for each with "Also flash in long strip" on. **Awaiting
+  owner review;** not seen on an e-ink device.
 
 ### DEF-10 — `fork-vs-upstream.md` says the `ic_mihon` drawables were kept (2026-12-20)
 

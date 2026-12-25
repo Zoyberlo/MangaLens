@@ -486,7 +486,7 @@ was these models on the processor. On the MI 9 (Adreno 640), ms:
 | | ONNX Runtime, four threads | the chip |
 |---|---|---|
 | finder, a page | 480 to 580 | 90 to 110 |
-| first reader, 4 lines of 192 / 320 / 640 | 60 / 95 / 190 | 14 / 27 / 42 |
+| first reader, 4 lines of 192 / 320 / 640 | 60 / 95 / 190 | 14 / 27 / 42; one of 1280: 21 |
 | second reader, a line of 64 / 128 / 256 | 56 / 82 / 150 | 15 / 21 / 44 |
 
 Whole pages, the app's build without the debuggable flag, warm, screen lit, translation cached, medians of mirrored
@@ -512,7 +512,7 @@ processor, it is 12 s, and a page read meanwhile takes twice as long.
 is a fifth quicker on the second reader only, and from 1.29 on it has telemetry on Android: stay at 1.20.
 **Fixed sizes, on the processor too,** so that both read the same and the fixtures hold what the phone reads
 (OpenCL takes no open ones):
-- **A line** of the first reader is filled up on its right to 192, 320 or 640 with 0, the middle grey the model was trained with.
+- **A line** of the first reader is filled up on its right to 192, 320, 640 or 1280 with 0, the middle grey the model was trained with.
   White, or the edge's own colour, is read much worse. A line filled up is read more surely, so
   `WordVote.SURE` went from 0.985 to 0.99 ("IAM").
 - **A page** is filled up to 896 x 1280 with white (86% of the pages are just that wide), a spread to 1792, a strip to 416. Of 995
@@ -524,16 +524,33 @@ is a fifth quicker on the second reader only, and from 1.29 on it has telemetry 
 - A line filled up loses a lone "I" at its start a little more often. ML Kit has it as a mark at the next word, "/CAN DO": then the
   second reader is asked too (`TextSlips.hasLostStroke`).
 - A phone without a usable chip pays 7 to 13% more time a page than before for the filling.
-**What goes to the processor in any case:** lines over 640 wide (2%) and, for the second reader, over 256 (6%): with their sizes
-the chip's memory would be 540 MB for that model, not 130. They are read while the chip reads the rest (`onChipOr`). A whole
+**What goes to the processor in any case:** lines over 1280 wide (one in 1,500) and, for the second reader, over 256 (4%). They are
+read while the chip reads the rest (`onChipOr`). A whole
 strip 690 to 760 wide asked for in one go has pieces of 2560 rows, twice what the size holds; what a screen shows of one fits.
+**Wider sizes, tried on 2026-12-25:** the first reader has 1280 since, the second has nothing over 256. Of 881 pages 79 have a line of
+641 to 1280, 71 one of 384 for the second reader, 27 one of 512. On the MI 9, whole pages in mirrored rounds, the loading in a program
+of its own:
+
+| | as before | first reader to 1280 | and the second to 512 |
+|---|---|---|---|
+| *World God* p2, the cover | 5350 ms | 4516 | 3878 |
+| the six other pages above | 0.66 to 3.3 s | the same | the same |
+| the chip's memory, the spread's finder loaded | 421 MB | 427 | 557 |
+| `lines` loaded, programs kept / made anew | 0.35 / 3.0 s | 0.5 / 5.6 | the same |
+| `second_lines`, the same | 1.5 / 5.1 s | the same | 2.5 / 6.9 |
+
+The first costs next to nothing; the second 130 MB and a second at every load for all, for 0.4 s or more on about 21 pages of the 881 (counted from the
+lines' widths, not timed). With 384
+alone it is 57 MB. LiteRT's `constantTensorSharing` saves 9 MB of the 259 this model then takes. The readings: one text of 6,590
+changes, in its capitals. The longest go one at a time: four at once take as long as one after the other (78 ms, 21 each).
 **It is trusted only after a trial** (`Trial`): a drawn word, or a page with one line, has to be read right each time a
 model is loaded, for a driver may answer nonsense without failing. The first time in a version it also has to be quicker than the
 processor. Three failures in a row, and it is left alone until the app's version or the phone's system changes: one may be a hot
 phone, or one with its screen off, when the chip is half as fast. A driver that takes the app down leaves no failure behind, only a
 trial begun: after two of those it is left alone for three days and then tried once more. For good would be wrong, for
 the user may have closed the app both times while the first, slow load ran.
-**Memory:** after four pages 420 → 750 MB on the MI 9, 240 of it the chip's, and 960 with the spread's finder loaded too. So: loaded
+**Memory:** after four pages 420 → 750 MB on the MI 9, 240 of it the chip's, and 960 with the spread's finder loaded too; at the most,
+while a page is read, 700 to 780, and 1,030 to 1,130 on a spread (1,280 to 1,580 when its programs are made there, once a version). So: loaded
 when the reader opens only for someone who translated in the last two weeks, else at the first translation; a model unused for five
 minutes is let go, and all of them when Android runs short; never on a phone under 4 GB. The programs the driver makes are kept in
 `cacheDir/chip` (126 MB): with them a model loads in 0.2 to 1.8 s, without in 0.6 to 5.

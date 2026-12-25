@@ -273,7 +273,7 @@ class ChipModels(private val context: Context) {
         val LATELY_MS = TimeUnit.DAYS.toMillis(14)
 
         /** Bump when one of the models changes: the chip's programs and the verdicts are kept under it. */
-        const val MODELS_VERSION = 1
+        const val MODELS_VERSION = 2
 
         /** What a phone sold with 4 GB says it has. */
         const val MIN_MEMORY = 3_500_000_000L

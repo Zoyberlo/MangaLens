@@ -72,7 +72,7 @@ class PaddleReader(model: ByteArray, dictionary: List<String>) {
          * next of them here too, so that both read the same: with 0, the middle grey the model was trained with.
          * White, or the edge's own colour, is read much worse.
          */
-        val FILLED = listOf(192, 320, 640)
+        val FILLED = listOf(192, 320, 640, 1280)
 
         fun isUsable(line: Pixels) = line.width >= MIN_CROP_PX && line.height >= MIN_CROP_PX
 

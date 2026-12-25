@@ -721,8 +721,8 @@ The contract was verified against the real model on a desktop before any Kotlin
 was written, which is worth repeating for any future model:
 
 - input is `(1, 3, 48, width)`, RGB, **height 48** — the model's own published
-  config says 32, and 32 throws; the line is filled up on its right with 0 to a width of 192, 320 or
-  640 (`PaddleReader.FILLED`), a longer one goes as it is;
+  config says 32, and 32 throws; the line is filled up on its right with 0 to a width of 192, 320, 640
+  or 1280 (`PaddleReader.FILLED`), a longer one goes as it is;
 - pixels normalized to `[-1, 1]` as `(x/255 - 0.5) / 0.5`;
 - output is 438 classes for a 436-entry dictionary, i.e. `[blank] + dict + [" "]`,
   decoded greedily with blanks and repeats dropped.
@@ -808,7 +808,7 @@ The three models above run on the phone's graphics chip where they can (LiteRT; 
 
 - `PaddleTextRecognizer`, `OpenOcrTextRecognizer` and `PaddleTextDetector` hand their work to `ChipModels.run`, and what comes back
   null to ONNX Runtime. `ChipLines` puts the lines into the sizes the models have, `RegionReader` the page.
-- Models: `lines.tflite` (signatures `w192`, `w320`, `w640`, four lines at once), `second_lines.tflite` (`w64`, `w128`, `w256`, one line),
+- Models: `lines.tflite` (signatures `w192`, `w320`, `w640`, four lines at once, `w1280`, one), `second_lines.tflite` (`w64`, `w128`, `w256`, one line),
   `regions_page.tflite`, `regions_spread.tflite`, `regions_strip.tflite`. Channels last; out come the 102 classes of
   `LineScores.CLASSES`. Made by `tools/chip-models/convert.py`.
 - Log: `Graphics chip: lines.tflite loaded in 236 ms, tried in 38 ms: in use`, or why not. In the app: Settings → Translation →
