@@ -870,9 +870,10 @@ subtitle once the matching key is set. See
 
 ## Warm-up
 
-`ReaderActivity.onCreate` calls `ReaderTranslationController.start()`, which runs
-`PageTranslator.warmUp()` on IO: it loads the ML Kit
-model for the current source language and finds out which Gemini model the key may call. Without it the first
-translation costs 10–20s.
-The graphics chip's models are loaded then only for someone who translated a page in the last two weeks
-(`ChipModels.warmUp`), else as the first page's reading starts; until they are there the processor reads.
+`PageTranslator.warmUp()` runs on IO when the reader's bars come up, for the translate button is on them, and when the
+button is pressed; at the first only for someone who translated a page in the last two weeks. It loads the ML Kit model
+for the current source language, the word lists and the chip's models, and finds out which Gemini model the key may call.
+Opening the reader loads nothing: one who only reads pays for no model. Until the chip's models are there the processor
+reads. What is loaded goes again when nobody asks for it: the finders with the end of a page's reading, the chip's readers
+after two minutes, ML Kit and the processor's sessions after five, or one where the chip does the work (`OnDemand`).
+See `decisions.md`, "Models are loaded when wanted, and let go of".

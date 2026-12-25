@@ -34,16 +34,18 @@ class PaddleTextDetector(private val context: Context, private val chip: ChipMod
 
     private val reader: RegionReader? by lazy {
         try {
-            RegionReader(context.assets.open(MODEL_ASSET).use { it.readBytes() })
+            RegionReader(idleMs = { chip.idleMsBeside(ChipModels.Model.PAGE) }) {
+                context.assets.open(MODEL_ASSET).use { it.readBytes() }
+            }
         } catch (e: Throwable) {
             logcat(LogPriority.WARN, e) { "Text detection model unavailable" }
             null
         }
     }
 
-    /** Builds the session off the critical path; safe to call repeatedly. */
+    /** Loads the model off the critical path, where the graphics chip won't do the work; safe to call repeatedly. */
     fun preload() {
-        reader
+        if (!chip.isReady(ChipModels.Model.PAGE)) loadAhead { reader?.prepare() }
     }
 
     /** Where on [page] there are lines of text; empty when the model is unavailable or fails: ML Kit's are enough. */

@@ -41,7 +41,7 @@ Terms that mean something specific in this repo. Ambiguous ones are marked.
 | **Provider** | A translation backend (`TranslationProvider`): Auto, Google, DeepL, Lingva, MyMemory. |
 | **chrF++** | The translation score's metric: character 6-gram and word 2-gram F-score (β = 2) of a translation against a reference, 0–100 (`ChrF.kt`, a port of sacrebleu's). Robust to word order and inflection, which suits Ukrainian. |
 | **Instance** | A specific public Lingva server URL. Instances fail independently, hence the per-instance backoff. |
-| **Warm-up** | `PageTranslator.warmUp()` — loads the OCR model and probes providers when the reader opens, so the first real translation is not the slow one. |
+| **Warm-up** | `PageTranslator.warmUp()` — loads the models and probes providers when the reader's bars come up or the button is pressed, so the first real translation is not the slow one. |
 | **Reading mode** | `ReadingMode` enum + per-manga viewer flag. `DEFAULT` means "fall back to the global preference", which is what webtoon auto-detection checks before overriding. |
 | **Preference** | `Preference<T>` from `PreferenceStore`. Its string key is persisted — renaming a key resets that setting for existing users. |
 | **MR** | moko-resources generated accessor: `MR.strings.foo` resolves a string from `i18n/`. |

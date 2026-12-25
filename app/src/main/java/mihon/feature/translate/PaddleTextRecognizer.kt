@@ -39,20 +39,20 @@ class PaddleTextRecognizer(private val context: Context, private val chip: ChipM
     private val reader: PaddleReader? by lazy {
         try {
             PaddleReader(
-                model = context.assets.open(MODEL_ASSET).use { it.readBytes() },
                 dictionary = context.assets.open(DICT_ASSET).bufferedReader().use { it.readLines() },
-            )
+                idleMs = { chip.idleMsBeside(ChipModels.Model.LINES) },
+            ) { context.assets.open(MODEL_ASSET).use { it.readBytes() } }
         } catch (e: Throwable) {
             logcat(LogPriority.WARN, e) { "PaddleOCR model unavailable" }
             null
         }
     }
 
-    val isAvailable: Boolean get() = reader != null
+    val isAvailable: Boolean get() = reader?.isUsable == true
 
-    /** Builds the session off the critical path; safe to call repeatedly. */
+    /** Loads the model off the critical path, where the graphics chip won't do the work; safe to call repeatedly. */
     fun preload() {
-        reader
+        if (!chip.isReady(ChipModels.Model.LINES)) loadAhead { reader?.prepare() }
     }
 
     /**

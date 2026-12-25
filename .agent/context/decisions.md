@@ -298,8 +298,8 @@ stayed within 3 blocks and 2 lines.
 - Up to 8 lines go through together, up to a third faster. The int8 model scales
   its numbers by the whole batch, so a line can read a little differently with
   other neighbours (5 of 638).
-- It loads when a page's reading starts, not in the reader's warm-up: someone
-  who never translates does not pay for it.
+- On the processor it loads when a page's reading starts and only if that page needs it there: a line too long for the
+  graphics chip (151 of 847 pages have one), or no chip.
 
 **Cost** (the times since are under "A second finder of lines helps ML Kit") on
 the MI 9, debug build, median page against the build before the second model:
@@ -549,11 +549,8 @@ processor. Three failures in a row, and it is left alone until the app's version
 phone, or one with its screen off, when the chip is half as fast. A driver that takes the app down leaves no failure behind, only a
 trial begun: after two of those it is left alone for three days and then tried once more. For good would be wrong, for
 the user may have closed the app both times while the first, slow load ran.
-**Memory:** after four pages 420 → 750 MB on the MI 9, 240 of it the chip's, and 960 with the spread's finder loaded too; at the most,
-while a page is read, 700 to 780, and 1,030 to 1,130 on a spread (1,280 to 1,580 when its programs are made there, once a version). So: loaded
-when the reader opens only for someone who translated in the last two weeks, else at the first translation; a model unused for five
-minutes is let go, and all of them when Android runs short; never on a phone under 4 GB. The programs the driver makes are kept in
-`cacheDir/chip` (126 MB): with them a model loads in 0.2 to 1.8 s, without in 0.6 to 5.
+**Memory:** see the next section. The programs the driver makes are kept in `cacheDir/chip` (126 MB): with them a model
+loads in 0.03 to 1.8 s, without in 0.6 to 5. Never on a phone under 4 GB.
 **The models are loaded on a thread of the usual priority** (`ChipModels.loader`): the driver's own threads are made there and
 take it over. On a thread of low priority every third answer came 25 to 30 ms late, whatever its size, a second on a page of 158
 lines; nothing else brought it down, not one thread for all runs, an urgent one, nor LiteRT's priorities.
@@ -561,6 +558,55 @@ lines; nothing else brought it down, not one thread for all runs, an urgent one,
 that, but reading then takes a third to a half longer, with nothing else on the screen too: not set.
 **Don't:** measure with the screen off; move the sizes without converting anew (`MODELS_VERSION`); pad with another
 colour; or run onnx2tf on a file in the repository: it overwrites its input.
+
+## Models are loaded when wanted, and let go of
+
+**What** (2026-12-25): opening the reader loads no model. They load when its bars come up, for the translate button is on them
+(`ReaderTranslationController.start`, only for someone who translated in the last two weeks), and when the button is pressed. The
+processor's sessions are made when it is asked for something the chip can't do (`OnDemand`). Whatever nobody asks for goes: a
+finder with the end of the page's reading (`ChipModels.readingPage`), the chip's two readers after two minutes, ML Kit after five,
+a session of the processor after one where the chip does the work, else five. Of the page's and the spread's finder one is held.
+**Why:** the owner feared the gigabyte while translating (2026-12-25). What each takes, loaded by itself on the MI 9, in MB:
+
+| the chip's second reader | spread finder | page finder | first reader | strip finder | ML Kit Latin | Japanese | processor: first reader, two sessions | second | finder |
+|---|---|---|---|---|---|---|---|---|---|
+| 166 | 188 | 100 | 68 | 52 | 47 | 35 | 50 | 33 | 9 |
+
+- The Japanese one was loaded for nothing: a blank picture has no English to read, and `recognize` then tries Japanese.
+- **The finder waits for the chip** (`Model.waitMs`) up to a second for a page, three for a spread, where the chip did well
+  before: the processor takes 370 MB more for a spread while it works, and a second longer.
+- A finder let go of is loaded again in 0.03 to 0.14 s, without a second trial in the same process: with the bars, the one the last
+  page needed (`ChipModels.finder`). Loaded only as the page's reading starts, it cost 0.05 to 0.1 s a page.
+- The bubble search has two bytes for a pixel's fill, a ring for its queue, and no second copy of the grey page: 60 MB less on
+  a spread, the same shapes on 847 pages.
+
+On the MI 9, total PSS by `dumpsys meminfo` in MB, nothing in swap, builds without the debuggable flag, their profile compiled,
+medians of 3 to 9 samples of warm processes:
+
+| | plain Mihon | before | since | no chip, before | no chip, since |
+|---|---|---|---|---|---|
+| library on screen | 70 | 106 | 111 | 92 | 90 |
+| reader open, nothing translated | 160 | 633 | 211 | 323 | 173 |
+| after one page | | 729 | 548 | 389 | 342 |
+| after four | | 742 | 577 | 419 | 396 |
+| after a spread | | 860 | 542 | 366 | 339 |
+| six minutes later | | 458 | 187 | | |
+| the most while a page is read | | 840 | 840 on the first, later 720 to 790 | 690 | 670 |
+| the same on a spread | | 1430 | 900 | 910 | 860 |
+
+**Times** there, one page after another in the reader with the bars open for some seconds, before → since: the first 1.42 → 1.34 s, the
+next three 0.82 → 0.88, 1.32 → 1.44, 1.05 → 1.11, a spread 3.8 → 3.1. The finder's trial as it loads, added after that, took about
+half of the difference off again (one round, without the spread). The owner finds a tenth of a second no matter. After three minutes
+without a translation, bars and button at once: 0.86 → 1.33 and 1.35 → 2.0 s.
+**Not done, a trade for the owner:** without the second reader's model on the chip 166 MB less, and 0.25 to 0.5 s more on
+most pages, 2.4 s on the longest three.
+**Price:** the whole page asked for by a long press 0.6 s after the bars came up, with nothing loaded, takes 2.0 s and not 1.5: the
+second reader's model needs 1.5 s. A frame is as quick as before, for it takes longer to draw. The owner's choice, both numbers
+before them (2026-12-25), so there is no switch for it: loaded at the opening, the models took 420 MB all the time somebody read.
+**Tried and dropped:** loading the second reader's model beside the others: they wait for each other in the library, and the page
+came after 2.6 to 3.2 s. LiteRT's `constantTensorSharing`, `preferTextureWeights`, buffers for textures, the model from a file: at the
+most 10 MB of the 166 (it holds its 34 MB of weights once for each of its three sizes), or slower.
+**Don't:** load anything in the reader's `onCreate`; call `recognize` to warm ML Kit up; or keep a finder for the next page.
 
 ## A letter any recognizer read as a capital is a capital
 

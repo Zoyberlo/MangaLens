@@ -28,15 +28,14 @@ class RereadPagesTest {
     private val assets = File("src/main/assets")
 
     private val reader by lazy {
-        val first = PaddleReader(
-            File(assets, "paddle_rec_en.onnx").readBytes(),
-            File(assets, "paddle_rec_en_dict.txt").readLines(),
-        )
-        val second = OpenOcrReader(File(assets, "openocr_rec.onnx").readBytes())
+        val first = PaddleReader(File(assets, "paddle_rec_en_dict.txt").readLines()) {
+            File(assets, "paddle_rec_en.onnx").readBytes()
+        }
+        val second = OpenOcrReader { File(assets, "openocr_rec.onnx").readBytes() }
         LineReader(RegressionSet.costs, first::read, second::read)
     }
 
-    private val detector by lazy { RegionReader(File(assets, "paddle_det.onnx").readBytes()) }
+    private val detector by lazy { RegionReader { File(assets, "paddle_det.onnx").readBytes() } }
 
     /** The second finder's regions on [page], in what the app would read of it for [selection]. */
     private fun regionsOf(page: Pixels, selection: TextBox = TextBox(0, 0, page.width, page.height)): List<TextRegion> {

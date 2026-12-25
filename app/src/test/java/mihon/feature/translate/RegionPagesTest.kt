@@ -29,7 +29,7 @@ class RegionPagesTest {
     fun `finds the lines where the Python finds them`() {
         val file = File(RegressionSet.pageFolder, "regions/regions-known.json")
         assumeTrue(file.exists(), "no regions in ${file.path}")
-        val reader = RegionReader(File("src/main/assets/paddle_det.onnx").readBytes())
+        val reader = RegionReader { File("src/main/assets/paddle_det.onnx").readBytes() }
         var alike = 0
         var total = 0
         var found = 0

@@ -33,7 +33,9 @@ internal object ChipLines {
         PaddleReader.isUsable(line) && PaddleReader.filledWidthFor(line) in PaddleReader.FILLED
 
     /** The same for the second reader. */
-    fun fitsSecond(line: Pixels) = OpenOcrReader.isUsable(line) && widthOf(line) <= MAX_SECOND_WIDTH
+    fun fitsSecond(line: Pixels) = OpenOcrReader.isUsable(line) && fitsSecond(line.width, line.height)
+
+    fun fitsSecond(width: Int, height: Int) = OpenOcrReader.widthFor(width, height) <= MAX_SECOND_WIDTH
 
     /** [lines], all of them [fitsFirst], by the first reader; null for those the chip gave nothing for. */
     fun readFirst(lines: List<Pixels>, chip: ChipRun): List<LineScores?> {

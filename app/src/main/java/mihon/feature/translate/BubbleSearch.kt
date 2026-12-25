@@ -101,20 +101,20 @@ internal object BubbleSearch {
         val width = luma.width / factor
         val height = luma.height / factor
         val grey = if (factor == 1) {
-            IntArray(width * height) { luma.atIndex(it) }
+            luma
         } else {
-            IntArray(width * height).also { small ->
-                for (y in 0 until height) {
-                    for (x in 0 until width) {
-                        var darkest = 255
-                        for (dy in 0 until factor) {
-                            val row = (y * factor + dy) * luma.width + x * factor
-                            for (dx in 0 until factor) darkest = min(darkest, luma.atIndex(row + dx))
-                        }
-                        small[y * width + x] = darkest
+            val small = ByteArray(width * height)
+            for (y in 0 until height) {
+                for (x in 0 until width) {
+                    var darkest = 255
+                    for (dy in 0 until factor) {
+                        val row = (y * factor + dy) * luma.width + x * factor
+                        for (dx in 0 until factor) darkest = min(darkest, luma.atIndex(row + dx))
                     }
+                    small[y * width + x] = darkest.toByte()
                 }
             }
+            Luma(0, 0, width, height, small)
         }
         private val boxes = lines.map { line ->
             TextBox(
@@ -272,7 +272,7 @@ internal object BubbleSearch {
                     val x = index % width
                     val y = index / width
                     val own = x >= box.left && x < box.right && y >= box.top && y < box.bottom
-                    if (!own && !(skipLines && covered[index])) counts[grey[index]]++
+                    if (!own && !(skipLines && covered[index])) counts[grey.atIndex(index)]++
                 }
                 return counts
             }
@@ -358,8 +358,12 @@ internal object BubbleSearch {
          * (null).
          */
         inner class Field(level: Double?) {
-            private val ink = BooleanArray(grey.size) { index ->
-                if (level == null) grey[index] < BubbleDetector.LIGHT else abs(grey[index] - level) > TOLERANCE
+            private val ink = BooleanArray(width * height) { index ->
+                if (level == null) {
+                    grey.atIndex(index) < BubbleDetector.LIGHT
+                } else {
+                    abs(grey.atIndex(index) - level) > TOLERANCE
+                }
             }
 
             init {
@@ -700,7 +704,7 @@ internal object BubbleSearch {
                     val index = y * this.width + x
                     if (covered[index]) continue
                     seen++
-                    if (abs(grey[index] - ground.level) > SOFT_LEVELS) other++
+                    if (abs(grey.atIndex(index) - ground.level) > SOFT_LEVELS) other++
                 }
             }
             val soft = if (seen == 0) 1.0 else other.toDouble() / seen
@@ -740,7 +744,7 @@ internal object BubbleSearch {
                     val at = (box.top + y) * width + box.left + x
                     if (!region[y * box.width + x] || covered[at]) continue
                     all++
-                    val off = abs(grey[at] - level)
+                    val off = abs(grey.atIndex(at) - level)
                     if (off >= LEAST_OTHER_LEVELS && off <= MOST_OTHER_LEVELS) other++
                 }
             }

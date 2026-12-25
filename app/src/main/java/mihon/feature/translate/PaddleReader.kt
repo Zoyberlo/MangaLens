@@ -10,14 +10,28 @@ import java.nio.FloatBuffer
  * no Android in it, so the regression set can read its page images on the JVM
  * with the code the app runs (`RereadPagesTest`).
  */
-class PaddleReader(model: ByteArray, dictionary: List<String>) {
+class PaddleReader(
+    dictionary: List<String>,
+    idleMs: () -> Long = { OnDemand.IDLE_MS },
+    model: () -> ByteArray,
+) {
 
     private val environment = OrtEnvironment.getEnvironment()
 
     // Four lines at once, a thread to each, take half the time of four threads on one after the
     // other; but a line by itself is read over twice as fast by four
-    private val sideBySide = environment.createSession(model, lineReaderOptions(threads = 1))
-    private val oneByOne = environment.createSession(model, lineReaderOptions(threads = SideBySide.THREADS))
+    private val sideBySide = OnDemand(idleMs) { environment.createSession(model(), lineReaderOptions(threads = 1)) }
+    private val oneByOne =
+        OnDemand(idleMs) { environment.createSession(model(), lineReaderOptions(threads = SideBySide.THREADS)) }
+
+    /** Whether the model could be loaded, as far as anybody tried. */
+    val isUsable: Boolean get() = !sideBySide.hasFailed && !oneByOne.hasFailed
+
+    /** Loads both sessions ahead of their use. */
+    fun prepare() {
+        sideBySide.prepare()
+        oneByOne.prepare()
+    }
 
     // PaddleOCR's label order: a blank at index 0, then the dictionary, then a
     // space. The model emits 438 classes for a 436-entry dictionary, which is
@@ -31,10 +45,10 @@ class PaddleReader(model: ByteArray, dictionary: List<String>) {
     fun read(lines: List<Pixels>): List<LineScores?> {
         if (lines.isEmpty()) return emptyList()
         val widths = lines.map(::widthFor)
-        if (widths.sum() < MOST_IN_ONE * widths.max()) return lines.map { read(it, oneByOne) }
+        if (widths.sum() < MOST_IN_ONE * widths.max()) return oneByOne.use { own -> lines.map { read(it, own) } }
         // The longest first, or the threads end up waiting for it
         val order = lines.indices.sortedByDescending(widths::get)
-        val scores = order.zip(SideBySide.map(order) { read(lines[it], sideBySide) }).toMap()
+        val scores = sideBySide.use { own -> order.zip(SideBySide.map(order) { read(lines[it], own) }).toMap() }
         return lines.indices.map(scores::get)
     }
 

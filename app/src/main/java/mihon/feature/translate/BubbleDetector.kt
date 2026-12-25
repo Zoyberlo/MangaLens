@@ -173,7 +173,8 @@ object BubbleDetector {
             }
         }
 
-        val labels = IntArray(size)
+        // Two bytes a pixel: a page has six million of them
+        val labels = CharArray(size)
         val fills = mutableListOf<Fill>()
         val queue = Queue()
         val fillOfLine = lines.mapIndexed { index, line ->
@@ -363,20 +364,20 @@ object BubbleDetector {
      * the fill (1-based id) holding most of the box's light pixels: the
      * bubble's background, not the inside of an "O".
      */
-    private fun fillFor(luma: Luma, line: TextBox, labels: IntArray, fills: MutableList<Fill>, queue: Queue): Int? {
+    private fun fillFor(luma: Luma, line: TextBox, labels: CharArray, fills: MutableList<Fill>, queue: Queue): Int? {
         val box = luma.clip(line) ?: return null
         val cap = maxFillArea(line)
         for (y in box.top until box.bottom) {
             for (x in box.left until box.right) {
                 val index = (y - luma.top) * luma.width + (x - luma.left)
-                if (labels[index] == 0 && luma.atIndex(index) >= LIGHT) {
+                if (labels[index] == NO_FILL && luma.atIndex(index) >= LIGHT && fills.size < MOST_FILLS) {
                     fills += fill(luma, labels, index, fills.size + 1, cap, queue)
                 }
             }
         }
         val counts = IntArray(fills.size + 1)
         for (y in box.top until box.bottom) {
-            for (x in box.left until box.right) counts[labels[(y - luma.top) * luma.width + (x - luma.left)]]++
+            for (x in box.left until box.right) counts[labels[(y - luma.top) * luma.width + (x - luma.left)].code]++
         }
         // Not 0, which is no fill
         counts[0] = 0
@@ -399,9 +400,28 @@ object BubbleDetector {
         return (size * size).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     }
 
-    /** A growing queue of pixel indices, shared by the fills so each does not allocate its own. */
+    /** Pixel indices, first in, first out, in a ring that grows; shared by the fills so each does not allocate its own. */
     private class Queue {
-        var items = IntArray(QUEUE_START)
+        private var items = IntArray(QUEUE_START)
+        private var head = 0
+        private var tail = 0
+
+        val isEmpty: Boolean get() = head == tail
+
+        fun add(index: Int) {
+            items[tail] = index
+            tail = (tail + 1) and (items.size - 1)
+            if (tail == head) {
+                val wider = IntArray(items.size * 2)
+                items.copyInto(wider, 0, head)
+                items.copyInto(wider, items.size - head, 0, head)
+                head = 0
+                tail = items.size
+                items = wider
+            }
+        }
+
+        fun next(): Int = items[head].also { head = (head + 1) and (items.size - 1) }
     }
 
     /**
@@ -410,59 +430,57 @@ object BubbleDetector {
      * lines sit on one background. It has leaked when it passes [cap] pixels
      * or reaches the region's edge.
      */
-    private fun fill(luma: Luma, labels: IntArray, start: Int, id: Int, cap: Int, queue: Queue): Fill {
+    private fun fill(luma: Luma, labels: CharArray, start: Int, id: Int, cap: Int, queue: Queue): Fill {
         val width = luma.width
         val size = luma.width * luma.height
-        var items = queue.items
-        var head = 0
-        var tail = 0
-        labels[start] = id
-        items[tail++] = start
+        val label = id.toChar()
+        labels[start] = label
+        queue.add(start)
+        var area = 0
         var minX = Int.MAX_VALUE
         var minY = Int.MAX_VALUE
         var maxX = Int.MIN_VALUE
         var maxY = Int.MIN_VALUE
-        while (head < tail) {
-            val index = items[head++]
+        while (!queue.isEmpty) {
+            val index = queue.next()
+            area++
             val x = index % width
             val y = index / width
             if (x < minX) minX = x
             if (x > maxX) maxX = x
             if (y < minY) minY = y
             if (y > maxY) maxY = y
-            if (tail + 4 > items.size) items = items.copyOf(items.size * 2)
             if (x > 0) {
                 val next = index - 1
-                if (labels[next] == 0 && luma.atIndex(next) >= LIGHT) {
-                    labels[next] = id
-                    items[tail++] = next
+                if (labels[next] == NO_FILL && luma.atIndex(next) >= LIGHT) {
+                    labels[next] = label
+                    queue.add(next)
                 }
             }
             if (x < width - 1) {
                 val next = index + 1
-                if (labels[next] == 0 && luma.atIndex(next) >= LIGHT) {
-                    labels[next] = id
-                    items[tail++] = next
+                if (labels[next] == NO_FILL && luma.atIndex(next) >= LIGHT) {
+                    labels[next] = label
+                    queue.add(next)
                 }
             }
             if (index >= width) {
                 val next = index - width
-                if (labels[next] == 0 && luma.atIndex(next) >= LIGHT) {
-                    labels[next] = id
-                    items[tail++] = next
+                if (labels[next] == NO_FILL && luma.atIndex(next) >= LIGHT) {
+                    labels[next] = label
+                    queue.add(next)
                 }
             }
             if (index + width < size) {
                 val next = index + width
-                if (labels[next] == 0 && luma.atIndex(next) >= LIGHT) {
-                    labels[next] = id
-                    items[tail++] = next
+                if (labels[next] == NO_FILL && luma.atIndex(next) >= LIGHT) {
+                    labels[next] = label
+                    queue.add(next)
                 }
             }
         }
-        queue.items = items
         val edge = minX == 0 || minY == 0 || maxX == width - 1 || maxY == luma.height - 1
-        return Fill(tail, edge, minX, minY, maxX, maxY).apply { leaked = edge || tail > cap }
+        return Fill(area, edge, minX, minY, maxX, maxY).apply { leaked = edge || area > cap }
     }
 
     /** One bubble a fill holds: its [lines], and its pixels, over the solid's box. */
@@ -481,7 +499,7 @@ object BubbleDetector {
     }
 
     /** The share of [solid] that is neither the fill [id] nor near a line: art the fill went round. */
-    private fun artShare(luma: Luma, labels: IntArray, id: Int, solid: Solid, nearText: ByteArray): Double {
+    private fun artShare(luma: Luma, labels: CharArray, id: Int, solid: Solid, nearText: ByteArray): Double {
         var art = 0
         var total = 0
         for (y in 0 until solid.height) {
@@ -489,13 +507,13 @@ object BubbleDetector {
                 if (!solid.mask[y * solid.width + x]) continue
                 total++
                 val index = (y + solid.top) * luma.width + x + solid.left
-                if (labels[index] != id && nearText[index].toInt() == 0) art++
+                if (labels[index].code != id && nearText[index].toInt() == 0) art++
             }
         }
         return if (total == 0) 0.0 else art.toDouble() / total
     }
 
-    private fun solidOf(luma: Luma, labels: IntArray, id: Int, fill: Fill): Solid {
+    private fun solidOf(luma: Luma, labels: CharArray, id: Int, fill: Fill): Solid {
         val left = fill.minX
         val top = fill.minY
         val width = fill.maxX - fill.minX + 1
@@ -503,7 +521,7 @@ object BubbleDetector {
         val inFill = BooleanArray(width * height)
         for (y in 0 until height) {
             val offset = (y + top) * luma.width + left
-            for (x in 0 until width) inFill[y * width + x] = labels[offset + x] == id
+            for (x in 0 until width) inFill[y * width + x] = labels[offset + x].code == id
         }
         // Outside: what the box's border reaches without crossing the fill
         val outside = BooleanArray(width * height)
@@ -1000,7 +1018,12 @@ object BubbleDetector {
     /** A shape with so much of it in another is that one found again. */
     private const val SAME_SHAPE = 0.9
 
+    /** A power of two, for [Queue]. */
     private const val QUEUE_START = 4096
+
+    // A pixel's label is its fill's number in two bytes
+    private const val NO_FILL = '\u0000'
+    private const val MOST_FILLS = 65_535
 
     /** Pairs further apart than this many line sizes are not measured: the layout never joins them. */
     private const val MAX_CHECKED_GAP = 2f

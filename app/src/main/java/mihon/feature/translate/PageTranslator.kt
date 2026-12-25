@@ -90,39 +90,37 @@ class PageTranslator(
     val lastAutoProvider: kotlinx.coroutines.flow.StateFlow<TranslationProvider?>
         get() = translator.lastAutoProvider
 
+    /** Whether someone translated a page lately, and so may well do it again. */
+    fun wasUsedLately(): Boolean = chip.wasUsedLately()
+
     /**
-     * Warms up the slow-to-start pieces of the pipeline so the first real
-     * translation is fast: loads the ML Kit model for the configured source
-     * language and finds out which Gemini model there is, with a key for it.
-     * Safe to call repeatedly.
+     * Warms up the slow-to-start pieces of the pipeline so that a translation
+     * about to be asked for is fast: loads the ML Kit model for the configured
+     * source language and ours, and finds out which Gemini model there is, with
+     * a key for it. Safe to call repeatedly. Not for one who only reads: it
+     * takes half a gigabyte.
      */
-    suspend fun warmUp() {
+    suspend fun warmUp() = coroutineScope {
         val from = translationPreferences.autoTranslateSourceLanguage.get()
         val to = translationPreferences.autoTranslateTargetLanguage.get()
 
-        try {
-            val bitmap = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888)
-            bitmap.eraseColor(android.graphics.Color.WHITE)
-            try {
-                recognizer.recognize(bitmap, from)
-            } finally {
-                bitmap.recycle()
-            }
-        } catch (e: Exception) {
-            logcat(LogPriority.WARN, e) { "OCR warm-up failed" }
-        }
-
-        // Building the word filter and the ONNX session takes a moment; do it
-        // here rather than on the first bubble the user is waiting for
-        try {
-            lexicon.preload()
-            if (primaryEngineFor(from) == OcrEngine.ON_DEVICE_PADDLE) {
+        launch(Dispatchers.IO) {
+            if (primaryEngineFor(from) != OcrEngine.ON_DEVICE_PADDLE) return@launch
+            chip.prepare()
+            // Beside the chip each is made only when it is wanted
+            if (!chip.isTrusted()) {
                 paddle.preload()
                 detector.preload()
-                chip.warmUp()
             }
+        }
+        // Building the word filter takes a moment; do it here rather than
+        // on the first bubble the user is waiting for
+        launch(Dispatchers.IO) { lexicon.preload() }
+
+        try {
+            recognizer.preload(from)
         } catch (e: Exception) {
-            logcat(LogPriority.WARN, e) { "Lexicon warm-up failed" }
+            logcat(LogPriority.WARN, e) { "OCR warm-up failed" }
         }
 
         if (from.langCode != to) {
@@ -372,7 +370,10 @@ class PageTranslator(
         val translated = seen.use {
             coroutineScope {
                 // What the blocks stand on takes as long as the answer at times, and the request needs only their texts
-                val placed = async(Dispatchers.Default) { placed(candidates, items, layout, seen) }
+                val placed = async(Dispatchers.Default) {
+                    // Nothing asks for the page's pixels after that, and the answer may take seconds
+                    placed(candidates, items, layout, seen).also { seen?.close() }
+                }
                 if (originalFirst) {
                     TranslatedBlocks(placed.await().map { it.translated("") }, translatedCount = 0)
                 } else {
@@ -717,14 +718,17 @@ class PageTranslator(
 
         val result = try {
             when (engine) {
-                OcrEngine.ON_DEVICE_PADDLE -> recognizeWithPaddle(
-                    bitmap,
-                    decoded,
-                    upscale,
-                    language,
-                    selection = android.graphics.Rect(selection).apply { offset(-band.left, -band.top) }.asTextBox(),
-                    stripWidth = RegionReader.stripWidth(image.width, image.height),
-                )
+                OcrEngine.ON_DEVICE_PADDLE -> chip.readingPage {
+                    recognizeWithPaddle(
+                        bitmap,
+                        decoded,
+                        upscale,
+                        language,
+                        selection = android.graphics.Rect(selection)
+                            .apply { offset(-band.left, -band.top) }.asTextBox(),
+                        stripWidth = RegionReader.stripWidth(image.width, image.height),
+                    )
+                }
                 else -> {
                     val read = cloudRecognizer.recognize(engine, bitmap, language)
                         ?.takeIf { it.isNotEmpty() }
@@ -790,7 +794,11 @@ class PageTranslator(
         val began = System.nanoTime()
         val page = source.toPixels()
         fun sinceBegan() = (System.nanoTime() - began) / 1_000_000
-        chip.prepare()
+        // Until the chip is ready: made while ML Kit looks for the lines
+        launch(Dispatchers.IO) {
+            paddle.preload()
+            openOcr.preload()
+        }
         val regions = async(Dispatchers.Default) {
             detector.find(page, stripWidth, selection).also {
                 logcat(LogPriority.DEBUG) { "Detector: ${it.size} regions after ${sinceBegan()} ms" }
@@ -799,8 +807,12 @@ class PageTranslator(
         val lines = recognizer.recognizeLines(detection, language)
         logcat(LogPriority.DEBUG) { "ML Kit: ${lines.size} lines after ${sinceBegan()} ms" }
         // Loads beside the first reading, which takes longer
-        launch(Dispatchers.IO) { openOcr.preload() }
         val found = RecognitionResult(lines, language).shrunkBy(upscale).blocks
+        launch(Dispatchers.IO) {
+            openOcr.preloadFor(
+                found.mapNotNull { OcrLayout.lineCrop(it.bounds.asTextBox(), page.width, page.height) },
+            )
+        }
         val started = System.nanoTime()
         val read = try {
             lineReader.read(

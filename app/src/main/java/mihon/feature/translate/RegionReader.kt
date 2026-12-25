@@ -15,19 +15,24 @@ import kotlin.math.roundToInt
  * and misses a few that ML Kit finds, so it only helps (`decisions.md`). No
  * Android in it: `RegionPagesTest` runs it on the JVM.
  */
-class RegionReader(model: ByteArray) {
+class RegionReader(idleMs: () -> Long = { OnDemand.IDLE_MS }, model: () -> ByteArray) {
 
     private val environment = OrtEnvironment.getEnvironment()
-    private val session: OrtSession = environment.createSession(
-        model,
-        OrtSession.SessionOptions().apply {
-            // As for the lines ([lineReaderOptions]); a page's size comes again and again, so its plan is kept
-            setCPUArenaAllocator(false)
-            setIntraOpNumThreads(THREADS)
-            // The numbers next to zero cost time and change nothing
-            addConfigEntry("session.set_denormal_as_zero", "1")
-        },
-    )
+    private val session = OnDemand(idleMs) {
+        environment.createSession(
+            model(),
+            OrtSession.SessionOptions().apply {
+                // As for the lines ([lineReaderOptions]); a page's size comes again and again, so its plan is kept
+                setCPUArenaAllocator(false)
+                setIntraOpNumThreads(THREADS)
+                // The numbers next to zero cost time and change nothing
+                addConfigEntry("session.set_denormal_as_zero", "1")
+            },
+        )
+    }
+
+    /** Loads the session ahead of its use. */
+    fun prepare() = session.prepare()
 
     /**
      * The lines of text on [page], in its pixels; their corners may lie past its
@@ -94,8 +99,10 @@ class RegionReader(model: ByteArray) {
         input.rewind()
         val shape = longArrayOf(1, 3, picture.height.toLong(), picture.width.toLong())
         return OnnxTensor.createTensor(environment, input, shape).use { tensor ->
-            session.run(mapOf(session.inputNames.first() to tensor)).use { result ->
-                FloatArray(size).also { (result[0] as OnnxTensor).floatBuffer.get(it) }
+            session.use { own ->
+                own.run(mapOf(own.inputNames.first() to tensor)).use { result ->
+                    FloatArray(size).also { (result[0] as OnnxTensor).floatBuffer.get(it) }
+                }
             }
         }
     }

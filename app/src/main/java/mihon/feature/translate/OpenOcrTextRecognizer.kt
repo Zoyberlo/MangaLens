@@ -28,7 +28,9 @@ class OpenOcrTextRecognizer(private val context: Context, private val chip: Chip
 
     private val reader: OpenOcrReader? by lazy {
         try {
-            OpenOcrReader(context.assets.open(MODEL_ASSET).use { it.readBytes() })
+            OpenOcrReader(idleMs = { chip.idleMsBeside(ChipModels.Model.SECOND_LINES) }) {
+                context.assets.open(MODEL_ASSET).use { it.readBytes() }
+            }
         } catch (e: Throwable) {
             logcat(LogPriority.WARN, e) { "OpenOCR model unavailable" }
             null
@@ -36,13 +38,20 @@ class OpenOcrTextRecognizer(private val context: Context, private val chip: Chip
     }
 
     /**
-     * Loads the model, half a second on the phone; safe to call repeatedly.
-     * Called as a page's reading starts, not in the reader's warm-up: it takes
+     * Loads the model, half a second on the phone, if the processor may be asked for one of [lines], boxes of a
+     * page; safe to call repeatedly. Called as a page's reading starts, not in the reader's warm-up: it takes
      * tens of megabytes that someone who never translates should not pay.
      */
-    fun preload() {
-        reader
+    fun preloadFor(lines: List<TextBox>) {
+        if (lines.any { !ChipLines.fitsSecond(it.width, it.height) }) load() else preload()
     }
+
+    /** Loads it if the graphics chip is not ready to do the work. */
+    fun preload() {
+        if (!chip.isReady(ChipModels.Model.SECOND_LINES)) load()
+    }
+
+    private fun load() = loadAhead { reader?.prepare() }
 
     /**
      * Reads [lines]; null for each it could not read, and for all when the

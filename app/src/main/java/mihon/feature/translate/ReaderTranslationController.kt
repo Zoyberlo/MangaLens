@@ -17,7 +17,11 @@ import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -86,17 +90,28 @@ class ReaderTranslationController(
     private var scrollAccumulator = 0f
 
     /**
-     * Call once from the reader's onCreate. Loads the OCR model and probes the
-     * translation backends off the critical path, so the first "translate
-     * area" is fast, and surfaces metered-service quota news where the user
-     * will see it: those services bill their account, not ours.
+     * Call once from the reader's onCreate. Loads the models when the bars
+     * with the button on them come up, so the first "translate area" is fast
+     * and one who only reads pays nothing, and surfaces metered-service quota
+     * news where the user will see it: those services bill their account, not
+     * ours.
      */
     fun start() {
-        scope.launch(Dispatchers.IO) { pageTranslator.warmUp() }
+        activity.viewModel.state
+            .map { it.menuVisible }
+            .distinctUntilChanged()
+            .filter { it && pageTranslator.wasUsedLately() }
+            .onEach { warmUp() }
+            .flowOn(Dispatchers.IO)
+            .launchIn(scope)
         pageSaver.start()
         quotaNotifier.events
             .onEach { event -> activity.toast(quotaMessage(event)) }
             .launchIn(scope)
+    }
+
+    private fun warmUp() {
+        scope.launch(Dispatchers.IO) { pageTranslator.warmUp() }
     }
 
     /** What dictation writes into, or null while the panel is closed. */
@@ -264,6 +279,7 @@ class ReaderTranslationController(
 
     /** Shows the "translate area" rubber-band selector over the current page. */
     fun startSelection() {
+        warmUp()
         select { rect ->
             showHint(MR.strings.translate_in_progress)
             translate(rect)
@@ -309,6 +325,7 @@ class ReaderTranslationController(
      */
     fun translateFullPage() {
         logcat(LogPriority.DEBUG) { "Translate whole screen (long-press)" }
+        warmUp()
         closeMenu()
         showHint(MR.strings.translate_in_progress)
         when (val viewer = currentViewer()) {

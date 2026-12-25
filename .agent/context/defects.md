@@ -47,7 +47,6 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 
 | Since | Who | Task | Files |
 |---|---|---|---|
-| 2026-12-25 | MangaLens side session (5cb5b685) | How much memory the app takes, then the reviewers' findings, DEF-20 and DEF-45, and 60 more pages looked at | `mihon/feature/translate/` and its tests; the docs of the feature |
 
 ## Known defects
 

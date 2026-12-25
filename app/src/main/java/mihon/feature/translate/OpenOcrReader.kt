@@ -18,10 +18,13 @@ import kotlin.math.round
  * [LineScores.ALPHABET] are taken: unmasked, a doubtful letter comes out as a
  * look-alike from another script.
  */
-class OpenOcrReader(model: ByteArray) {
+class OpenOcrReader(idleMs: () -> Long = { OnDemand.IDLE_MS }, model: () -> ByteArray) {
 
     private val environment = OrtEnvironment.getEnvironment()
-    private val session: OrtSession = environment.createSession(model, lineReaderOptions(threads = 4))
+    private val session = OnDemand(idleMs) { environment.createSession(model(), lineReaderOptions(threads = 4)) }
+
+    /** Loads the session ahead of its use. */
+    fun prepare() = session.prepare()
 
     /**
      * Reads [lines], in their order; null for one too small to hold a letter.
@@ -44,15 +47,22 @@ class OpenOcrReader(model: ByteArray) {
         // copied once more to be read
         val largest = batches.maxOf { (width, indices) -> indices.size * stepsFor(width) }
         val scores = ByteBuffer.allocateDirect(largest * CLASSES * Float.SIZE_BYTES).order(ByteOrder.nativeOrder())
-        for ((width, indices) in batches) {
-            readBatch(indices.map(lines::get), width, scores).forEachIndexed { position, reading ->
-                readings[indices[position]] = reading
+        session.use { own ->
+            for ((width, indices) in batches) {
+                readBatch(own, indices.map(lines::get), width, scores).forEachIndexed { position, reading ->
+                    readings[indices[position]] = reading
+                }
             }
         }
         return readings.toList()
     }
 
-    private fun readBatch(lines: List<Pixels>, width: Int, scores: ByteBuffer): List<LineScores> {
+    private fun readBatch(
+        session: OrtSession,
+        lines: List<Pixels>,
+        width: Int,
+        scores: ByteBuffer,
+    ): List<LineScores> {
         val plane = width * HEIGHT
         val data = FloatArray(lines.size * 3 * plane)
         lines.forEachIndexed { index, line ->

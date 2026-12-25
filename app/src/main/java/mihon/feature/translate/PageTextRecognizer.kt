@@ -1,9 +1,11 @@
 package mihon.feature.translate
 
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.Rect
 import com.google.android.gms.tasks.Task
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
@@ -21,7 +23,22 @@ import kotlin.coroutines.resumeWithException
 @Inject
 class PageTextRecognizer {
 
-    private val recognizers = mutableMapOf<TranslationSourceLanguage, TextRecognizer>()
+    // Each takes 35 to 50 MB
+    private val recognizers = TranslationSourceLanguage.entries.associateWith { language ->
+        OnDemand { clientFor(language) }
+    }
+
+    /** Loads [language]'s model, and no other: [recognize] would, on a picture with nothing to read. */
+    suspend fun preload(language: TranslationSourceLanguage) {
+        if (recognizers.getValue(language).isMade) return
+        val blank = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        try {
+            blank.eraseColor(Color.WHITE)
+            read(blank, language)
+        } finally {
+            blank.recycle()
+        }
+    }
 
     /**
      * Recognizes text using [language]'s model, then sanity-checks the script:
@@ -50,8 +67,7 @@ class PageTextRecognizer {
      * which is the whole reason a second recognizer can be bolted on top of it.
      */
     suspend fun recognizeLines(bitmap: Bitmap, language: TranslationSourceLanguage): List<RecognizedBlock> {
-        val recognizer = recognizerFor(language)
-        val result = recognizer.process(InputImage.fromBitmap(bitmap, 0)).await()
+        val result = read(bitmap, language)
         return result.textBlocks
             .flatMap { it.lines }
             .mapNotNull { line ->
@@ -67,27 +83,23 @@ class PageTextRecognizer {
             }
     }
 
-    private fun recognizerFor(language: TranslationSourceLanguage): TextRecognizer =
-        synchronized(recognizers) {
-            recognizers.getOrPut(language) {
-                TextRecognition.getClient(
-                    when (language) {
-                        TranslationSourceLanguage.JAPANESE -> JapaneseTextRecognizerOptions.Builder().build()
-                        TranslationSourceLanguage.CHINESE -> ChineseTextRecognizerOptions.Builder().build()
-                        TranslationSourceLanguage.KOREAN -> KoreanTextRecognizerOptions.Builder().build()
-                        TranslationSourceLanguage.ENGLISH -> TextRecognizerOptions.DEFAULT_OPTIONS
-                    },
-                )
-            }
-        }
+    private suspend fun read(bitmap: Bitmap, language: TranslationSourceLanguage): Text =
+        recognizers.getValue(language).use { it.process(InputImage.fromBitmap(bitmap, 0)).await() }
+
+    private fun clientFor(language: TranslationSourceLanguage): TextRecognizer = TextRecognition.getClient(
+        when (language) {
+            TranslationSourceLanguage.JAPANESE -> JapaneseTextRecognizerOptions.Builder().build()
+            TranslationSourceLanguage.CHINESE -> ChineseTextRecognizerOptions.Builder().build()
+            TranslationSourceLanguage.KOREAN -> KoreanTextRecognizerOptions.Builder().build()
+            TranslationSourceLanguage.ENGLISH -> TextRecognizerOptions.DEFAULT_OPTIONS
+        },
+    )
 
     private suspend fun recognizeWith(
         bitmap: Bitmap,
         language: TranslationSourceLanguage,
     ): List<RecognizedBlock> {
-        val recognizer = recognizerFor(language)
-
-        val result = recognizer.process(InputImage.fromBitmap(bitmap, 0)).await()
+        val result = read(bitmap, language)
 
         // CJK scripts don't use spaces between the lines of a speech bubble
         val lineSeparator = if (language == TranslationSourceLanguage.ENGLISH) " " else ""
