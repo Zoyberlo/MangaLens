@@ -120,6 +120,24 @@ class OcrLayoutTest {
     }
 
     @Test
+    fun `a long text without English words stays on the drawing, a name or a cry does not`() {
+        fun skipped(vararg texts: String, bubble: Int? = null): String? {
+            val lines = texts.mapIndexed { row, text -> item(text, 0, row * 25) }
+            val shape = BubbleShape(listOf(0, 0, 200, 0, 200, 90, 0, 90), TextBox(0, 0, 200, 90))
+            val ink = PageInk(listOf(shape), lines.map { bubble }, emptySet())
+            val page = TextBox(0, 0, 1000, 1000)
+            val isWord = RegressionSet.words::contains
+            return OcrLayout.layOut(lines, TranslationSourceLanguage.ENGLISH, page, ink, isWord = isWord)
+                .skipped.single()
+        }
+        skipped("beg ceguced unoccae", "cgb ugsbecj rgera", "pegduedbeg rabg yjrdb") shouldBe "no English"
+        // Whatever a bubble holds is said
+        skipped("beg ceguced unoccae", "cgb ugsbecj rgera", "pegduedbeg rabg yjrdb", bubble = 0) shouldBe null
+        skipped("PARK SOYOUNG, KAZAOKA KEI!") shouldBe null
+        skipped("ZHANG HAO, I, WEI NAN,", "WON'T GIVE UP!") shouldBe null
+    }
+
+    @Test
     fun `sounds outside bubbles stay on the drawing, on a page as on a strip`() {
         val shape = BubbleShape(listOf(0, 0, 200, 0, 200, 90, 0, 90), TextBox(0, 0, 200, 90))
         fun layOut(
@@ -220,6 +238,7 @@ class OcrLayoutTest {
         @Test
         fun `said in a bubble it is translated, and so is a sentence with no space after its stop`() {
             skipped("GO TO SOMESCANS.COM!", second = false) shouldBe null
+            skipped("SOMESCANS.BLOGSPOT.COM", second = false) shouldBe "a site's address"
             skipped("HELP.ME", second = null) shouldBe null
             skipped("I WAITED FOR YOU ALL DAY YESTERDAY.TODAY TOO", second = null) shouldBe null
         }
@@ -470,6 +489,17 @@ class OcrLayoutTest {
             texts("DANGER", ink(null, null, ink = setOf(0 to 1))) shouldBe listOf("DANGER", "OUS.")
             // Two bubbles are two texts, whatever the first ends with
             texts("DANGER-", ink(0, 1)) shouldBe listOf("DANGER-", "OUS.")
+        }
+
+        @Test
+        fun `two lines alone far apart in one shape are two texts`() {
+            fun members(below: Int) = OcrLayout.cluster(
+                listOf(item("SORRY.", 0, 0), item("I-", 0, below)),
+                TranslationSourceLanguage.ENGLISH,
+                ink(0, 0),
+            ).map { it.members }
+            members(below = 60) shouldBe listOf(listOf(0, 1))
+            members(below = 90) shouldBe listOf(listOf(0), listOf(1))
         }
 
         @Test

@@ -1,5 +1,6 @@
 package mihon.feature.translate
 
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
@@ -22,9 +23,23 @@ class CutLettersTest {
     }
 
     @Test
-    fun `not a letter it only comes near, nor a drawing it cuts`() {
+    fun `and a letter right beside its end`() {
         // The first letter ends where the box begins
-        takeIn(TextBox(163, 90, 242, 110)) shouldBe TextBox(163, 90, 242, 110)
+        takeIn(TextBox(163, 90, 242, 110)) shouldBe TextBox(150, 90, 242, 110)
+    }
+
+    @Test
+    fun `however little of it the end cuts`() {
+        val wide = listOf(TextBox(130, 90, 152, 110)) + letters.drop(1)
+        for (left in 146..153) {
+            withClue(left) { takeIn(TextBox(left, 90, 242, 110), wide) shouldBe TextBox(130, 90, 242, 110) }
+        }
+    }
+
+    @Test
+    fun `not a letter further off, nor a drawing it cuts`() {
+        takeIn(TextBox(180, 90, 242, 110), letters.drop(2) + letters.first()) shouldBe
+            TextBox(182, 90, 242, 110).copy(left = 180)
         val drawing = TextBox(100, 60, 152, 150)
         takeIn(TextBox(148, 90, 242, 110), letters + drawing) shouldBe TextBox(148, 90, 242, 110)
     }

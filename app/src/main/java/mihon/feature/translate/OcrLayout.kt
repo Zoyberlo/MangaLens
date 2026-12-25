@@ -418,7 +418,9 @@ object OcrLayout {
         if (!overlapAcross(a, b)) return false
         val gap = maxOf(a.top, b.top) - minOf(a.bottom, b.bottom)
         val sameAxis = kotlin.math.abs((a.left + a.right) - (b.left + b.right)) <= size * SAME_AXIS * 2
-        return gap < maxOf(size * if (sameAxis) AXIS_GAP_RATIO else VERTICAL_GAP_RATIO, usualGap * 2f + size * 0.3f)
+        // Of two lines alone their own gap is the usual one, however far apart they stand: "SORRY." and "I-"
+        val usual = minOf(usualGap * 2f + size * 0.3f, size * MOST_USUAL_GAP)
+        return gap < maxOf(size * if (sameAxis) AXIS_GAP_RATIO else VERTICAL_GAP_RATIO, usual)
     }
 
     private fun overlapAcross(a: TextBox, b: TextBox) =
@@ -662,6 +664,7 @@ object OcrLayout {
         ink: PageInk = PageInk.NONE,
         isStrip: Boolean = false,
         sounds: SoundWords = SoundWords(),
+        isWord: ((String) -> Boolean)? = null,
         isFramed: (TextBox) -> Boolean = { false },
     ): SelectionLayout {
         val deduped = dedupeIndices(lines)
@@ -684,8 +687,14 @@ object OcrLayout {
             val spoken = bubble?.second == false
             val isOutside = ink.bubble(block.members.first()) == null
             skipReason(TextItem(block.text, block.box), selection)
-                ?: "a site's address".takeIf { !spoken && OcrText.holdsSiteAddress(block.text) }
+                ?: "a site's address".takeIf {
+                    OcrText.isSiteAddress(block.text) || (!spoken && OcrText.holdsSiteAddress(block.text))
+                }
                 ?: "a group's mark".takeIf { !spoken && OcrText.isGroupMark(block.text) }
+                ?: "no English".takeIf {
+                    isOutside && isWord != null && language == TranslationSourceLanguage.ENGLISH &&
+                        OcrText.isNoEnglish(block.text, isWord)
+                }
                 ?: INK_OF_THE_DRAWING.takeIf { isOutside && block.members.all { lines[it].isDoubtful } }
                 ?: SOUND_ON_THE_DRAWING.takeIf {
                     isOutside && (sounds.areAll(block.text) || (isStrip && isLoneWord(block, lines))) &&
@@ -775,6 +784,7 @@ object OcrLayout {
     private const val COLUMN_OVERLAP = 0.35f
     private const val SAME_AXIS = 0.6f
     private const val AXIS_GAP_RATIO = 2.2f
+    private const val MOST_USUAL_GAP = 3f
 
     // How far a column's rows are off the axis of its own row, and off that of a row that is not its own
     private const val OWN_ROW_AXIS = 0.35f

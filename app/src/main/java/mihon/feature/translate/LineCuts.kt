@@ -57,20 +57,24 @@ internal object LineCuts {
         val corners = line.corners ?: return null
         if (line.words.size < 2) return null
         val size = hypot(corners[6] - corners[0], corners[7] - corners[1])
-        val begin = (corners[1] + corners[7]) / 2
-        val end = (corners[3] + corners[5]) / 2
-        if (abs(begin - end) < BETWEEN_ROWS * size || line.box.width < MIN_CROSSING * size) return null
-
         fun middle(box: TextBox) = (box.top + box.bottom) / 2f
         val rows = lines.filter { other ->
             other !== line && other.isLevel() && other.box.height > 0.5 * size && other.box.height < 1.5 * size &&
                 other.box.left < line.box.right + size && other.box.right > line.box.left - size
         }.map { it.box }
-        fun rowAt(height: Float, notAt: Float) = rows.firstOrNull {
-            abs(middle(it) - height) < IN_ROW * size && abs(middle(it) - notAt) > BETWEEN_ROWS * size
+
+        // The rows that something from height begin to height end begins and ends in
+        fun rowsAt(begin: Float, end: Float): Pair<TextBox, TextBox>? {
+            if (abs(begin - end) < BETWEEN_ROWS * size || line.box.width < MIN_CROSSING * size) return null
+            fun rowAt(height: Float, notAt: Float) = rows.firstOrNull {
+                abs(middle(it) - height) < IN_ROW * size && abs(middle(it) - notAt) > BETWEEN_ROWS * size
+            }
+            return (rowAt(begin, notAt = end) ?: return null) to (rowAt(end, notAt = begin) ?: return null)
         }
-        val first = rowAt(begin, notAt = end) ?: return null
-        val last = rowAt(end, notAt = begin) ?: return null
+        // A line that leans much begins above the row its first word stands in
+        val (first, last) = rowsAt((corners[1] + corners[7]) / 2, (corners[3] + corners[5]) / 2)
+            ?: rowsAt(middle(line.words.first().box), middle(line.words.last().box))
+            ?: return null
 
         val (ofFirst, ofLast) = line.words.partition {
             abs(middle(it.box) - middle(first)) < abs(middle(it.box) - middle(last))

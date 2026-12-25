@@ -218,6 +218,15 @@ class LineCutsTest {
         sorted.map { it.mlKit } shouldBe listOf("I GOT", "IN", "THE", "PRINCE,")
         sorted[1].box shouldBe TextBox(105, 50, 135, 70)
         sorted[2].box shouldBe TextBox(142, 75, 180, 95)
+        // One that leans a lot begins well above its row, but its first word does not
+        val steep = FoundLine(
+            TextBox(20, 39, 206, 89),
+            listOf(24f, 39f, 206f, 68f, 202f, 89f, 20f, 60f),
+            "KNOWS 'T",
+            listOf(FoundWord("KNOWS", TextBox(20, 39, 97, 71)), FoundWord("'T", TextBox(169, 63, 206, 89))),
+        )
+        val rows = listOf(level("TOO, IF", 129, 50, 204), level("NOT IT WOULD", 24, 72, 165))
+        LineCuts.uncrossed(rows + steep).map { it.mlKit } shouldBe listOf("TOO, IF", "NOT IT WOULD", "KNOWS", "'T")
         // Lettering that leans by itself has no level row at both its ends
         LineCuts.uncrossed(listOf(upper, across)).map { it.mlKit } shouldBe listOf("I GOT", "IN THE")
         val leaning = FoundLine(lower.box, listOf(185f, 75f, 275f, 105f, 269f, 125f, 179f, 95f), "PRINCE,")

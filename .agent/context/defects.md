@@ -47,7 +47,6 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 
 | Since | Who | Task | Files |
 |---|---|---|---|
-| 2026-12-25 | MangaLens side session (5cb5b685) | The reviewers' last findings, then touches on translated blocks (DEF-20, DEF-45), then 60 more pages looked at | `mihon/feature/translate/` and its tests; `ReaderPageImageView.kt`, `PagerViewer.kt`, `WebtoonViewer.kt`; the docs of the feature |
 
 ## Known defects
 
@@ -874,6 +873,30 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   (*cko18* p14, as DEF-43); the heaviest shout of a page is not bold, for its bubbles are too few to compare with (*uja13* p7).
   "Добре!" in a bubble 13 pixels wider than it is smaller than the original (*t1201* p0): broken as "до-бре" it would be larger,
   but on 979 bubbles that rule mends next to nothing.
+- **Status:** open for what is left.
+
+### DEF-51 — What 60 more pages showed (2026-12-25)
+
+- **What:** 20 manga pages, 30 screens of Korean strips and pages and 10 of Chinese ones, of titles nothing was tuned on, looked
+  at on the MI 9 beside their originals (`7d7932e6c` and `a0a9c5a64`). 23 of 60 had something to mend; of the first 60 pages it
+  was 44. By kind: `processes/verify.md`, "How good it is, by kind".
+- **Mended the same day, awaiting owner review:** drawn sounds and moods translated (*nja00* p9 and p14, *nja06* p10, *nja08* p12,
+  *nja10* p3, *mko17* p7, *nzh21* p12, *nzh22* p5); two texts in one (*nja10* p3); a letter beside its box (*nja07* p13); a bubble cut in two
+  that lost letters, and a text past the page's edge (*nzh17* p7); an invented script (*mko02* p13); "7OOK" (*mko23* p5); a site's
+  address in a frame (*nzh20* p5, on the PC). The rules are in `decisions.md`, each with its date.
+- **Left, each seen once in some 1,070 pages, no safe rule:** "...WAIT." and "SOMETHING" of two bubbles side by side in one line, ML Kit
+  having put a "|" inside a word (*nja04* p7); a leaning text whose "this" lies in a false bubble and falls out (*nja09* p10);
+  "PRODUCT..." parted from the rest of its bubble's text, and white dots left by a dark box (*nja01* p17); a leaning hand-written line
+  on a neck, small and moved, with a white patch (*nja02* p11); "KURURU!" in a small box, its large spiky bubble not found
+  (*mko27* p6); "I'll help you." on a plain sky, moved aside where it can be
+  larger than the tiny original, and too far (*mko08* p39); "CHEW" on a hand taken for a
+  bubble (*nja08* p12); "Kyaha~" left in English (*mko26* p10); "Music Artist | Levi" one text in one of two shots (*mko23* p5).
+- **Left: a strip's result depends on where it is scrolled to.** Two pixels further "О, пані Чу." is 20.7 sp and not 24.5 (*nzh22* p5),
+  and five pixels further two bubbles at the screen's top are not found (*mko17* p7): the lines' boxes come out otherwise. At the same
+  place the result is the same, before and after this change.
+- **Left, the look:** words broken in a narrow bubble, "Мага-зин-тримай!" (*nja14* p15); "ти СВОЛОТА!" with the original's odd
+  capitals (*nja06* p10); a small answer beside a large original (*nja15* p6); boxes on smooth ground and in see-through bubbles (*nja03* p24, *nja09* p13,
+  *nja15* p3, *nzh23* p5: DEF-47).
 - **Status:** open for what is left.
 
 ### DEF-50 — Marks and cries on the art are translated (2026-12-25)

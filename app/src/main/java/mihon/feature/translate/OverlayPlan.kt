@@ -107,6 +107,7 @@ class PlannedBlock(
     private val letters: TextBox? = null,
     private val scale: Float = 1f,
     isAnchored: Boolean = false,
+    private val page: TextBox? = null,
 ) {
 
     /** Block [index]'s [border], kept [distance] away from. */
@@ -162,6 +163,13 @@ class PlannedBlock(
     private val free: BooleanArray by lazy {
         val free = BooleanArray(width * height)
         paintBorder(free)
+        // The box of a leaning text at the page's edge reaches over it, and there nothing is seen
+        if (page != null && frame.angle != 0f) {
+            for (index in free.indices) {
+                val (x, y) = frame.toPage(index % width + 0.5f, index / width + 0.5f)
+                if (x < page.left || x > page.right || y < page.top || y > page.bottom) free[index] = false
+            }
+        }
         for (cut in cutBy) {
             val room = ceil(cut.distance).toInt()
             val wide = width + 2 * room
@@ -193,8 +201,12 @@ class PlannedBlock(
 class OverlayPlan(val blocks: List<PlannedBlock>, val order: List<Int>) {
 
     companion object {
-        /** For [places] on a page drawn [scale] times its own size, which all of the plan is in. */
-        fun of(places: List<BlockPlace>, scale: Float): OverlayPlan {
+        /**
+         * For [places] on a page drawn [scale] times its own size, which all of the plan is in. [page]: its bounds in
+         * its own pixels, when they are known.
+         */
+        fun of(places: List<BlockPlace>, scale: Float, page: TextBox? = null): OverlayPlan {
+            val bounds = page?.map { (it * scale).roundToInt() }
             val frames = places.map { frameOf(it, scale) }
             val shapes = places.indices.filter { places[it].outline != null }
                 .sortedByDescending { Masks.areaOf(frames[it].border) }
@@ -216,7 +228,7 @@ class OverlayPlan(val blocks: List<PlannedBlock>, val order: List<Int>) {
                         .takeIf { reach(frame.border, border, it.distance) }
                 }
                 val place = places[index]
-                PlannedBlock(frame, inBubble, cutBy, place.drawings, place.text, scale, place.isAnchored)
+                PlannedBlock(frame, inBubble, cutBy, place.drawings, place.text, scale, place.isAnchored, bounds)
             }
             return OverlayPlan(blocks, order)
         }

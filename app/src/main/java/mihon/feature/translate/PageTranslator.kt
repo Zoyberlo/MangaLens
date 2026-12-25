@@ -295,6 +295,7 @@ class PageTranslator(
             isFramed = { box ->
                 (seen != null && SoundFrame.isRound(box, seen.luma)).also { if (it) framed += box }
             },
+            isWord = lexicon.check,
         )
         val keptClusters = layout.kept
 

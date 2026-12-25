@@ -53,7 +53,7 @@ internal object EndLetters {
     }
 
     /** As tall as a letter of [line], on its foot, and with a letter's ink. */
-    private fun isLetterOf(line: TextBox, piece: TextBox, count: Int): Boolean {
+    fun isLetterOf(line: TextBox, piece: TextBox, count: Int): Boolean {
         val size = line.height
         return piece.height >= SHORTEST * size && piece.height <= TALLEST * size && piece.width <= WIDEST * size &&
             abs(piece.bottom - line.bottom) <= OFF_FOOT * size && piece.top >= line.top - OFF_FOOT * size &&

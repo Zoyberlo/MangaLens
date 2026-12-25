@@ -13,6 +13,7 @@ boil	бульк
 boing	боїнь
 bonk	бум
 boom	бум
+boop	тиць
 brush	шурх
 burn	пече
 bzzt	бззт
@@ -30,6 +31,7 @@ clash	брязь
 clatter	торох
 clench	стиск
 click	клац
+cling	дзень
 clink	дзинь
 clonk	бух
 clunk	грюк
@@ -64,6 +66,7 @@ flash	спалах
 flick	клац
 flinch	здриг
 flip	перекид
+floaty	пливе
 flop	хляп
 flutter	тріпоче
 freeze	завмер
@@ -82,6 +85,9 @@ glint	блиск
 glom	хап
 glomp	хап
 glow	сяйво
+glub	буль
+glug	буль
+gnash	скрегіт
 gnaw	гриз
 grab	хап
 grin	шкіриться
@@ -166,6 +172,7 @@ scratch	шкряб
 scribble	шкряб
 scuttle	дріботить
 shake	трусить
+shatter	дзеньк
 shh	тсс
 shift	зсув
 shine	сяйво
@@ -227,6 +234,7 @@ stroll	прогулюється
 strut	крокує
 sway	хитається
 swing	змах
+swip	хвись
 swipe	змах
 swirl	вихор
 swish	свист

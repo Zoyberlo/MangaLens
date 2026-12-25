@@ -27,6 +27,12 @@ class TextSlipsTest {
     }
 
     @Test
+    fun `an O in a number is a nought`() {
+        all("OVER 7OOK FOLLOWERS" to "OVER 700K FOLLOWERS", "OUT OF 70OK, JUST" to "OUT OF 700K, JUST", "3O%" to "30%")
+        unchanged("H2O", "R2O", "80TH", "OOOH", "4 O'CLOCK")
+    }
+
+    @Test
     fun `a comma by itself is a speck, unless ML Kit has it too`() {
         all(
             "GOING , TO GO" to "GOING TO GO",

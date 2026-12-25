@@ -410,12 +410,12 @@ the search to 179 pages of other titles (outside git).
   a fifth of a line (`TranslatedBlock.margin`), opaque, with a thin border. White,
   or where the original is light lettering on a dark ground that ground's colour,
   with white text (`BoxGround`). It takes in the whole of a first or last
-  letter that the recognizer's box cuts (`CutLetters`). Otherwise it never widens, grows or moves further (the owner's rule, 2026-12-21: the
+  letter that the recognizer's box cuts or leaves out (`CutLetters`). Otherwise it never widens, grows or moves further (the owner's rule, 2026-12-21: the
   picture comes first).
 - **A leaning text gets a leaning box** (`OcrLayout.turnedBox`,
   `TranslatedBlock.turned`): along its lines when they lean 5° to 80°, and 90°
   counter-clockwise for a column lettered on its side. Touches are turned back
-  the same way (`BlockFrame.toFrame`).
+  the same way (`BlockFrame.toFrame`). Where it reaches over the page's edge its text doesn't.
 - **What is over what** (`OverlayPlan`): bubble shapes over boxes; a box with a
   tenth or more of its text inside a shape over that shape. A block's text keeps
   out of everything drawn over it, so no block hides another's text.
@@ -707,7 +707,8 @@ Where ML Kit finds no line at all, the detector's are read all the same.
 A block outside bubbles that no reader is sure of is dropped later, in
 `OcrLayout.layOut`, as "ink of the drawing"; and so are sounds and cries lettered over the art
 (`SoundWords`; `decisions.md`, "Sounds drawn over the art stay"), unless a small bubble of their
-own is round them, and those in a shape that is none (`SoundFrame`). A selection of nothing else says there is no text.
+own is round them, and those in a shape that is none (`SoundFrame`). So are a site's address, framed or not, a group's
+mark, and a long text with hardly an English word in it. A selection of nothing else says there is no text.
 
 The log gives the count and the time of each part: `Read 45 lines, 13 of them
 twice, in 2742 ms (crops 1, first reader 1514, second 992, vote 6, ink 47, its

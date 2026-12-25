@@ -67,6 +67,19 @@ system `java` is 17, see [`context/pitfalls.md`](../context/pitfalls.md)):
   and `fit/`, outside git. With them `BubbleSearchPagesTest` compares shapes and
   blocks on 179 pages, `LineCutsTest` the cuts on 202, and `TextFitPagesTest` the
   text sizes of 979 bubbles and 212 boxes; without them they skip.
+- **How good it is, by kind** (2026-12-25, before what these pages led to), to compare a later look with: the
+  PC with `7d7932e6c`, the phone with `a0a9c5a64`. Pages nothing had been tuned on, each looked at beside its original.
+
+  | | Manga | Manhwa | Manhua |
+  |---|---|---|---|
+  | 120 texts of each on the PC: wrong letters | 0 | 1 | 3 |
+  | the same: a wrong mark or capital | 9 | 4 | 6 |
+  | Screens on the MI 9 with something to mend: pages | 13 of 20 | 1 of 3 | 0 of 3 |
+  | the same: long strips | none taken | 5 of 27 | 4 of 7 |
+
+  On 100 random pieces of art no speech was missed. What is found on such pages, and what is left of it, is in
+  [`context/defects.md`](../context/defects.md), DEF-47 to DEF-51. A box on smooth
+  ground or in a see-through bubble counts as something to mend, a small one on drawn art doesn't.
 - **The overlay's text.** Changed `TextFitter`, `OverlayPlan` or what they draw?
   Translate the set's pages on a debug build and read the log's `Text fit:` line of
   each: every block as `ratio|sp|flags|text`, the ratio being its capitals against

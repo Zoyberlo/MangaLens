@@ -850,9 +850,14 @@ The word panel and the saved spots keep the app's font.
 bubble that is nothing but sounds or cries is left as it is drawn
 (`OcrLayout.SOUND_ON_THE_DRAWING`), and counts as part of the drawing for the blocks beside it.
 On 847 pages 323 texts that had a box have none now.
-- **What a sound is** (`SoundWords`): at most two different words, each in `sound_words.txt` (287
-  words of six page sets and 11 of two more), with "-ing", "-ed" or "-s" or drawn out as well;
+- **What a sound is** (`SoundWords`): at most two different words, each in `sound_words.txt` (351
+  words of ten page sets), with "-ing", "-ed" or "-s" or drawn out as well;
   or a cry, "WAAAH", "KYA", "EEEEK", "SHHHH"; or laughter, "HA, HA, HA!". An end mark says nothing.
+- **What somebody does or feels is a sound only without an end mark** (2026-12-25): "SHY", "JERK", "GLOOM...",
+  "puts on~". These words have a `*` in `sound_words.txt`, for they are said as well: "JERK!", "RUN!" and "MOVE."
+  are translated. Dots and a tilde are no end mark. A word like "extremely" may stand before one, and "up", "on" or
+  "away" after one in "-s" or "-ing" only: "SNEAKS AWAY", but "STEP BACK" may be an order. On 1,071 pages this and
+  eight more plain sounds leave some 50 drawn words alone, and by eye no speech.
 - **What is said is translated wherever it stands:** "HEY!", "Phew", "AH!", "HMMM...", and drawn
   out too, "NOOOO!", "Heeeey". So **don't** take every word with a letter three times. A
   translator's note, "SFX: DASH", is plain print and is translated.
@@ -893,6 +898,8 @@ is fitted. Of 212 boxes on the 179 pages seven reach into a shape: six by 13% to
 it (the "Reply" button in a window on *World God* p06); two halves of one bubble
 share less and don't cut each other. A box cut by a shape also keeps 6 page
 pixels off it, the bubble's drawn outline.
+**A leaning text's box may reach over the page's edge** (2026-12-25): its text keeps to the part on the page
+(`PlannedBlock`, `page`). "Жорстокі люди" on *nzh17* p7 ran out of the picture. A level box doesn't get there.
 **Don't:** draw boxes over shapes in general: half of *World God* p25's "Отже,
 сьогодні четвер." was covered that way.
 
@@ -967,6 +974,10 @@ black strips, and further off is the white page.
   of "I SHOULD". The reader has them, for a line is cut out with room, and they stayed beside the answer. On plain
   ground: a piece as tall as a letter, on the line's foot, up to 0.75 of a line away, two at the most, with nothing
   drawn over or under it and no outline between. Of 26 such on 847 pages 16 go, and no drawing.
+- **The same beside a box on art** (2026-12-25, `CutLetters` with the rule of `EndLetters`): the "O" of "OR GET LOST"
+  stood beside its box, which now widens to take it in. A letter the line's end only touches, under 15% of it, counts
+  when it has a letter's height, foot and ink (`EndLetters.isLetterOf`): between the two rules that "O" fell through on
+  the phone, whose box for the line was a little taller than the PC's. 8 of 565 boxes, six rightly and two by a speck.
 - **Letters outside the shape found for their bubble** (2026-12-25, `UnevenGround.outsideOf`): one that touches the
   drawn outline cuts itself off, and a shape may end before its text does. Each is painted out in what is round it.
   Nothing that goes on past the line's room: that is the outline, or art. By eye on all 60 places it changes.
@@ -1264,7 +1275,18 @@ askew.
 - **A line that leans across two rows is parted** (2026-12-23, `LineCuts.uncrossed`): on
   one page ML Kit made one of the end of a row and the start of the next, and it read "THE
   CROWLVED WITH". Its words go to the rows they stand in, when a level line stands in the
-  row it begins in and another in that where it ends. It acts on one line of 382 pages.
+  row it begins in and another in that where it ends. It acts on one line of 382 pages. Where the line's ends stand
+  in no row its first and last words are asked (2026-12-25): one that leans much begins above the row of its first
+  word (*nzh17* p7, a bubble that was two blocks and had lost letters). The ends come first: the other way round
+  *cja01* p10 is mixed up.
+- **Two lines alone in one shape stand no more than three lines apart** (2026-12-25, `MOST_USUAL_GAP`): of only two
+  their own gap is the usual one, whatever it is, and "SORRY." and "I—" of two bubbles found as one were one text. It
+  parts six texts on 1,071 pages, all rightly.
+- **A site's address alone stays, in a frame too** (2026-12-25, `OcrText.isSiteAddress`): a thin frame round one is a
+  bubble to the search. With words round it, "GO TO …", in a bubble, it is speech.
+- **A long text without English stays** (2026-12-25, `OcrText.isNoEnglish`): outside bubbles, six words at least and at
+  most 15% of them in the word list. A letter in an invented script (*mko02* p13) got a large box of nonsense over the
+  hand that holds it. Names are shorter. Without the list the rule is off, or every long text would be left out.
 - **A scrap inside the whole line's box is that line** (`OcrLayout.isSameLine`), from three
   letters on: a band's edge left "STU" beside "STUFF LIKE THIS.".
 - **Two dots are three** (`OcrText.mended`, on a block's text): the
@@ -1283,7 +1305,8 @@ askew.
 - **Digits among letters are letters when a common word comes of it**: "S0", "1S", "W0RD", and
   "0O0HH" whatever it is. **Not a number with its unit, nor a word with its number**
   (`TextSlips.isNumbered`): without that "80TH" was "BOTH", "4AM" "YAM", "PART5" "PARTS", "R18" "RIB",
-  on no page we have. "15" alone on its line is asked of the second reader, and is "IS" when that
+  on no page we have. **An O in a number is a nought** (2026-12-25): "7OOK" followers became "70 тисяч".
+  "15" alone on its line is asked of the second reader, and is "IS" when that
   one is 95% sure.
 - **Rows read more go through `TextSlips` too** (2026-12-23), as every line does: "1-I'LL" had
   stayed. "SEX:" and "SEXEDASH" are a translator's "SFX:", and a dot after a word no sentence ends

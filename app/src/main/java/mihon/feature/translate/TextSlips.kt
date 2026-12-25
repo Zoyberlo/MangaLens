@@ -46,6 +46,8 @@ internal object TextSlips {
     private fun withOwnLetters(word: String, before: String?, mlKit: String, costs: WordCosts): String {
         val lettered = withoutDigits(word, costs)
         return when {
+            // "7OOK" followers
+            NUMBER_WITH_O.matches(word) -> word.replace('O', '0').replace('o', '0')
             lettered != word && costs.of(lettered) == 0.0 -> lettered
             // "0O0HH" and "S00000"
             word.none { it in '1'..'9' } && (('O' in word && '0' in word) || DRAWN_NOUGHTS.containsMatchIn(word)) ->
@@ -116,6 +118,7 @@ internal object TextSlips {
     private val QUOTE_END = Regex("""(\p{L}[.,!?…]{1,3}["”])(?=\p{L}{2})""")
     private val DRAWN_NOUGHTS = Regex("""\p{Lu}0{2,}""")
     private val LETTERS_AND_DIGITS = Regex("""[\p{L}\p{N}]+""")
+    private val NUMBER_WITH_O = Regex("""\W*[1-9]\d*[Oo][\dOo]*[Kk%]?\W*""")
     private val NUMBER_WITH_UNIT = Regex("""[1-9]\d+\p{L}+|[1-9](?i:am|pm|st|nd|rd|th|d|k|x)""")
     private val WORD_WITH_NUMBER = Regex("""(\p{L}+)(\d*[1-9]\d*)""")
     private val COUNTED = setOf("ch", "ep", "lv", "lvl", "vol", "pt", "ps", "no")

@@ -55,6 +55,18 @@ class BlockWriterTest {
     }
 
     @Test
+    fun `a leaning text at the page's edge stays on the page`() {
+        val turned = TurnedBox(350f, 100f, width = 120f, height = 20f, angle = 10f, ends = 10f, sides = 5f)
+        fun written(page: TextBox?) = OverlayPlan.of(
+            listOf(BlockPlace(TextBox(290, 80, 410, 120), 0, turned = turned)),
+            scale = 1f,
+            page = page,
+        ).blocks.single().let { writer.write("ЖОРСТОКІ ЛЮДИ, ЩО Й КАЗАТИ!", it, lettering = 14) }
+        written(page = null).corners().maxOf { (x, _) -> x } shouldBeGreaterThan 400f
+        written(TextBox(0, 0, 400, 300)).corners().forEach { (x, _) -> x shouldBeLessThan 401f }
+    }
+
+    @Test
     fun `without room beside a drawing the text goes where the original's letters were, no further`() {
         // A grid seen through the bubble
         val grid = mask(TextBox(0, 0, 200, 100)) { x, y -> x % 40 == 0 || y % 40 == 0 }

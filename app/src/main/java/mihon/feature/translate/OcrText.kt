@@ -196,6 +196,18 @@ object OcrText {
     fun holdsSiteAddress(text: String): Boolean =
         SITE_ADDRESS.containsMatchIn(text) || SITE_OF_WORDS.matches(text.trim())
 
+    /** Whether [text] is a site's address and nothing else: nobody says that, whatever frame is round it. */
+    fun isSiteAddress(text: String): Boolean = SITE_ALONE.matches(text.trim()) && holdsSiteAddress(text)
+
+    /**
+     * Whether [text] is long and hardly one of its words is English, by [isWord]: a letter in an invented script, a
+     * title in Japanese with Latin letters. A name or a cry is shorter.
+     */
+    fun isNoEnglish(text: String, isWord: (String) -> Boolean): Boolean {
+        val words = LONGER_WORD.findAll(text).map { it.value.lowercase() }.toList()
+        return words.size >= MANY_WORDS && words.count(isWord) <= words.size * HARDLY_ANY
+    }
+
     /** Whether [text] is but the name of a group of scanlators: "ZERO SCANS". */
     fun isGroupMark(text: String): Boolean = GROUP_MARK.matches(text.trim())
 
@@ -416,6 +428,10 @@ object OcrText {
     /** With an ending that is a word too: only a long name by itself, for a full stop may lack its space. */
     private val SITE_OF_WORDS =
         Regex("""(?i)(?:\S+\s+)?[\w-]{8,}\.(?:today|me|to|in|live|top|fun|vip|link|wiki)\W*""")
+    private val SITE_ALONE = Regex("""(?:https?:/+)?[\w-]+(?:\.[\w-]+)+/?""")
+    private val LONGER_WORD = Regex("""\p{L}[\p{L}'’]{2,}""")
+    private const val MANY_WORDS = 6
+    private const val HARDLY_ANY = 0.15
     private val GROUP_MARK = Regex(
         """(?i)(?!(?:the|a|my|your|his|her|our|their|more|no|these|those|brain|body)\b)\W*""" +
             """(?:[\w'’-]+\s+){0,2}[\w'’-]*(?:scans|scanlations?|scanlators?)\W*""",

@@ -3,12 +3,15 @@ package mihon.feature.translate
 /**
  * Tells a sound or a cry lettered over the drawing from something said. [list]:
  * what comics letter as sounds, in lower case (`assets/sound_words.txt`), read when
- * it is first needed. What is done with them is in `OcrLayout.layOut` and
+ * it is first needed. Those with a [STATE] mark are what somebody does or feels, "SHY", "reach":
+ * they are said as well, and with an end mark they are, "JERK!". What is done with them is in `OcrLayout.layOut` and
  * `RowSearch`. Pure; covered by `SoundWordsTest`.
  */
 class SoundWords(list: () -> Set<String> = { emptySet() }) {
 
-    private val words by lazy(list)
+    private val listed by lazy(list)
+    private val words by lazy { listed.filterNot { it.endsWith(STATE) }.toSet() }
+    private val states by lazy { listed.filter { it.endsWith(STATE) }.map { it.removeSuffix(STATE) }.toSet() }
 
     /**
      * Whether [text] is nothing but sounds: "CLICK", "WHEEZE!", "CLICK CLACK", "HA, HA, HA!",
@@ -18,8 +21,19 @@ class SoundWords(list: () -> Set<String> = { emptySet() }) {
         val said = text.lowercase().split(' ', ':').map(::lettersOf).filter { it.isNotEmpty() }
         if (said.isEmpty() || said.any { word -> word.any(Char::isDigit) }) return false
         // One "HA" of many; with a mark, "HA!", it is said
-        if (said.all(HA::matches) && END_MARKS.none(text::contains)) return true
-        return isLaughter(text) || (said.distinct().size <= MAX_WORDS && said.all(::isSound))
+        val hasEnd = SAID_MARK.containsMatchIn(text)
+        if (said.all(HA::matches) && !hasEnd) return true
+        if (isLaughter(text)) return true
+        return said.distinct().size <= MAX_WORDS && (said.all(::isSound) || (!hasEnd && areStates(said)))
+    }
+
+    /** "SHY", "puts on", "EXTREMELY CONFUSED". A bare verb before "up" or "away" may be an order, "STEP BACK". */
+    private fun areStates(said: List<String>): Boolean {
+        fun isAct(word: String) = isSound(word) || word in states || formsOf(word).any(states::contains)
+        return said.any(::isAct) && said.withIndex().all { (index, word) ->
+            isAct(word) || (index == 0 && said.size > 1 && word.length > 4 && word.endsWith("ly")) ||
+                (index > 0 && word in WHERE && said[index - 1].let { it.endsWith("s") || it.endsWith("ing") })
+        }
     }
 
     /** Whether [text] is but laughter, "HEH- HEH- HEH": somebody says that, a thing doesn't. */
@@ -106,7 +120,13 @@ class SoundWords(list: () -> Set<String> = { emptySet() }) {
         /** "GURRRR", "ERKKKK". Not every letter: "YESSSS", "NOOOO" and "STOPPPP" are said. */
         private val GROWL = Regex("""\p{L}{0,3}?([krgz])\1{3,}h*""")
         private val HA = Regex("hah?|heh")
-        private const val END_MARKS = "!?,."
+
+        /** Marks the words of the list that are states. */
+        private const val STATE = "*"
+        private val WHERE = setOf("up", "down", "on", "off", "in", "out", "away", "back", "over")
+
+        /** Dots and a tilde are drawn as well: "GLOOM...", "Humid~". */
+        private val SAID_MARK = Regex("""[!?,]|(?<!\.)\.(?!\.)""")
         private val LAUGHTER = Regex("(ga|gya|ba|bwa|mwa|wa|nya|ue|[aeou])?(h[aeiou]+h?){2,}|te+he+|(fu|ku|mu){2,}")
     }
 }

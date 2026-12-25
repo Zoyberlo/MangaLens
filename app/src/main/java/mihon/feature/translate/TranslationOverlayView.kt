@@ -658,6 +658,7 @@ class TranslationOverlayView(context: Context) : View(context) {
                 )
             },
             scale = scale,
+            page = TextBox(0, 0, imageWidth, imageHeight),
         )
         val shown = layout.order.map { index ->
             val block = blocks[index]

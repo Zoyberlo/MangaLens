@@ -39,6 +39,17 @@ class SoundWordsTest {
     }
 
     @Test
+    fun `what somebody does or feels is drawn as a sound is, but for a mark that says it`() {
+        areSounds(
+            "SHY", "reach", "PALE", "Worry....", "Humid~", "EXCITED EXCITED", "NOISY NOISY", "Kneels", "GOOSE BUMPS",
+        )
+        areSounds("puts on~", "FLOATS UP", "PEEKS BACK", "EXTREMELY CONFUSED", "FALLS THUMP")
+        areSaid("JERK!", "RUN!", "Hide.", "Nervous?", "BLOCK, BLOCK")
+        // An order may lack its mark, and these say who or what
+        areSaid("PICK UP", "SIT UP", "RUN AWAY", "WAIT HERE", "EXTREMELY", "UP", "I REACH", "SO HAPPY")
+    }
+
+    @Test
     fun `a translator's note, a number and nothing at all are none`() {
         areSaid("SFX: DASH", "SFX:DSSSHH", "SFX, dash!", "BAM 2", "70000", "...", "")
     }
@@ -48,7 +59,8 @@ class SoundWordsTest {
         val names = java.io.File("src/main/assets/${SoundWords.UKRAINIAN_ASSET}").readLines()
             .associate { line -> line.split('\t').let { (word, name) -> word to name } }
         val list = java.io.File("src/main/assets/${SoundWords.ASSET}").readLines().toSet()
-        names.keys shouldBe list
+        // What somebody does or feels is translated in a bubble, as any word
+        names.keys shouldBe list.filterNot { it.endsWith("*") }.toSet()
         val all = SoundWords { list }
         all.named("Pant...", names) shouldBe "Хекає..."
         all.named("RATTLING, RATTLE!", names) shouldBe "ТОРОХ, ТОРОХ!"

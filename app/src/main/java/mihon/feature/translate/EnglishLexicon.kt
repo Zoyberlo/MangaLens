@@ -74,6 +74,9 @@ class EnglishLexicon(private val context: Context) {
     /** True when [word] is (probably) an English word; false is certain. */
     fun contains(word: String): Boolean = filter?.contains(word) == true
 
+    /** [contains], or null without the list: then no word at all would be English. */
+    val check: ((String) -> Boolean)? get() = filter?.let { it::contains }
+
     /** True when [word], in lower case, is an everyday one: no name, and no garble. */
     fun isCommon(word: String): Boolean = common?.contains(word) == true
 
