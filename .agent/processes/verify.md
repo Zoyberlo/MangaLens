@@ -107,6 +107,24 @@ check was green:
 So a green gate means "it compiles and the pure rules hold". Whether the reader
 still reads and translation still translates is section 3, on a device.
 
+## Times
+
+Take them from a build that is **not debuggable**: ART runs the Kotlin loops of a debuggable app
+without what it does for any other, and a step may look dear that is not. Keep this in a file
+outside the repository, and add `--init-script <file>` to `:app:assembleDebug`:
+
+```groovy
+gradle.lifecycle.beforeProject { p ->
+    p.plugins.withId('com.android.application') {
+        p.extensions.getByName('android').buildTypes.getByName('debug').debuggable = false
+    }
+}
+```
+
+It is still the `.dev` app with the debug key and the debug log; only `run-as` no longer works.
+**Never** put the flag into `build.gradle.kts`. The two builds are compared by turns, warm
+([`pitfalls.md`](../context/pitfalls.md) #13), and with the screen lit: with it off the phone slows its chips.
+
 ## 3. On a device
 
 **First, keep the phone awake and dim** for the whole batch of device work

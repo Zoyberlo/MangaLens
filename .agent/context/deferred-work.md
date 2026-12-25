@@ -252,16 +252,8 @@ from 62 titles the set doesn't have; pages, texts and scripts stay outside git.
      Japanese or Korean lettering. It takes 1.6 s a page on a PC, so it is not
      worth its time for now.
    - OpenOCRv2 still drops spaces ("BETHE", "BUTI") and misread "IS" as "I5".
-6. **Ukrainian hyphenation with soft hyphens.** Matters more since the owner's
-   rule of 2026-12-21: a box never grows past its text area, so a long word
-   now shrinks the whole block's text. Insert U+00AD with a Liang
-   hyphenator over `hyph-uk.pat.txt` from AOSP
-   `external/hyphenation-patterns/TeX/uk`: words over 5 letters, at least 2
-   letters on each side. The system's own `hyph-uk` is most likely missing on
-   API 26–28. Verify first:
-   - the licence: reported MIT in AOSP, while upstream ukrhyph on CTAN is LPPL;
-   - whether `StaticLayout` breaks at soft hyphens with hyphenation frequency
-     NONE (the two reports disagree).
+6. **Ukrainian hyphenation.** Done with the fitter of our own (`a2f0276b8`): `Hyphenation` in
+   `TextFitter.kt`, by simple rules instead of the patterns planned here.
 7. **Gemini translation on the user's own key** (the owner agreed the design
    and the place in the queue, 2026-12-21):
    - The Gemini key that already exists (`pref_gemini_api_key`, used today

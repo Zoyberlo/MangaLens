@@ -685,8 +685,9 @@ On 847 pages 323 texts that had a box have none now.
   the usual size: none of the 16 and 17 of the others, for sounds in bubbles are large and lean.
   Nor does closing gaps in the outline help: with one pixel three drawn ones come back, with two six.
 - **Not in the WebGPU reader:** it looks for no bubbles, so it can't tell the two apart.
-- **Not seen on a phone yet:** the test phone was locked. Shots to take: *wja04* p18 (six CLICKs, CRACK),
-  *wja09* p16 (WHEEZE!), *dja16* p14 (WAAA and STARE in bubbles).
+- **On the MI 9** (2026-12-25): *wja04* p18 keeps its six CLICKs, "Sway..." and CRACK, and the bubble CRACK
+  touches is whole again; *wja09* p16 keeps four WHEEZE!; *dja16* p14 keeps TREMBLE and BRUSH, and STARE,
+  "WAAA" and "AAAH" in their bubbles are translated.
 
 ## Nothing drawn hides another block's text
 
