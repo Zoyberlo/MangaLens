@@ -22,7 +22,16 @@ internal object BubbleParts {
             if (!inside[index]) return@IntArray -1
             val x = index % width + box.left
             val y = index / width + box.top
-            texts.indices.minBy { text -> texts[text].squaredDistance(x, y) }
+            var closest = 0
+            var least = Long.MAX_VALUE
+            for (text in texts.indices) {
+                val distance = texts[text].squaredDistance(x, y)
+                if (distance < least) {
+                    closest = text
+                    least = distance
+                }
+            }
+            closest
         }
         return texts.mapIndexed { text, at ->
             val mine = BooleanArray(nearest.size) { nearest[it] == text }
@@ -81,7 +90,7 @@ internal object BubbleGround {
      * [lines] in it, [colourAt] giving the page's pixels; null for white, or
      * when there is nothing to go by.
      */
-    fun of(shape: BubbleShape, lines: List<TextBox>, colourAt: (x: Int, y: Int) -> Int): Int? {
+    inline fun of(shape: BubbleShape, lines: List<TextBox>, colourAt: (x: Int, y: Int) -> Int): Int? {
         val box = shape.box
         val step = max(1, max(box.width, box.height) / SAMPLES)
         val width = box.width / step + 1

@@ -491,7 +491,13 @@ class PageTranslator(
             val ink = BubbleDetector.detect(pixels.luma, lines, reach::contains)
             val filled = System.nanoTime()
             val grounds = ink.bubbles.mapIndexed { index, bubble ->
-                BubbleGround.of(bubble, lines.filterIndexed { line, _ -> ink.bubble(line) == index }, pixels::colour)
+                // Read at once: asking the bitmap for each pixel takes longer than all the rest
+                val area = pixels.luma.clip(bubble.box) ?: return@mapIndexed null
+                val own = pixels.read(area)
+                BubbleGround.of(bubble, lines.filterIndexed { line, _ -> ink.bubble(line) == index }) { x, y ->
+                    val row = y.coerceIn(area.top, area.bottom - 1) - area.top
+                    own.pixels[row * own.width + x.coerceIn(area.left, area.right - 1) - area.left]
+                }
             }
             logcat(LogPriority.DEBUG) {
                 "Bubbles: ${ink.bubbles.size} for ${ink.bubbleOf.count { it != null }} of ${lines.size} lines " +

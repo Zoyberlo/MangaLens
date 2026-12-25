@@ -188,12 +188,17 @@ object BubbleDetector {
             if (fill.area > fill.textArea * MAX_AREA_RATIO) fill.leaked = true
         }
 
-        val solids = fillOfLine.filterNotNull().distinct().filter { !fills[it - 1].leaked }
-            .associateWith { solidOf(luma, labels, it, fills[it - 1]) }
-            .filter { (id, solid) ->
+        val whole = fillOfLine.filterNotNull().distinct().filter { !fills[it - 1].leaked }
+        val solids = whole.zip(
+            SideBySide.map(whole) { id ->
                 // A bubble encloses letters; a panel's background encloses art
+                solidOf(luma, labels, id, fills[id - 1]).also {
+                    fills[id - 1].artShare = artShare(luma, labels, id, it, nearText)
+                }
+            },
+        ).toMap()
+            .filter { (id, _) ->
                 val fill = fills[id - 1]
-                fill.artShare = artShare(luma, labels, id, solid, nearText)
                 debug?.invoke(
                     "    fill ${fillOfLine.indices.filter {
                         fillOfLine[it] == id
@@ -213,12 +218,17 @@ object BubbleDetector {
         }
         val bubbles = mutableListOf<BubbleShape>()
         val bubbleOf = arrayOfNulls<Int>(lines.size)
-        bubbleFill.indices.groupBy { bubbleFill[it] }.forEach { (id, held) ->
-            if (id == null) return@forEach
+        val linesOfFills = bubbleFill.indices.filter { bubbleFill[it] != null }.groupBy { bubbleFill[it]!! }.toList()
+        val shapesOfFills = SideBySide.map(linesOfFills) { (id, some) ->
             val solid = solids.getValue(id)
             val distance = distanceToOutline(solid.mask, solid.width, solid.height)
-            for (lobe in lobes(solid, distance, held, lines, luma)) {
-                val shape = shapeOf(lobe.mask, distance, solid, luma, lobe.lines.map(lines::get)) ?: continue
+            lobes(solid, distance, some, lines, luma).map { lobe ->
+                lobe to shapeOf(lobe.mask, distance, solid, luma, lobe.lines.map(lines::get))
+            }
+        }
+        for (some in shapesOfFills) {
+            for ((lobe, found) in some) {
+                val shape = found ?: continue
                 // Lettering is centred in its bubble; text off to one side lies on a panel's background
                 val text = lobe.lines.map(lines::get).reduce(TextBox::union)
                 val box = shape.box
@@ -364,14 +374,14 @@ object BubbleDetector {
                 }
             }
         }
-        val counts = HashMap<Int, Int>()
+        val counts = IntArray(fills.size + 1)
         for (y in box.top until box.bottom) {
-            for (x in box.left until box.right) {
-                val label = labels[(y - luma.top) * luma.width + (x - luma.left)]
-                if (label != 0) counts[label] = (counts[label] ?: 0) + 1
-            }
+            for (x in box.left until box.right) counts[labels[(y - luma.top) * luma.width + (x - luma.left)]]++
         }
-        val id = counts.maxByOrNull { it.value }?.key ?: return null
+        // Not 0, which is no fill
+        counts[0] = 0
+        val id = counts.indices.maxBy { counts[it] }
+        if (counts[id] == 0) return null
         // A background goes round its text (a tight bubble's inside may be a
         // little smaller than the recognizer's box); a fill beside it is a gap in the art
         val fill = fills[id - 1]

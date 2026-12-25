@@ -1040,6 +1040,10 @@ colours of 847 pages the same to the pixel before and after:
 - **What all wait for is made on all threads.** Every search for one ground needs the distances over the
   whole page; one thread made them while three waited. Now four do, a band of rows each
   (`Masks.distancesUpTo`): right as far as the largest ball reaches, which is all that is compared.
+- **A middle level is counted, not sorted** (2026-12-25): 256 counters. A box is marked in a mask row by row, not asked of
+  each pixel; the bitmap is read once for a bubble, not pixel by pixel (`BubbleGround.of` asked up to 44,000 times).
+- **What one block's window can't reach is left out before its pixels are gone over** (`PlainGround`): the other blocks further
+  off than its corners, the shapes that are nowhere near.
 - **The border of a region is counted once** for all twelve balls (`Reached.borderOf`): a pixel leaves it when
   the last of the four beside it is taken in, and that is known from the order they were.
 

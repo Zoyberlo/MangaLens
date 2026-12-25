@@ -73,10 +73,31 @@ class Pixels(val pixels: IntArray, val width: Int, val height: Int) {
      */
     fun resizedBilinear(toWidth: Int, toHeight: Int): Pixels {
         val resized = IntArray(toWidth * toHeight)
+        // Every row takes its pixels from the same columns
+        val lefts = IntArray(toWidth)
+        val rights = IntArray(toWidth)
+        val shares = FloatArray(toWidth)
+        for (x in 0 until toWidth) {
+            val fromX = (x + 0.5f) * width / toWidth - 0.5f
+            val left = floor(fromX).toInt()
+            lefts[x] = left.coerceIn(0, width - 1)
+            rights[x] = (left + 1).coerceIn(0, width - 1)
+            shares[x] = fromX - left
+        }
         for (y in 0 until toHeight) {
             val fromY = (y + 0.5f) * height / toHeight - 0.5f
+            val top = floor(fromY).toInt()
+            val upper = top.coerceIn(0, height - 1) * width
+            val lower = (top + 1).coerceIn(0, height - 1) * width
             for (x in 0 until toWidth) {
-                resized[y * toWidth + x] = between((x + 0.5f) * width / toWidth - 0.5f, fromY)
+                resized[y * toWidth + x] = mixed(
+                    pixels[upper + lefts[x]],
+                    pixels[upper + rights[x]],
+                    pixels[lower + lefts[x]],
+                    pixels[lower + rights[x]],
+                    shares[x],
+                    fromY - top,
+                )
             }
         }
         return Pixels(resized, toWidth, toHeight)
@@ -92,16 +113,19 @@ class Pixels(val pixels: IntArray, val width: Int, val height: Int) {
         val x1 = (left + 1).coerceIn(0, width - 1)
         val y0 = top.coerceIn(0, height - 1) * width
         val y1 = (top + 1).coerceIn(0, height - 1) * width
-        val a = pixels[y0 + x0]
-        val b = pixels[y0 + x1]
-        val c = pixels[y1 + x0]
-        val d = pixels[y1 + x1]
-        fun level(shift: Int): Int {
-            val upper = (a shr shift and 0xFF) * (1 - across) + (b shr shift and 0xFF) * across
-            val lower = (c shr shift and 0xFF) * (1 - across) + (d shr shift and 0xFF) * across
-            return (upper * (1 - down) + lower * down + 0.5f).toInt().coerceIn(0, 255)
-        }
-        return (level(16) shl 16) or (level(8) shl 8) or level(0)
+        return mixed(pixels[y0 + x0], pixels[y0 + x1], pixels[y1 + x0], pixels[y1 + x1], across, down)
+    }
+
+    /** Four pixels as one: [a] and [b] above, [c] and [d] below, the second of each by its share [across]. */
+    private fun mixed(a: Int, b: Int, c: Int, d: Int, across: Float, down: Float): Int =
+        (level(a shr 16, b shr 16, c shr 16, d shr 16, across, down) shl 16) or
+            (level(a shr 8, b shr 8, c shr 8, d shr 8, across, down) shl 8) or
+            level(a, b, c, d, across, down)
+
+    private fun level(a: Int, b: Int, c: Int, d: Int, across: Float, down: Float): Int {
+        val upper = (a and 0xFF) * (1 - across) + (b and 0xFF) * across
+        val lower = (c and 0xFF) * (1 - across) + (d and 0xFF) * across
+        return (upper * (1 - down) + lower * down + 0.5f).toInt().coerceIn(0, 255)
     }
 
     /**

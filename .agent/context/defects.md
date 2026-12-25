@@ -47,6 +47,7 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 
 | Since | Who | Task | Files |
 |---|---|---|---|
+| 2026-12-25 | MangaLens side session (5cb5b685) | Faster loops, the translator's answers tidied, Gemini, holders that find their page, the reviewers' list, then DEF-1's checklist | `mihon/feature/translate/` and its tests; `SettingsTranslationScreen.kt`, `SettingsRecognitionScreen.kt`, `strings_mangalens.xml`, `assets/`, `NOTICE` |
 
 ## Known defects
 

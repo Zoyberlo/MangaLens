@@ -276,44 +276,13 @@ class MissedInk(private val luma: Luma) {
         isGround: (Int) -> Boolean,
     ): List<TextBox> {
         val width = luma.width
-        val height = luma.height
-        val piece = IntArray(width * height)
-        val queue = IntArray(width * height)
+        val pieces = Masks.pieces(BooleanArray(width * luma.height) { isInk(luma.atIndex(it)) }, width, luma.height)
         val letters = mutableListOf<TextBox>()
-        var id = 0
-        for (start in piece.indices) {
-            if (piece[start] != 0 || !isInk(luma.atIndex(start))) continue
-            id++
-            var head = 0
-            var tail = 0
-            queue[tail++] = start
-            piece[start] = id
-            var left = width
-            var right = -1
-            var top = height
-            var bottom = -1
-            while (head < tail) {
-                val index = queue[head++]
-                val x = index % width
-                val y = index / width
-                if (x < left) left = x
-                if (x > right) right = x
-                if (y < top) top = y
-                if (y > bottom) bottom = y
-                for (ny in max(y - 1, 0)..min(y + 1, height - 1)) {
-                    for (nx in max(x - 1, 0)..min(x + 1, width - 1)) {
-                        val next = ny * width + nx
-                        if (piece[next] == 0 && isInk(luma.atIndex(next))) {
-                            piece[next] = id
-                            queue[tail++] = next
-                        }
-                    }
-                }
-            }
-            val box = TextBox(left, top, right + 1, bottom + 1)
+        for (id in pieces.boxes.indices) {
+            val box = pieces.boxes[id]
             val letterSized = box.height >= 0.3 * smallest && box.height <= 1.6 * largest &&
-                box.width <= 5 * largest && tail >= MIN_INK_PX
-            if (letterSized && hasEvenGround(piece, id, box, isGround)) {
+                box.width <= 5 * largest
+            if (letterSized && isMoreThanDust(pieces.of, id, box) && hasEvenGround(pieces.of, id, box, isGround)) {
                 letters += TextBox(
                     luma.left + box.left,
                     luma.top + box.top,
@@ -325,6 +294,16 @@ class MissedInk(private val luma: Luma) {
         return letters
     }
 
+    private fun isMoreThanDust(pieces: IntArray, id: Int, box: TextBox): Boolean {
+        var count = 0
+        for (y in box.top until box.bottom) {
+            for (index in y * luma.width + box.left until y * luma.width + box.right) {
+                if (pieces[index] == id && ++count >= MIN_INK_PX) return true
+            }
+        }
+        return false
+    }
+
     /** Whether over 80% of the pixels two away from the [id] piece, in region pixels [box], are its ground's. */
     private inline fun hasEvenGround(piece: IntArray, id: Int, box: TextBox, isGround: (Int) -> Boolean): Boolean {
         val width = luma.width
@@ -334,33 +313,30 @@ class MissedInk(private val luma: Luma) {
         val bottom = min(box.bottom + 2, luma.height)
         val columns = right - left
         val rows = bottom - top
-        // How far each pixel is from the piece, up to 3: first along its row, then across the rows
-        val near = ByteArray(columns * rows)
+        // Whether the piece is within two pixels along the row (1), and within one (2). Two rows more on either side
+        // have nothing, so that the second look needs no bounds
+        val near = ByteArray(columns * (rows + 4))
         for (y in 0 until rows) {
+            val row = (top + y) * width + left
+            // The five pixels about x, the last bit two to its right
+            var about = (if (piece[row] == id) 2 else 0) or (if (columns > 1 && piece[row + 1] == id) 1 else 0)
             for (x in 0 until columns) {
-                var closest = 3
-                for (step in -2..2) {
-                    val at = x + step
-                    if (at in 0 until columns && piece[(top + y) * width + left + at] == id) {
-                        closest = min(closest, if (step < 0) -step else step)
-                    }
-                }
-                near[y * columns + x] = closest.toByte()
+                about = about shl 1 and WITHIN_TWO or (if (x + 2 < columns && piece[row + x + 2] == id) 1 else 0)
+                near[(y + 2) * columns + x] =
+                    ((if (about != 0) 1 else 0) or (if (about and WITHIN_ONE != 0) 2 else 0)).toByte()
             }
         }
         var ring = 0
         var ground = 0
         for (y in 0 until rows) {
+            val row = (top + y) * width + left
             for (x in 0 until columns) {
-                var closest = 3
-                for (step in -2..2) {
-                    val at = y + step
-                    if (at !in 0 until rows) continue
-                    closest = min(closest, max(if (step < 0) -step else step, near[at * columns + x].toInt()))
-                }
-                if (closest != 2) continue
+                val at = (y + 2) * columns + x
+                val beside = near[at - columns].toInt() or near[at].toInt() or near[at + columns].toInt()
+                if (beside and 2 != 0) continue
+                if ((beside or near[at - 2 * columns].toInt() or near[at + 2 * columns].toInt()) and 1 == 0) continue
                 ring++
-                if (isGround(luma.atIndex((top + y) * width + left + x))) ground++
+                if (isGround(luma.atIndex(row + x))) ground++
             }
         }
         return ring > 0 && ground > 0.8 * ring
@@ -386,6 +362,11 @@ class MissedInk(private val luma: Luma) {
         const val MIDDLE_GREY = 110
 
         const val MIN_INK_PX = 6
+
+        // Of five pixels in a row, as bits
+        const val WITHIN_ONE = 0b01110
+        const val WITHIN_TWO = 0b11111
+
         const val SMALL_LINE_PX = 60
         const val WORD_REACH = 0.35
 

@@ -30,21 +30,34 @@ internal object CutLetters {
         val levels = read(area).pixels.let { pixels -> IntArray(pixels.size) { Luma.of(pixels[it]) } }
 
         var (left, _, right, _) = text
+        // Most lines of a block have the same ground, and with it the same ink
+        val known = HashMap<Pair<Int, Boolean>, List<TextBox>>()
         for (line in lines) {
-            val rows = max(line.top, area.top) until min(line.bottom, area.bottom)
-            val inLine = rows.flatMap { y ->
-                (max(line.left, area.left) until min(line.right, area.right)).map { x ->
-                    levels[(y - area.top) * width + x - area.left]
+            val counts = IntArray(256)
+            var count = 0
+            for (y in max(line.top, area.top) until min(line.bottom, area.bottom)) {
+                for (x in max(line.left, area.left) until min(line.right, area.right)) {
+                    counts[levels[(y - area.top) * width + x - area.left]]++
+                    count++
                 }
-            }.sorted()
-            if (inLine.isEmpty()) continue
-            // A line's box holds more ground than ink, and the ink is what differs the most
-            val ground = inLine[inLine.size / 2]
-            val isLight = inLine.count { it - ground >= CONTRAST } > inLine.count { ground - it >= CONTRAST }
-            val isInk = BooleanArray(levels.size) {
-                abs(levels[it] - ground) >= CONTRAST && (levels[it] > ground) == isLight
             }
-            for (piece in Masks.pieces(isInk, width, area.height).boxes) {
+            if (count == 0) continue
+            // A line's box holds more ground than ink, and the ink is what differs the most
+            var seen = 0
+            val ground = counts.indexOfFirst { level ->
+                seen += level
+                seen > count / 2
+            }
+            val lighter = (ground + CONTRAST until 256).sumOf { counts[it] }
+            val darker = (0..ground - CONTRAST).sumOf { counts[it] }
+            val isLight = lighter > darker
+            val pieces = known.getOrPut(ground to isLight) {
+                val isInk = BooleanArray(levels.size) {
+                    abs(levels[it] - ground) >= CONTRAST && (levels[it] > ground) == isLight
+                }
+                Masks.pieces(isInk, width, area.height).boxes
+            }
+            for (piece in pieces) {
                 val letter = with(piece) {
                     TextBox(this.left + area.left, top + area.top, this.right + area.left, bottom + area.top)
                 }

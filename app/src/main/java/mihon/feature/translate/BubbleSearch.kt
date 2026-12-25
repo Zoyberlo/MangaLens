@@ -233,13 +233,16 @@ internal object BubbleSearch {
             note { "    search $line: $why" }
             // The regions of a line as large in the same place are the same
             val last = cores.lastOrNull() ?: return null
-            val others = boxes.indices.filter { it != line && max(MIN_SIZE, sizes[it]) == size }
-                .groupBy { middleOf(boxes[it]) }
-            val reached = last.reached!!
-            for (i in 0 until last.count) {
-                val x = window.left + reached.at[i] % window.width
-                val y = window.top + reached.at[i] / window.width
-                others[y * width + x]?.let { search.hopeless += it }
+            val ranks = last.reached!!.ranks
+            for (other in boxes.indices) {
+                if (other == line || max(MIN_SIZE, sizes[other]) != size) continue
+                val middle = middleOf(boxes[other])
+                val x = middle % width
+                val y = middle / width
+                val isInWindow = x >= window.left && x < window.right && y >= window.top && y < window.bottom
+                if (isInWindow && ranks[(y - window.top) * window.width + x - window.left] in 1..last.count) {
+                    search.hopeless += other
+                }
             }
             return null
         }

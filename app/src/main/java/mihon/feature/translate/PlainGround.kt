@@ -70,13 +70,25 @@ internal object PlainGrounds {
         // Between two such blocks each takes the half of the ground nearer to it
         return found.mapIndexed { index, ground ->
             val others = blocks.filterIndexed { other, _ -> other != index && found[other] != null }.map { it.box }
-            if (ground == null || others.isEmpty()) return@mapIndexed ground
+            if (ground == null) return@mapIndexed ground
             val area = ground.free.box
-            val nearer = BooleanArray(area.width * area.height) {
-                val x = area.left + it % area.width
-                val y = area.top + it / area.width
-                ground.free.at(x, y) && blocks[index].box.squaredDistance(x, y).let { own ->
-                    others.none { box -> box.squaredDistance(x, y) <= own }
+            val own = blocks[index].box
+            // In the window nothing is further from the block than one of its corners: most others are never nearer
+            val furthest = maxOf(
+                own.squaredDistance(area.left, area.top),
+                own.squaredDistance(area.right - 1, area.top),
+                own.squaredDistance(area.left, area.bottom - 1),
+                own.squaredDistance(area.right - 1, area.bottom - 1),
+            )
+            val near = others.filter { it.squaredDistance(area) <= furthest }.toTypedArray()
+            if (near.isEmpty()) return@mapIndexed ground
+            val nearer = BooleanArray(area.width * area.height)
+            for (y in area.top until area.bottom) {
+                for (x in area.left until area.right) {
+                    if (!ground.free.at(x, y)) continue
+                    val distance = own.squaredDistance(x, y)
+                    nearer[(y - area.top) * area.width + x - area.left] =
+                        near.none { it.squaredDistance(x, y) <= distance }
                 }
             }
             PlainGround(ground.colour, ground.letters, PixelMask(area, nearer))
@@ -188,6 +200,7 @@ internal object PlainGrounds {
             }
             for (box in boxes) free.mark(box, 0.0, 0.0, false)
             for (shape in shapes) {
+                if (!isNear(shape)) continue
                 val inside = Masks.ofPolygon(shape, area.left, area.top, width, height)
                 val near = Masks.grown(inside, width, height, SHAPE_PX)
                 for (index in free.indices) if (near[index]) free[index] = false
@@ -199,6 +212,22 @@ internal object PlainGrounds {
                 letters = PixelMask(area, BooleanArray(ground.size) { painted[it] && (ground[it] || isLetterAt(it)) }),
                 free = PixelMask(area, free),
             )
+        }
+
+        /** Whether anything of [shape] or of its edge is in the window. */
+        private fun isNear(shape: List<Int>): Boolean {
+            var left = Int.MAX_VALUE
+            var top = Int.MAX_VALUE
+            var right = Int.MIN_VALUE
+            var bottom = Int.MIN_VALUE
+            for (index in shape.indices step 2) {
+                left = min(left, shape[index])
+                right = max(right, shape[index])
+                top = min(top, shape[index + 1])
+                bottom = max(bottom, shape[index + 1])
+            }
+            return left - SHAPE_PX <= area.right && right + SHAPE_PX >= area.left &&
+                top - SHAPE_PX <= area.bottom && bottom + SHAPE_PX >= area.top
         }
 
         /**
@@ -259,29 +288,19 @@ internal object PlainGrounds {
          * those near it. Of a leaning text's room, [zone]: its box holds the picture round it.
          */
         private fun groundColour(zone: BooleanArray): Int? {
-            fun inBox(visit: (Int) -> Unit) {
-                if (block.leaning.isNotEmpty()) {
-                    for (index in zone.indices) if (zone[index]) visit(pixels[index])
-                    return
-                }
-                for (y in max(block.box.top, area.top) until min(block.box.bottom, area.bottom)) {
-                    for (x in max(block.box.left, area.left) until min(block.box.right, area.right)) {
-                        visit(pixels[(y - area.top) * width + x - area.left])
-                    }
-                }
-            }
             val steps = IntArray(1 shl 12)
-            inBox { steps[(it shr 12 and 0xF00) or (it shr 8 and 0xF0) or (it shr 4 and 0xF)]++ }
+            inBox(zone) { steps[(it shr 12 and 0xF00) or (it shr 8 and 0xF0) or (it shr 4 and 0xF)]++ }
             val step = steps.indices.maxBy { steps[it] }
             if (steps[step] == 0) return null
             val coarse = ((step and 0xF00) shl 12) or ((step and 0xF0) shl 8) or ((step and 0xF) shl 4) or HALF_STEP
 
             val levels = Array(SHIFTS.size) { IntArray(256) }
             var alike = 0
-            inBox { pixel ->
-                if (!near(pixel, coarse)) return@inBox
-                SHIFTS.forEachIndexed { channel, shift -> levels[channel][pixel shr shift and 0xFF]++ }
-                alike++
+            inBox(zone) { pixel ->
+                if (near(pixel, coarse)) {
+                    for (channel in SHIFTS.indices) levels[channel][pixel shr SHIFTS[channel] and 0xFF]++
+                    alike++
+                }
             }
             return SHIFTS.indices.sumOf { channel ->
                 var seen = 0
@@ -289,6 +308,20 @@ internal object PlainGrounds {
                     seen += count
                     seen * 2 > alike
                 } shl SHIFTS[channel]
+            }
+        }
+
+        private inline fun inBox(zone: BooleanArray, visit: (Int) -> Unit) {
+            // One loop for both: the body is written out where it is used
+            val isLeaning = block.leaning.isNotEmpty()
+            val top = if (isLeaning) 0 else max(block.box.top, area.top) - area.top
+            val bottom = if (isLeaning) height else min(block.box.bottom, area.bottom) - area.top
+            val left = if (isLeaning) 0 else max(block.box.left, area.left) - area.left
+            val right = if (isLeaning) width else min(block.box.right, area.right) - area.left
+            for (y in top until bottom) {
+                for (index in y * width + left until y * width + right) {
+                    if (!isLeaning || zone[index]) visit(pixels[index])
+                }
             }
         }
 
@@ -353,6 +386,13 @@ internal object PlainGrounds {
     private const val SHAPE_PX = 4
 
     private const val PAINT_PX = 2
+}
+
+/** From the nearest pixel of [other] to the nearest of this box's, squared. */
+private fun TextBox.squaredDistance(other: TextBox): Long {
+    val dx = max(max(left - (other.right - 1), other.left - (right - 1)), 0).toLong()
+    val dy = max(max(top - (other.bottom - 1), other.top - (bottom - 1)), 0).toLong()
+    return dx * dx + dy * dy
 }
 
 /** From the pixel ([x], [y]) to the nearest of this box's, squared. */
