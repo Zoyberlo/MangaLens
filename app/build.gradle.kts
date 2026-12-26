@@ -61,8 +61,8 @@ android {
         // installed copy sees a downgrade and stops updating. This is the one
         // conflict no amount of file-splitting removes — both sides must own
         // these two lines — and resolving it is always "keep ours".
-        versionCode = 107
-        versionName = "1.0.7"
+        versionCode = 108
+        versionName = "1.0.8"
 
         buildConfigField("boolean", "TELEMETRY_INCLUDED", "${Config.includeTelemetry}")
         buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")

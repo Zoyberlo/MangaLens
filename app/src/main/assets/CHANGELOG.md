@@ -1,3 +1,9 @@
+## 1.0.8
+
+- Fixed: pages in AVIF and JPEG XL were not translated, and the app said that they had no text
+- One message per selection, and it says so when a page could not be read
+- Drawn cries such as "AAAAA" are left as they are more often
+
 ## 1.0.7
 
 - Translations are lettered in a comic font, fitted to the shape of the bubble, and larger
