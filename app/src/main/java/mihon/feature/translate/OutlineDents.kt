@@ -15,7 +15,8 @@ import kotlin.math.min
  * It is told from the outline's own turns, from hair and from spikes by the way round
  * it, long for the neck it hangs on, by the smooth outline on both sides that goes on
  * the same way, by its ink, and by where it is: in a line's box, at one of its ends. It may
- * be a few letters long: small ones grow together, "THE" of "THEN LET'S". Pure; covered
+ * be a few letters long: small ones grow together, "THE" of "THEN LET'S". Or a whole row
+ * stands on the outline ([rowOf]), and then most of the line's ink is in it. Pure; covered
  * by `OutlineDentsTest` and measured on 652 pages (`decisions.md`).
  */
 internal object OutlineDents {
@@ -34,7 +35,7 @@ internal object OutlineDents {
             if (line.height > MAX_UPRIGHT * line.width || min(line.width, line.height) < MIN_SIZE) continue
             // One at each end at most, and the second is looked for on the outline without the first
             for (end in 1..2) {
-                val dent = dentOf(points, line, luma) ?: break
+                val dent = dentOf(points, line, luma) ?: rowOf(points, line, luma) ?: break
                 val (first, last) = dent.from + dent.steps to dent.from + points.size
                 points = (first..last).map { index ->
                     val point = points[index % points.size]
@@ -94,6 +95,74 @@ internal object OutlineDents {
                 areaOf(piece) * areaOf(points) < 0 && abs(areaOf(piece)) >= MIN_AREA * size * size &&
                 inkOf(piece, ground ?: return null, luma) >= MIN_INK
         }
+    }
+
+    /**
+     * The way round a whole [line] that stands on the outline, a panel's edge under "UNACCEPTABLE": from one end of it to
+     * the other. What tells it from a spiky outline is that the letters are in it.
+     */
+    private fun rowOf(points: List<Point>, line: TextBox, luma: Luma): Dent? {
+        val count = points.size
+        val size = min(line.width, line.height)
+        val room = max(2.0, ROW_ROOM * size)
+        fun at(index: Int) = points[Math.floorMod(index, count)]
+        fun isInLine(index: Int) = with(at(index)) {
+            x >= line.left - room && x <= line.right + room && y >= line.top - room && y <= line.bottom + room
+        }
+        val further = max((0.9 * size / STEP).toInt(), 2)
+        val beside = (0.45 * size / STEP).toInt() + 1
+        val rows = mutableListOf<Dent>()
+        for (enters in (0 until count).filter { isInLine(it) && !isInLine(it - 1) }) {
+            var all = 0
+            while (all < count && isInLine(enters + all + 1)) all++
+            for (from in enters..enters + all) {
+                for (steps in enters + all - from downTo 1) {
+                    val (a, b) = at(from) to at(from + steps)
+                    val neck = distance(a, b)
+                    if (neck < MIN_ROW * line.width || steps * STEP < MIN_WAY_OF_ROW * neck) continue
+                    if (!goesOn(at(from - beside), a, b, at(from + steps + beside))) continue
+                    if (!isSmooth(at(from - further), a, further) ||
+                        !isSmooth(b, at(from + steps + further), further)
+                    ) {
+                        continue
+                    }
+                    rows += Dent(from % count, steps, steps * STEP - neck)
+                }
+            }
+        }
+        if (rows.isEmpty()) return null
+        val ground = groundOf(line, luma) ?: return null
+        return rows.sortedByDescending { it.gain }.take(MAX_TRIED).firstOrNull { dent ->
+            val piece = (dent.from..dent.from + dent.steps).map(::at)
+            areaOf(piece) * areaOf(points) < 0 && widthOf(piece, MIN_DEPTH * size) >= MIN_WORD * line.width &&
+                inkOf(piece, ground, luma) >= MIN_INK && shareOfLine(piece, line, luma) >= MIN_SHARE
+        }
+    }
+
+    /** How long the part of [piece] is, along the straight line between its ends, that goes [depth] and more away from it. */
+    private fun widthOf(piece: List<Point>, depth: Double): Double {
+        val (a, b) = piece.first() to piece.last()
+        val neck = distance(a, b)
+        val alongs = piece.filter { abs((b.x - a.x) * (it.y - a.y) - (b.y - a.y) * (it.x - a.x)) / neck >= depth }
+            .map { ((b.x - a.x) * (it.x - a.x) + (b.y - a.y) * (it.y - a.y)) / neck }
+        return if (alongs.isEmpty()) 0.0 else alongs.max() - alongs.min()
+    }
+
+    /** How much of the ink in the box of [line] is in [piece]. */
+    private fun shareOfLine(piece: List<Point>, line: TextBox, luma: Luma): Double {
+        val box = luma.clip(line) ?: return 0.0
+        val ground = groundOf(line, luma) ?: return 0.0
+        val corners = piece.flatMap { listOf(it.x.toInt(), it.y.toInt()) }
+        val inside = Masks.ofPolygon(corners, box.left, box.top, box.width, box.height)
+        var all = 0
+        var held = 0
+        for (index in inside.indices) {
+            val level = luma.at(box.left + index % box.width, box.top + index / box.width)
+            if (abs(level - ground) <= BubbleDetector.UNLIKE_LEVELS) continue
+            all++
+            if (inside[index]) held++
+        }
+        return held.toDouble() / max(1, all)
     }
 
     /** Whether the outline goes on over the neck from [a] to [b] as it came from [before] and goes to [after]. */
@@ -188,6 +257,15 @@ internal object OutlineDents {
     private const val MIN_AREA = 0.06
 
     private const val MIN_INK = 0.3
+
+    // A whole row: the room round its box, of its height; of its width, the straight line over it and the letters under
+    // that; how much longer the way round them is; how far they stand in, of its height; and what of its ink they are
+    private const val ROW_ROOM = 0.25
+    private const val MIN_ROW = 0.6
+    private const val MIN_WORD = 0.35
+    private const val MIN_WAY_OF_ROW = 1.15
+    private const val MIN_DEPTH = 0.3
+    private const val MIN_SHARE = 0.25
 
     // Degrees; over a neck of a few pixels its own direction says nothing
     private const val MAX_TURN = 50.0

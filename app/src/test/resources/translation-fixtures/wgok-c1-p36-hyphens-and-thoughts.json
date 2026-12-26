@@ -72,7 +72,7 @@
     {"lines":[29,30,31,32,39,40,41,42,44,45,46,47],"box":[559,752,787,866],"text":"DON'T SCREW WItH ME!! IS THERE SOME- THING HAIR? WRONG WITH HA? THAT?","repaired":null,"confident":true,"translation":"Не знущайся зі мною!! Є щось волосся? Неправда з ха? що?","dropped":null},
     {"lines":[37,38],"box":[650,590,743,640],"text":"NOT ONE OF THEM","repaired":null,"confident":true,"translation":"Не один із них","dropped":null}
   ],
-  "bubbleVersion": 10,
+  "bubbleVersion": 11,
   "bubbles": [
     {"outline":[74,421,82,421,88,423,98,430,106,444,108,451,110,459,110,473,106,489,99,502,94,508,83,515,62,516,59,514,59,427],"inner":[59,429,98,506]},
     {"outline":[98,541,211,541,232,554,232,556,188,598,193,604,212,615,217,620,192,632,187,637,205,661,227,686,231,693,59,693,59,542],"inner":[60,542,188,694]},

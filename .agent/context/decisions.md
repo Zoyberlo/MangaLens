@@ -1300,7 +1300,10 @@ the two are one piece of ink, the shape ran round the letter, and an "F" stayed 
 beside the translation. The dent is closed with a straight line when the way round it is long
 for its neck, the outline is smooth on both sides and goes on the same way, a third of it is
 ink, and it is in a line's box at one of its ends. Small letters grow together, so it may be a
-few of them: "THE" of "THEN LET'S". On 652 pages it closes 18, all of them letters. **Don't**
+few of them: "THE" of "THEN LET'S". **Or a whole row** (2026-12-26, version 11, `rowOf`): "UNACCEPTABLE" on the edge of the panel under its
+bubble stood in the middle of the answer. The same signs, a straight line over 0.6 of the row's width, and a quarter of the row's ink in it. On 1,165
+pages it closes 2, both letters, one of them half; three more, in a corner or on a round outline, stay. **Tried and dropped:** the line laid along the drawn outline
+between the letters; no better. On 652 pages the first kind closes 18, all of them letters. **Don't**
 drop one of the conditions: with the neck alone it took 79, most of them hair, spikes and
 halftone, and a spike cut off is a hole in the outline.
 **A shape found inside a known bubble is that bubble** (`BubbleDetector.liesIn`, nine tenths of it):

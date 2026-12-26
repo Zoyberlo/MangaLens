@@ -57,6 +57,22 @@ class OutlineDentsTest {
     }
 
     @Test
+    fun `a whole row that stands on the outline is in the bubble`() {
+        // Seven letters on the bubble's lower side, with gaps between them that the outline goes down into
+        val row = TextBox(60, 100, 180, 120)
+        val ink = (0 until 7).map { TextBox(60 + 18 * it, 102, 72 + 18 * it, 120) }
+        val round = ink.reversed().flatMap {
+            listOf(it.right + 1, 118, it.right + 1, 101, it.left - 1, 101, it.left - 1, 118)
+        }
+        val found = listOf(20, 20, 220, 20, 220, 120, 183, 120) + round + listOf(57, 120, 20, 120)
+        fun holds(outline: List<Int>) = Masks.ofPolygon(outline, 0, 0, 240, 140)[110 * 240 + 120]
+        holds(found) shouldBe false
+        holds(OutlineDents.closed(found, listOf(row), page(ink))) shouldBe true
+        // The same bay without letters in it is the bubble's own
+        OutlineDents.closed(found, listOf(row), page(emptyList())) shouldBe found
+    }
+
+    @Test
     fun `letters grown together are closed as one`() {
         isClosed(outline(listOf(62, 80, 62, 60), from = 80, to = 60), ink = listOf(TextBox(24, 61, 60, 79))) shouldBe
             true

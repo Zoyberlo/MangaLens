@@ -493,6 +493,13 @@ class OcrTextTest {
     }
 
     @Test
+    fun `marks on a line of their own have no space before them`() {
+        OcrText.mended("WHAT ?!") shouldBe "WHAT?!"
+        OcrText.mended("HUH ...? NO !!") shouldBe "HUH...? NO!!"
+        listOf("...! DELICIOUS.", "I... ...DON'T KNOW", "WAIT, ?ABC").forEach { OcrText.mended(it) shouldBe it }
+    }
+
+    @Test
     fun `a one between words that count nothing is an I`() {
         OcrText.mended("IF 1 MAY SIT HERE...") shouldBe "IF I MAY SIT HERE..."
         OcrText.mended("as 1 think") shouldBe "as I think"

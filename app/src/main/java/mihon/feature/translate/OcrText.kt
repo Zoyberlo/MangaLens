@@ -227,12 +227,14 @@ object OcrText {
     /**
      * [text] without slips no recognizer is above: "..." where two dots were read, as
      * they run close ones together, "O'CLOCK" without its apostrophe, and "IF 1 | MAY",
-     * whose words are on two lines.
+     * whose words are on two lines. Marks on a line of their own, "WHAT | ?!", get no space before them.
      */
     fun mended(text: String): String =
-        OCLOCK.replace(TWO_DOTS.replace(text, "...").replace(LONE_ONE, "I")) {
+        OCLOCK.replace(TWO_DOTS.replace(text, "...").replace(LONE_ONE, "I").replace(BEFORE_MARKS, "")) {
             "${it.groupValues[1]}'${it.groupValues[2]}"
         }
+
+    private val BEFORE_MARKS = Regex("""(?<=\S)\s+(?=[.…]*[!?][!?.…]*(?:\s|$))""")
 
     /** A 1 between two words that nobody counts between. */
     private val LONE_ONE = Regex(

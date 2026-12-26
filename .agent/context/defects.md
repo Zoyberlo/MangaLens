@@ -53,7 +53,7 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 
 ## Known defects
 
-### What to mend first (counted 2026-12-26)
+### What to mend first (counted twice on 2026-12-26)
 
 The owner, 2026-12-26: the common errors first, then the single ones, and a rare error that spoils the meaning goes before a
 common trifle. So each kind of error has a harm and a frequency, and the work goes by harm x frequency. A new defect gets
@@ -63,22 +63,25 @@ Harm: **10** the reader is misled or cannot read it, **3** it gets in the way, *
 Counted on 100 screens of titles nothing was tuned on (35 manga pages, 45 screens of Korean strips, 20 of Chinese; 446 texts),
 translated by Gemini 3.5 Flash-Lite and drawn on the PC by the app's code with see-through bubbles found already (`OutlineRays`, a form a little earlier than the committed one); two reviewers
 looked at each beside its original. Finds they were sure of; 24 screens had none at all.
+**Counted again the same day** with `14a0a03d0`, on 100 screens of 49 titles nobody had seen (35, 45 and 20; 491 texts), the same way: 31 had none.
+The first screens have been tuned on since, so the second number is the measure. The score goes by it.
 
-| # | Error | Harm | Per 100 screens | Score | State |
+| # | Error | Harm | Per 100 screens, first count -> second | Score | State |
 |---|---|---|---|---|---|
-| 1 | The translation says something else | 10 | 25 (Google alone: about 80) | 250 | with the user's own Gemini key; without one Google's share stays. Judged blind on 254 other texts: 31 of Google's, 2 of Gemini's (`decisions.md`). Gemini gets the texts alone; whether it does better with the picture is to be tried, if the owner allows sending it |
-| 2 | Text clearly smaller than the original with room left | 3 | 19 | 57 | nearly all in narrow manga bubbles, where one long Ukrainian word sets the size. Mended in part 2026-12-26 by narrower letters, awaiting owner review: smaller than the original 4.7% of 979 bubble texts, was 7.7. To be counted again |
-| 3 | Wrong gender, "ти" and "ви" mixed | 3 | 18 | 54 | as 1: the texts alone don't tell who speaks; on the 254 texts 28 of Google's, 2 of Gemini's |
-| 4 | Text off its place: out of the bubble's middle, lines out of line, over a face or the page's edge | 3 | 6 | 18 | was 11; lines out of line (31 of the 446 texts, now 5) and texts over a face or a fist mended 2026-12-26, awaiting owner review. Counted on the same finds, not on new screens |
-| 5 | Two texts in one, or one in two | 10 | 3; 19 on 1,064 pages | 30 | open, single cases (*nja04* p7, *nzh22* p7): no two that count have one cause (DEF-51). In *mko04* p5 the translator moved words from one bubble to the other |
-| 6 | A text or a part of it is not there | 10 | 2 | 20 | was 3; open: a logo half read, "Arhat" beside "fist!". Rows of dots stay, and marks alone in a row are read, since 2026-12-26 (DEF-51), awaiting owner review |
-| 7 | A drawing wiped beside the text | 1 | 6 | 6 | was 14; mended 2026-12-26 (DEF-51), awaiting owner review. What is left is the ground round a text: a screen, a swirl, hair |
-| 8 | Bits of the original's letters | 1 | 8 | 8 | was 9; dots beside a box go since 2026-12-26 (DEF-51). Left: tops of letters, a letter before a leaning line, logos |
-| 9 | A box in a bubble or on plain ground | 1 | 7 | 7 | four of them are a translator's notes "Sfx: glance" |
+| 1 | The translation says something else | 10 | 25 -> 16 | 160 | with the user's own Gemini key; without one Google's share stays. Judged blind on 254 other texts: 31 of Google's, 2 of Gemini's (`decisions.md`). Gemini gets the texts alone; whether it does better with the picture is to be tried, if the owner allows sending it |
+| 2 | Text clearly smaller than the original with room left | 3 | 19 -> 7 | 21 | nearly all in narrow manga bubbles, where one long Ukrainian word sets the size. Mended in part 2026-12-26 by narrower letters, awaiting owner review: smaller than the original 4.7% of 979 bubble texts, was 7.7. To be counted again |
+| 3 | Wrong gender, "ти" and "ви" mixed | 3 | 18 -> 20 | 60 | as 1: the texts alone don't tell who speaks; on the 254 texts 28 of Google's, 2 of Gemini's |
+| 4 | Text off its place: out of the bubble's middle, lines out of line, over a face or the page's edge | 3 | 11 -> 7 | 21 | mended in part 2026-12-26: lines on one axis, texts beside a face or a fist, and after the second count texts in the middle of their place; awaiting owner review, to be counted again |
+| 5 | Two texts in one, or one in two | 10 | 3 -> 5 | 50 | open, single cases: 19 on 1,064 pages, no two that count have one cause (DEF-51). In the second count a list of names run together (*sja06* p5), "ARM" and "PITS!" on both sides of a face, a thought and the note under it |
+| 6 | A text or a part of it is not there | 10 | 3 -> 4 | 40 | open: logos half read. Rows of dots stay, and marks alone in a row are read (DEF-51), awaiting owner review. A letter by itself, "I...", "Y-", "C,", is not read on 7 of 1,165 pages, for several reasons |
+| 7 | A drawing wiped beside the text | 1 | 14 -> 15 | 15 | mended in part 2026-12-26 (DEF-51), awaiting owner review. What is left is the ground round a text: a screen, a swirl, hair, and small signs beside it |
+| 8 | Bits of the original's letters | 1 | 9 -> 10 | 10 | dots beside a box, and a whole row of letters that stands on the outline, go since 2026-12-26 (DEF-51). Left: single letters that touch the outline, tops of letters, logos |
+| 9 | A box in a bubble or on plain ground | 1 | 7 -> 3 | 3 | four of them are a translator's notes "Sfx: glance" |
 | 10 | A misread letter that changes the word | 10 | 0.4 of 100 texts | ~7 | half of them in the art; a rule by the dictionary would mend six texts of 7,148 and spoil one |
-| 11 | A drawn sound translated, or a cry left | 1 | 3 | 3 | open |
+| 11 | A drawn sound translated, or a cry left | 1 | 3 -> 20 | 20 | other teams letter other words; the wider list of 2026-12-26 leaves 13 of the 20 as they are drawn, awaiting owner review |
 | 12 | A size over a tenth larger or smaller when a strip is translated again a few pixels on | 1 | 8 of 100 texts (50 screens at six places each) | - | was 25; mended 2026-12-26 (DEF-51), what is left is mostly boxes on art |
 | - | Speech not found at all | 10 | none seen | - | one case would go near the top |
+| 13 | A word broken though there is room | 1 | 1 -> 4 | 4 | open |
 
 ### DEF-1 — The merge of Mihon `main` has not been checked on a device (2026-12-20)
 
@@ -965,6 +968,8 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   "TOTALLY | EMPTYYY" (*uja15* p12), "THAT'S JUST | IMPOSSIBLE." (*cja11* p7), "...WHO THE HELL | IS THIS BRAT?" (*t655-4*), "stick close to | me." (*wja12* p7).
   **Joined 4:** the three above and *t655-4*. **Marks not read 10**, 8 of them mended (`RowSearch.marksOf`), awaiting owner review; left "♪?" (*qja10* p3) and tiny ones (*aja15* p8). **Words not read 2:** "aww,
   ... pure of" in an odd hand (*cja08* p7), "C," of *zspy* p11. **Nothing wrong:** all of ML Kit's 10, cut rightly across two texts.
+- **Letters left where they stand on the outline** (second count: *szh43* p6, *sko23* p28, *sja02* p7; 5 whole rows and some 8 single letters on 1,165 pages):
+  "UNACCEPTABLE" goes now (`OutlineDents.rowOf`), awaiting owner review; "REWARD..." on a round outline half, "STUDYING" in a corner (*aja13* p7) and a single "T" or "D" stay.
 - **No common cause for the parted ones:** two were cut where a bubble narrows (*cja11* p10, *cja14* p4), two stand on art, the others have wide gaps, ink between, a line's box too tall.
   Tried twice: joining what stands one under the other on one axis mends 2 texts of 7,145.
 - **Left, the look:** words broken in a narrow bubble, "Мага-зин-тримай!" (*nja14* p15); "ти СВОЛОТА!" with the original's odd

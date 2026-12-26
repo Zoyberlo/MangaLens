@@ -133,7 +133,7 @@ object BubbleDetector {
      * the replay refuses another; rewrite them from the page images in the
      * same commit (`processes/verify.md`).
      */
-    const val VERSION = 10
+    const val VERSION = 11
 
     /**
      * [isWanted]: the lines, by index, whose bubbles somebody asks for. The second,
