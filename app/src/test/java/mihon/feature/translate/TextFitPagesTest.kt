@@ -114,8 +114,8 @@ class TextFitPagesTest {
     @Test
     fun `texts in the comic font are as large as in the phone's`() {
         assumeTrue(folder.exists(), "no cases in ${folder.path}")
-        for (file in listOf("regular", "italic", "bold", "bold_italic")) {
-            val ratios = ratiosOf(file).sorted()
+        val fonts = listOf("regular", "italic", "bold", "bold_italic")
+        for ((file, ratios) in fonts.zip(fonts.mapPages { ratiosOf(it).sorted() })) {
             val smaller = ratios.count { it < 0.96 }
             val muchSmaller = ratios.count { it < 0.9 }
             println(

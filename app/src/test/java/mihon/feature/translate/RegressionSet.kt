@@ -68,9 +68,9 @@ object RegressionSet {
      * images, has nothing else.
      */
     val recomputedInk: Map<String, PageInk> by lazy {
-        storedFixtures.mapNotNull { (name, trace) ->
+        storedFixtures.mapPages { (name, trace) ->
             pageImage(name)?.let { name to inkFromImage(trace, read(it)) }
-        }.toMap()
+        }.filterNotNull().toMap()
     }
 
     /**

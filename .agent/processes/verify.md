@@ -67,6 +67,8 @@ system `java` is 17, see [`context/pitfalls.md`](../context/pitfalls.md)):
   and `fit/`, outside git. With them `BubbleSearchPagesTest` compares shapes and
   blocks on 179 pages, `LineCutsTest` the cuts on 202, and `TextFitPagesTest` the
   text sizes of 979 bubbles and 212 boxes; without them they skip.
+  They read several pages at once (`mapPages`, `Pages.kt`); a new test over page images does the same, or the gate takes
+  minutes longer. What it does with a page must not set `BubbleDetector.debug`, which all threads share.
 - **How good it is, by kind** (2026-12-25, before what these pages led to), to compare a later look with: the
   PC with `7d7932e6c`, the phone with `a0a9c5a64`. Pages nothing had been tuned on, each looked at beside its original.
 

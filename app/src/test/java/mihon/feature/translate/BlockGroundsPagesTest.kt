@@ -87,11 +87,14 @@ class BlockGroundsPagesTest {
     fun `text outside bubbles on a plain ground`() {
         assumeTrue(fit.exists() && folder.exists(), "no pages in ${folder.path}")
         val shapes = cases("text-size-cases.json").groupBy { it.page }
-        val boxed = mutableListOf<Double>()
-        val freed = mutableListOf<Double>()
-        val sheet = Sheet("plain")
-        var plain = 0
-        for ((name, blocks) in cases("outside-bubbles-cases.json").groupBy { it.page }) {
+        class Found {
+            val boxed = mutableListOf<Double>()
+            val freed = mutableListOf<Double>()
+            val sheet = Sheet("plain")
+            var plain = 0
+        }
+        val pages = cases("outside-bubbles-cases.json").groupBy { it.page }.toList().mapPages { (name, blocks) ->
+            val found = Found()
             val image = image(name)
             val page = pixelsOf(image)
             val lines = linesOf(name)
@@ -113,20 +116,24 @@ class BlockGroundsPagesTest {
             )
             for ((case, ground) in blocks.zip(grounds)) {
                 if (ground == null) continue
-                plain++
+                found.plain++
                 val place = placeOf(case, scale, inBubble = false)
                 val writer = BlockWriter(DENSITY, scale, fitter)
                 val box = writer.write(case.uk, place, case.h.toInt())
                 val free = writer.write(case.uk, place, case.h.toInt(), ground)
                 if (!free.onGround) continue
-                boxed += (box.fitted?.size ?: 0f) / DENSITY.toDouble()
-                freed += (free.fitted?.size ?: 0f) / DENSITY.toDouble()
-                sheet.add(image, case.box.toBox(), case.h.toInt(), scale) { x, y ->
+                found.boxed += (box.fitted?.size ?: 0f) / DENSITY.toDouble()
+                found.freed += (free.fitted?.size ?: 0f) / DENSITY.toDouble()
+                found.sheet.add(image, case.box.toBox(), case.h.toInt(), scale) { x, y ->
                     ground.colour.takeIf { ground.letters.at(x, y) }
                 }.write(free, scale, if (ground.isDark) Color.WHITE else Color.BLACK)
             }
+            found
         }
-        sheet.save()
+        val plain = pages.sumOf { it.plain }
+        val boxed = pages.flatMap { it.boxed }
+        val freed = pages.flatMap { it.freed }
+        Sheet("plain").apply { pages.forEach { take(it.sheet) } }.save()
         fun List<Double>.said() = "median %.1f sp, under 7 sp %.0f%%, under 9 sp %.0f%%".format(
             sorted()[size / 2],
             count { it < 7 } * 100.0 / size,
@@ -141,25 +148,28 @@ class BlockGroundsPagesTest {
     @Test
     fun `drawings in bubbles`() {
         assumeTrue(fit.exists() && folder.exists(), "no pages in ${folder.path}")
-        var shapes = 0
-        var drawn = 0
-        val shares = mutableListOf<Pair<Double, String>>()
-        val sheet = Sheet("drawings")
-        for ((name, onPage) in cases("whole-shapes-cases.json").groupBy { it.page }) {
+        class Found {
+            var shapes = 0
+            var drawn = 0
+            val shares = mutableListOf<Pair<Double, String>>()
+            val sheet = Sheet("drawings")
+        }
+        val pages = cases("whole-shapes-cases.json").groupBy { it.page }.toList().mapPages { (name, onPage) ->
+            val found = Found()
             val image = image(name)
             val luma = Luma.of(pixelsOf(image))
             val lines = linesOf(name)
             val scale = SCREEN / image.width
             for ((poly, held) in onPage.groupBy { it.poly }) {
-                shapes++
+                found.shapes++
                 val outline = poly.map { it.toInt() }
                 val lettering = held.map { it.h.toInt() }.sorted()[held.size / 2]
                 val drawings = Drawings.of(luma, outline, lines, held.map { it.box.toBox() }, lettering) ?: continue
-                drawn++
+                found.drawn++
                 val inside = BubbleShape(outline, TextBox(0, 0, 0, 0)).box
                 val mask =
                     PixelMask(inside, Masks.ofPolygon(outline, inside.left, inside.top, inside.width, inside.height))
-                val cell = sheet.add(image, inside, 4, scale) { x, y ->
+                val cell = found.sheet.add(image, inside, 4, scale) { x, y ->
                     0xFFE1EBFF.toInt().takeIf { mask.at(x, y) && !drawings.at(x, y) }
                 }
                 val case = held.singleOrNull() ?: continue
@@ -167,7 +177,7 @@ class BlockGroundsPagesTest {
                 val alone = writer.write(case.uk, placeOf(case, scale, inBubble = true), lettering)
                 val beside = writer.write(case.uk, placeOf(case, scale, drawings, inBubble = true), lettering)
                 val share = (beside.fitted?.size ?: 0f) / (alone.fitted?.size ?: 1f).toDouble()
-                shares +=
+                found.shares +=
                     share to
                     "$name ${"%.2f".format(
                         share,
@@ -176,8 +186,12 @@ class BlockGroundsPagesTest {
                     )}sp${if (beside.overDrawings) " across" else ""}"
                 cell.write(beside, scale, Color.BLACK)
             }
+            found
         }
-        sheet.save()
+        val shapes = pages.sumOf { it.shapes }
+        val drawn = pages.sumOf { it.drawn }
+        val shares = pages.flatMap { it.shares }
+        Sheet("drawings").apply { pages.forEach { take(it.sheet) } }.save()
         println("$drawn of $shapes shapes hold a drawing; of ${shares.size} with one block:")
         println(
             "text at 95% and up ${shares.count {
@@ -251,6 +265,10 @@ class BlockGroundsPagesTest {
             g.dispose()
             cells += cell
             return Cell(cell, area.left.toFloat(), area.top.toFloat())
+        }
+
+        fun take(other: Sheet) {
+            cells += other.cells
         }
 
         fun save() {

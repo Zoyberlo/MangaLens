@@ -283,14 +283,12 @@ class LineCutsTest {
     fun `cuts seventeen lines on the pages it was made for`() {
         val files = File(RegressionSet.pageFolder, "words").listFiles { file -> file.extension == "json" }.orEmpty()
         assumeTrue(files.isNotEmpty(), "no pages")
-        var pages = 0
-        val cuts = files.sortedBy { it.name }.flatMap { file ->
+        val pages = files.sortedBy { it.name }.mapPages(atOnce = 3) { file ->
             val name = file.name.removePrefix("T-").substringBeforeLast(".json").substringBeforeLast('.')
             val image = sequenceOf("", "new/", "bubbles/", "words/")
                 .flatMap { folder -> sequenceOf("png", "jpg", "jpeg").map { "$folder$name.$it" } }
                 .map { File(RegressionSet.pageFolder, it) }
-                .firstOrNull { it.exists() } ?: return@flatMap emptyList()
-            pages++
+                .firstOrNull { it.exists() } ?: return@mapPages null
             val page = FixtureJson.decodeFromString(Page.serializer(), file.readText())
             val lines = page.lines.map { line ->
                 FoundLine(
@@ -308,8 +306,9 @@ class LineCutsTest {
                 Luma.of(Pixels(pixels, read.width, read.height))
             }
             LineCuts.cut(lines) { luma }.filter { it !in lines }.map { "$name: ${it.mlKit}" }
-        }
-        println("$pages pages: $cuts")
+        }.filterNotNull()
+        val cuts = pages.flatten()
+        println("${pages.size} pages: $cuts")
         withClue(cuts) { cuts shouldHaveSize 35 }
     }
 

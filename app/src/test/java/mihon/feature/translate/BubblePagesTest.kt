@@ -35,9 +35,9 @@ import javax.imageio.ImageIO
 class BubblePagesTest {
 
     private val pages by lazy {
-        RegressionSet.storedFixtures.mapNotNull { (name, trace) ->
+        RegressionSet.storedFixtures.mapPages { (name, trace) ->
             RegressionSet.pageImage(name)?.let { Triple(name, trace, RegressionSet.read(it)) }
-        }
+        }.filterNotNull()
     }
 
     @Test
@@ -46,6 +46,7 @@ class BubblePagesTest {
         val out = File("build/reports/bubbles").apply { mkdirs() }
         var foundWhole = 0
         var falseBubbles = 0
+        val pictures = mutableListOf<() -> Unit>()
         val report = buildString {
             var expectedTotal = 0
             var inBubble = 0
@@ -134,7 +135,7 @@ class BubblePagesTest {
                         )}",
                     )
                 }
-                render(image, trace, boxes, ink, File(out, "$name.png"))
+                pictures += { render(image, trace, boxes, ink, File(out, "$name.png")) }
             }
             appendLine()
             appendLine("Expected blocks in one shape and grouped right: $inBubble of $expectedTotal")
@@ -152,6 +153,7 @@ class BubblePagesTest {
             foundWhole = found
             falseBubbles = wrong.size
         }
+        pictures.mapPages { it() }
         println(report)
         File("build/reports/translation-bubbles.txt").writeText(report)
         // A ratchet: a detector change may not lose a real bubble or add a false one
