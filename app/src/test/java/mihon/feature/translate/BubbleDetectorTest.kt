@@ -1,5 +1,6 @@
 package mihon.feature.translate
 
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.ints.shouldBeLessThan
@@ -127,6 +128,34 @@ class BubbleDetectorTest {
         val lines = listOf(TextBox(65, 124, 115, 136), TextBox(180, 124, 230, 136))
         val ink = BubbleDetector.detect(page(ovals = ovals, text = lines), lines)
         ink.bubbleOf shouldBe listOf(0, 1)
+    }
+
+    @Test
+    fun `a sound lettered across an outline doesn't tie two bubbles to the panel, wherever its box ends`() {
+        val ovals = listOf(Oval(120, 90, 70, 42), Oval(235, 115, 80, 45))
+        val speech = listOf(TextBox(90, 84, 150, 96), TextBox(200, 109, 270, 121))
+        for (top in 142..156 step 2) {
+            val sound = TextBox(215, top, 260, 178)
+            val luma = page(width = 420, height = 340, ovals = ovals, text = speech + sound) { x, y ->
+                val isLetter = x in 215 until 260 && y in 150 until 176 && (x / 3) % 2 == 0
+                val isIn = ovals.any { it.inside(x, y) }
+                when {
+                    speech.any { x in it.left until it.right && y in it.top until it.bottom } -> null
+                    isLetter -> black
+                    // Its rim breaks the outline
+                    x in 210 until 265 && y in 146 until 180 -> white
+                    isIn || ovals.any { it.inside(x, y, 3) } -> null
+                    x in 20 until 400 && y in 110 until 320 -> white
+                    else -> null
+                }
+            }
+            val ink = BubbleDetector.detect(luma, speech + sound)
+            withClue("from $top") {
+                ink.bubbleOf[0].shouldNotBeNull()
+                ink.bubbleOf[1].shouldNotBeNull()
+                (ink.bubbleOf[0] == ink.bubbleOf[1]) shouldBe false
+            }
+        }
     }
 
     @Test

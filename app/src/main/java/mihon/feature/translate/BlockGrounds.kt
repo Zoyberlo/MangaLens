@@ -46,6 +46,15 @@ internal object BlockGrounds {
         val drawn = layout.drawn
         val texts = lines.mapIndexed { index, line -> line.box.takeUnless { index in drawn } }
         fun linesOf(block: Int) = layout.blocks[block].members.map(lines::get)
+        val tall = page?.let {
+            val shown = layout.kept.flatMap { block -> layout.blocks[block].members }
+            shown.zip(SideBySide.map(shown) { line -> LetterHeights.boxOf(lines[line], page) }).toMap()
+        }.orEmpty()
+
+        fun letteringOf(block: Int, turned: TurnedBox?): Int {
+            val members = layout.blocks[block].members
+            return OcrLayout.lettering(linesOf(block), turned) { line -> tall[members.first { lines[it] === line }] }
+        }
 
         // A sentence that goes on outside its shape has none: the shape covers a part of it only
         fun bubbleOf(block: Int) = layout.blocks[block].members.map(ink::bubble).distinct().singleOrNull()
@@ -59,7 +68,7 @@ internal object BlockGrounds {
             val found = bubble?.let(ink.bubbles::getOrNull) ?: return@map emptyList()
             val boxes = held.map { layout.blocks[it].box }
             if (page == null) return@map held.zip(BubbleParts.split(found, boxes))
-            val lettering = held.map { OcrLayout.lettering(linesOf(it), turned = null) }.sorted()[held.size / 2]
+            val lettering = held.map { letteringOf(it, turned = null) }.sorted()[held.size / 2]
             val shape = found.copy(
                 drawings = Drawings.of(page.luma, found.outline, texts.filterNotNull(), boxes, lettering),
             )
@@ -86,7 +95,7 @@ internal object BlockGrounds {
                 index,
                 layout.blocks[index].box,
                 // Leaning letters are not as tall as their line's box, in a bubble either
-                OcrLayout.lettering(linesOf(index), turned ?: OcrLayout.turnedBox(linesOf(index))),
+                letteringOf(index, turned ?: OcrLayout.turnedBox(linesOf(index))),
                 bubble,
                 turned,
                 plain = null,

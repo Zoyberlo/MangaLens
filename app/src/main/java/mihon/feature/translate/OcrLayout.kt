@@ -258,11 +258,15 @@ object OcrLayout {
 
     private fun TextBox.isColumn() = height > width * VERTICAL_ASPECT
 
-    /** How tall the lettering of a block of [lines] is: its middle line's size. */
-    fun lettering(lines: List<TextItem>, turned: TurnedBox?): Int {
+    /**
+     * How tall the lettering of a block of [lines] is: its middle line's size. [heightOf]: a line's by its ink
+     * ([LetterHeights]), which its box only comes near.
+     */
+    fun lettering(lines: List<TextItem>, turned: TurnedBox?, heightOf: (TextItem) -> Float? = { null }): Int {
         val leans = turned != null && !isVerticalLettering(lines)
         return lines.map { line ->
-            line.corners?.takeIf { leans }?.let { hypot(it[6] - it[0], it[7] - it[1]).roundToInt() }
+            heightOf(line)?.roundToInt()
+                ?: line.corners?.takeIf { leans }?.let { hypot(it[6] - it[0], it[7] - it[1]).roundToInt() }
                 ?: minOf(line.box.width, line.box.height)
         }.sorted()[lines.size / 2]
     }

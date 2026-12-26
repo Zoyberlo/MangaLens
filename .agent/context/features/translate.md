@@ -373,6 +373,8 @@ found by flood fill, before any model").
   again, with the letters erased and the gaps in the outline closed by a growing
   ball. It finds dashed, burst and open bubbles, pink and black ones, and caption
   boxes. Its shapes are marked `second`.
+- **Bubbles tied together** by a sound lettered across their outline: where the whole is no bubble and the second
+  search finds none, each part is tried by itself (`Lobe.parts`).
 - **Several utterances in one shape** become several blocks, each with the part of
   the shape nearest to its text (`BubbleParts`).
 - **The ground's colour** (`BubbleGround`) goes along when it is not white, for the

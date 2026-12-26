@@ -131,7 +131,7 @@ object BubbleDetector {
      * the replay refuses another; rewrite them from the page images in the
      * same commit (`processes/verify.md`).
      */
-    const val VERSION = 8
+    const val VERSION = 9
 
     /**
      * [isWanted]: the lines, by index, whose bubbles somebody asks for. The second,
@@ -223,34 +223,18 @@ object BubbleDetector {
         val shapesOfFills = SideBySide.map(linesOfFills) { (id, some) ->
             val solid = solids.getValue(id)
             val distance = distanceToOutline(solid.mask, solid.width, solid.height)
-            lobes(solid, distance, some, lines, luma).map { lobe ->
-                lobe to shapeOf(lobe.mask, distance, solid, luma, lobe.lines.map(lines::get))
+            fun shaped(lobe: Lobe) = lobe to shapeOf(lobe.mask, distance, solid, luma, lobe.lines.map(lines::get))
+            lobes(solid, distance, some, lines, luma).map(::shaped).map { (lobe, found) ->
+                val shape = found?.takeIf { holds(it, lobe, lines) }
+                Triple(lobe, shape, if (shape == null) lobe.parts().map(::shaped) else emptyList())
             }
         }
+        // What a shape that is no bubble is joined of
+        val parts = mutableListOf<Pair<Lobe, BubbleShape>>()
         for (some in shapesOfFills) {
-            for ((lobe, found) in some) {
-                val shape = found ?: continue
-                // Lettering is centred in its bubble; text off to one side lies on a panel's background
-                val text = lobe.lines.map(lines::get).reduce(TextBox::union)
-                val box = shape.box
-                val offX =
-                    kotlin.math.abs((text.left + text.right) - (box.left + box.right)) / 2.0 /
-                        box.width.coerceAtLeast(1)
-                val offY =
-                    kotlin.math.abs((text.top + text.bottom) - (box.top + box.bottom)) / 2.0 /
-                        box.height.coerceAtLeast(1)
-                if (offX > MAX_CENTRE_OFFSET || offY > MAX_CENTRE_OFFSET) {
-                    debug?.invoke("    off centre ${lobe.lines}: %.2f, %.2f".format(offX, offY))
-                    continue
-                }
-                // A bubble is drawn round its lettering, so its rows fit inside it;
-                // text far taller than the room inside runs across the shape,
-                // as over the white of a sound effect's letter
-                val overflow = textOverflow(lobe.lines.map(lines::get), text, shape.inner)
-                if (overflow > MAX_TEXT_OVERFLOW) {
-                    debug?.invoke("    text overflows ${lobe.lines}: %.2f".format(overflow))
-                    continue
-                }
+            for ((lobe, shape, joined) in some) {
+                for ((part, found) in joined) if (found != null) parts += part to found
+                if (shape == null) continue
                 lobe.lines.forEach { bubbleOf[it] = bubbles.size }
                 bubbles += shape
             }
@@ -277,6 +261,16 @@ object BubbleDetector {
             inside.forEach { bubbleOf[it] = if (known < 0) bubbles.size else known }
             if (known < 0) bubbles += found.shape
         }
+        // Bubbles that a sound lettered across an outline ties together: by themselves, where nothing else is found
+        for ((part, shape) in parts) {
+            if (part.lines.any { bubbleOf[it] != null } || !holds(shape, part, lines)) continue
+            val isRound = SoundFrame.isBubble(shape, isSaid = false)
+            debug?.invoke("    part ${part.lines}: ${if (isRound) "a bubble" else "has bays"}")
+            if (!isRound) continue
+            part.lines.forEach { bubbleOf[it] = bubbles.size }
+            // As good as one the second search had to look for: a sound alone in it is drawn, not said
+            bubbles += shape.copy(second = true)
+        }
         withLinesBetween(lines, bubbleOf)
         ink.removeAll { (a, b) -> bubbleOf[a] != null || bubbleOf[b] != null }
         val stats = fillOfLine.map { id ->
@@ -290,6 +284,27 @@ object BubbleDetector {
             bubbles[index].let { it.copy(outline = OutlineDents.closed(it.outline, held, luma)) }
         }
         return Analysis(PageInk(shapes, renumbered, ink), stats, lightShare)
+    }
+
+    /** Whether [shape] looks like a bubble round the [lines] of [lobe]. */
+    private fun holds(shape: BubbleShape, lobe: Lobe, lines: List<TextBox>): Boolean {
+        // Lettering is centred in its bubble; text off to one side lies on a panel's background
+        val text = lobe.lines.map(lines::get).reduce(TextBox::union)
+        val box = shape.box
+        val offX =
+            kotlin.math.abs((text.left + text.right) - (box.left + box.right)) / 2.0 / box.width.coerceAtLeast(1)
+        val offY =
+            kotlin.math.abs((text.top + text.bottom) - (box.top + box.bottom)) / 2.0 / box.height.coerceAtLeast(1)
+        if (offX > MAX_CENTRE_OFFSET || offY > MAX_CENTRE_OFFSET) {
+            debug?.invoke("    off centre ${lobe.lines}: %.2f, %.2f".format(offX, offY))
+            return false
+        }
+        // A bubble is drawn round its lettering, so its rows fit inside it;
+        // text far taller than the room inside runs across the shape,
+        // as over the white of a sound effect's letter
+        val overflow = textOverflow(lobe.lines.map(lines::get), text, shape.inner)
+        if (overflow > MAX_TEXT_OVERFLOW) debug?.invoke("    text overflows ${lobe.lines}: %.2f".format(overflow))
+        return overflow <= MAX_TEXT_OVERFLOW
     }
 
     /**
@@ -483,8 +498,11 @@ object BubbleDetector {
         return Fill(area, edge, minX, minY, maxX, maxY).apply { leaked = edge || area > cap }
     }
 
-    /** One bubble a fill holds: its [lines], and its pixels, over the solid's box. */
-    private class Lobe(val lines: List<Int>, val mask: BooleanArray)
+    /**
+     * One bubble a fill holds: its [lines], and its pixels, over the solid's box. [parts]: what it is joined of, those
+     * that may be bubbles by themselves.
+     */
+    private class Lobe(val lines: List<Int>, val mask: BooleanArray, val parts: () -> List<Lobe> = { emptyList() })
 
     /**
      * A kept fill and everything it encloses (the letters, an "O"'s inside),
@@ -632,8 +650,32 @@ object BubbleDetector {
         }
         return groups.indices.groupBy(::root).values.map { parts ->
             val mask = BooleanArray(size) { owner[it] in parts }
-            Lobe(parts.flatMap { groups[it] }.sorted(), mask)
+            Lobe(parts.flatMap { groups[it] }.sorted(), mask) {
+                parts.filter { parts.size > 1 && isClosed(it, owner, width, height) }
+                    .map { part -> Lobe(groups[part], BooleanArray(size) { owner[it] == part }) }
+            }
         }
+    }
+
+    /** Whether most of the edge of [part] is the outline of the shape, not where the [owner] next to it begins. */
+    private fun isClosed(part: Int, owner: IntArray, width: Int, height: Int): Boolean {
+        var edge = 0
+        var open = 0
+        for (index in owner.indices) {
+            if (owner[index] != part) continue
+            val x = index % width
+            val left = if (x > 0) owner[index - 1] else -1
+            val right = if (x < width - 1) owner[index + 1] else -1
+            val above = if (index >= width) owner[index - width] else -1
+            val below = if (index < (height - 1) * width) owner[index + width] else -1
+            if (left == part && right == part && above == part && below == part) continue
+            edge++
+            // -1 is outside the shape
+            val isOpen = (left >= 0 && left != part) || (right >= 0 && right != part) ||
+                (above >= 0 && above != part) || (below >= 0 && below != part)
+            if (isOpen) open++
+        }
+        return open <= MAX_OPEN * edge
     }
 
     /**
@@ -986,6 +1028,9 @@ object BubbleDetector {
 
     /** Two parts of a fill are two bubbles when the widest path between them is under this share of the narrower one's width. */
     const val NECK_RATIO = 0.88
+
+    /** Up to this share of its edge a part may border on the next one and still be a bubble by itself. */
+    private const val MAX_OPEN = 0.45
 
     /** A line's fill must reach this share of the line's width and height around its centre: a background, not a gap beside it. */
     private const val MIN_SURROUND = 0.8

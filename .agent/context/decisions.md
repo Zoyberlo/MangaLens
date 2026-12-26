@@ -844,6 +844,25 @@ here), so by it a Thai text would pass. One with a letter the font lacks (Vietna
 written in the phone's font whole. A mark may come from there by itself: "№" does on the MI 9.
 The word panel and the saved spots keep the app's font.
 
+## How tall the original's letters are is told by their ink, not by their box
+
+**What** (2026-12-25, `LetterHeights`): the size of an answer, the room round a line and what is a letter's size all go by
+how tall the original's lettering is. That was ML Kit's box, and its box round one and the same line differs when a strip
+is scrolled by a pixel or two: on 50 screens, each at six places (0, 2, 5, 11, 23 and 60 pixels on), by 17% in the
+middle and by over a quarter for 85 lines of 283. The ink is the same wherever the screen begins: 0% in the
+middle, over a twentieth for 9 lines.
+**How:** the line parted in ink and ground, the pieces that stand in its row on one foot, and of these the height that a
+quarter reach: of small letters as many are as tall as capitals. Too few pieces, a line on its side, letters run
+together with one another or with art, so that those left fill less than 0.35 of the line's width (one line of a hundred;
+0.82 is the middle): then the box, as before.
+**In the box's measure** (`boxOf`): every number that goes by a line's size was found with ML Kit's boxes, so the height is
+turned into what they are in the mean, 1.09 of a capital, 1.2 for small letters, 1.41 for those with tails (24,447 lines
+of 1,071 pages). The middle size of an answer stays 11.7 sp; 132 of 7,140 texts are over a tenth larger and 319 smaller,
+and by eye the new height fits the letters better.
+**It gives:** of 142 texts wholly on the screen at all six places 35 changed their size by over a tenth, now 11.
+**Cost:** 2 to 6 ms a screen on the MI 9 (11 screens and pages, debug build; 35 ms once, on the first page after a start).
+**Don't:** use it for what lines are one text (`OcrLayout.canJoin`) without measuring that again.
+
 ## Sounds drawn over the art stay, those in bubbles are translated
 
 **What** (2026-12-24, the owner's decision, for pages and strips alike): a block outside every
@@ -1203,6 +1222,14 @@ pink, grey or black.
   joins lines, and the shapes depend on the lines' boxes. It would be done twice.
 **Don't:** loosen a test for one missed bubble without the 179 pages
 (`BubbleSearchPagesTest`): text over a drawing passes most of them.
+**Bubbles that a sound ties together are taken one by one** (2026-12-25, version 9, `Lobe.parts`): lettering across an
+outline breaks it, and by where its line's box ends, a pixel up or down, it counted to the bubble or to the panel. Then the
+whole was no bubble, and none of its parts either (*mko17* p7, "LET'S..." and "HUR...RY!"). Now each part is tried by itself, last
+of all, where the second search has found nothing too: up to 0.45 of its edge may border on another part, and it must
+bulge (`SoundFrame.isBubble`). Such a shape counts as one of the second search's, or drawn sounds in it are
+translated. **Tried and worse:** the parts before the second search (it finds many of them whole, the parts have a
+straight cut), and to grow the parts from the middle of the lines, not from their boxes.
+
 **A letter that touches the outline is no part of it** (2026-12-23, version 8, `OutlineDents`):
 the two are one piece of ink, the shape ran round the letter, and an "F" stayed on the page
 beside the translation. The dent is closed with a straight line when the way round it is long

@@ -23,7 +23,7 @@
   "clusters": [
     {"lines":[0,1,2,3,4,5,6,7],"box":[128,15288,810,15850],"text":"I MAY BE THE HERO, BUT I DIONT BEAT THE DEMON KING ON MY OWN. I COULON'T HAVE MADE IT THIS FAR WITHOUT MY COMPANIONS.","repaired":null,"confident":true,"translation":"Я можу бути героєм, але я не переміг короля демонів сам. Я не зайшов так далеко без своїх супутників.","dropped":null}
   ],
-  "bubbleVersion": 8,
+  "bubbleVersion": 9,
   "bubbles": [
     {"outline":[66,15225,576,15225,576,15538,66,15538],"inner":[66,15225,577,15539]},
     {"outline":[365,15594,875,15594,875,15908,365,15908],"inner":[365,15594,876,15909]}

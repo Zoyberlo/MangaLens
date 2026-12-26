@@ -42,14 +42,43 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
    what is wrong, the evidence (a file and line, a device, a log, the date), the
    files a fix would touch, and the status `open`. A fix needs the owner's OK like
    any other change (`AGENTS.md` → "Ask before you build").
+6. **Give it a harm and a frequency** before work starts on it ("What to mend first"),
+   and count its row again after the mend.
 
 ## In progress
 
 | Since | Who | Task | Files |
 |---|---|---|---|
-| 2026-12-25 | MangaLens side session (5cb5b685) | DEF-47, then what a long strip's result owes to where it is scrolled to (DEF-51) | `mihon/feature/translate/` and its tests, the docs of the feature |
+| 2026-12-26 | MangaLens side session (5cb5b685) | DEF-51: the outline of see-through bubbles, then rows 3, 4 and 6 of "What to mend first" | `mihon/feature/translate/` and its tests, the docs of the feature |
 
 ## Known defects
+
+### What to mend first (2026-12-26, the owner's rule)
+
+The owner, 2026-12-26: the common errors first, then the single ones, and a rare error that spoils the meaning goes before a
+common trifle. So each kind of error has a harm and a frequency, and the work goes by harm x frequency. A new defect gets
+both before anyone starts on it; after a mend its row is counted again.
+
+Harm: **10** the reader is misled or cannot read it, **3** it gets in the way, **1** it only looks bad.
+Frequency: cases per 100 pages or screens, 6.7 texts to translate on each (7,148 texts on 1,064 pages).
+
+| # | Error | Harm | Per 100 | Score | Counted on | State |
+|---|---|---|---|---|---|---|
+| 1 | Google's answer has another meaning ("fell through" as "came true", "evenly matched" as "even") | 10 | ~60 | ~600 | 14 of 153 stored answers against the references, by eye; two more came from misreadings mended since; answers of 2026-12-21 to 25, 23 pages, three titles | needs a translator that sees the page: Gemini, whose key only the owner can add |
+| 2 | Wrong gender of the speaker, "ти" and "ви" mixed | 3 | ~30 | ~90 | the same 153, 7 | as 1 |
+| 3 | A wrong letter in a word | 10 | ~7 | ~70 | 4 of 360 texts, by eye | open; which slips is to be listed |
+| 4 | Texts joined, parted, or a piece lost | 10 | ~7 | ~70 | 4 of 60 screens on the MI 9 | open, each of another cause (DEF-51) |
+| 5 | A wrong mark or capital | 1 | ~35 | ~35 | 19 of 360 texts, by eye | open |
+| 6 | Text much smaller than it could be, or beside its place | 3 | ~7 | ~21 | 4 of 60 screens | open |
+| 7 | See-through bubble not found, its text small | 3 | ~5 | ~15 | 3 of 60 screens | a draft is ready (rays) |
+| 8 | A drawn sound translated, or a spoken one left | 1 | ~3 | ~3 | 2 of 60 screens | open |
+| 9 | Dots or hair wiped with the letters, letters left over | 1 | ~3 | ~3 | 4 of 120 screens | open, no safe rule (DEF-48) |
+| 10 | An ugly break in a word | 1 | ~2 | ~2 | 1 of 60 screens | open |
+| 11 | A size over a tenth larger or smaller when a strip is translated again a few pixels on | 1 | ~22, was ~70 | ~22 | 50 screens at six places each: 11 of 142 texts, was 35 | mended 2026-12-26 (DEF-51); what is left is mostly boxes on art |
+| - | Speech not found at all | 10 | none seen | - | 0 of 100 pieces of pages | watch it: one case would go to the top |
+
+The counts are small, so a score is right to about half or double. Rows 4 and 6 to 10 are what the second 60 pages left after the
+mends of 2026-12-25, not a new count.
 
 ### DEF-1 — The merge of Mihon `main` has not been checked on a device (2026-12-20)
 
@@ -896,9 +925,17 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   larger than the tiny original, and too far (*mko08* p39); "CHEW" on a hand taken for a
   bubble (*nja08* p12); "Kyaha~" left in English (*mko26* p10); "Music Artist | Levi" one text in one of two shots (*mko23* p5).
 - **Left, small slips of the reading:** "...RAN," on a coloured ground loses its leading dots; "(Hate)A" has a letter too many.
-- **Left: a strip's result depends on where it is scrolled to.** Two pixels further "О, пані Чу." is 20.7 sp and not 24.5 (*nzh22* p5),
-  and five pixels further two bubbles at the screen's top are not found (*mko17* p7): the lines' boxes come out otherwise. At the same
-  place the result is the same, before and after this change.
+- **A strip's result depended on where it is scrolled to** (mended 2026-12-26, awaiting owner review). Two pixels further "О, пані Чу."
+  was 20.7 sp and not 24.5 (*nzh22* p5), and five pixels further two bubbles were not found (*mko17* p7). Measured on 50 screens of 15
+  strips at six places each: of 142 texts 89 were not quite the same everywhere, now 27; the size differed by over a tenth
+  for 35, now 11. The size goes by the ink now (`decisions.md`, "How tall the original's letters are"), and bubbles that a sound
+  lettered across an outline ties to the panel are taken one by one (`BubbleDetector`, `Lobe.parts`). On the MI 9 at two places
+  five pixels apart: "О, пані Чу." 21.6 at both, was 19.8 and 20.7; four texts of *mko19* p5 13.3 at both, were 12.3 to 20.3.
+- **Left of it:** lettering of the art, signs and names of groups that ML Kit finds at one place and not at another (10 of the 27);
+  boxes on art, up to 15% larger or smaller with their lines' boxes; a line read otherwise (*mko23* p5, "Music Artist | Levi").
+- **Left, see-through bubbles:** where the art behind one changes at a panel's edge its outline is not found (*nzh23* p5, *mko00* p8,
+  *vko10* p23). The answer stands on the smooth ground, but keeps to the original's lines and is smaller than it could be: the
+  bubble has room all round.
 - **Left, the look:** words broken in a narrow bubble, "Мага-зин-тримай!" (*nja14* p15); "ти СВОЛОТА!" with the original's odd
   capitals (*nja06* p10); a small answer beside a large original (*nja15* p6); boxes on smooth ground and in see-through bubbles (*nja03* p24, *nja09* p13,
   *nja15* p3, *nzh23* p5: DEF-47).
