@@ -148,12 +148,22 @@ class TextFitter(private val unit: Float, private val widthOf: (String) -> Float
         // One space for each, so that a line's offsets stay the text's own
         val written = text.replace(WHITESPACE, " ")
         fun with(narrow: Float, enlarged: Float): FittedText? {
-            val fitted = fit(Words(written, narrow), area, enlarged, lettering, margin, moveUpAndDown)
-            if (fitted == null || fitted.isStraight) return fitted
+            fun on(axis: Axis) =
+                fit(Words(written, narrow, axis), area, enlarged, lettering, margin, moveUpAndDown)
+            val fitted = on(Axis.ANY) ?: return null
+
+            // At an edge, to get past a corner of its place, it looks pushed aside
+            fun FittedText.inMiddle(): FittedText {
+                if (lines.isEmpty() ||
+                    abs(lines.map { it.centre }.average() - area.centreX) <= OFF_AXIS * size
+                ) {
+                    return this
+                }
+                return on(Axis.MIDDLE)?.takeIf { it.size >= size * WORTH_STRAIGHT } ?: this
+            }
+            if (fitted.isStraight) return fitted.inMiddle()
             // A line that stands aside from the others looks like another text
-            val straight =
-                fit(Words(written, narrow, onOneAxis = true), area, enlarged, lettering, margin, moveUpAndDown)
-            return straight?.takeIf { it.size >= fitted.size * WORTH_STRAIGHT } ?: fitted
+            return (on(Axis.ONE)?.takeIf { it.size >= fitted.size * WORTH_STRAIGHT } ?: fitted).inMiddle()
         }
 
         val asDrawn = with(narrow = 1f, enlarged)
@@ -237,7 +247,7 @@ class TextFitter(private val unit: Float, private val widthOf: (String) -> Float
             }
             if (text.lines.indices.any { (spans[it]?.width ?: 0f) - 2 * pad < text.lines[it].width }) continue
             val centres = centresIn(spans.map { it!! }, text.lines.map { it.width }, area, pad)
-            if (words.onOneAxis && !isStraight(centres, text.size)) continue
+            if (!stands(centres, text.size, words.axis, area)) continue
             return FittedText(
                 size = text.size,
                 lineHeight = text.lineHeight,
@@ -269,6 +279,13 @@ class TextFitter(private val unit: Float, private val widthOf: (String) -> Float
         val (least, most) = from.max() to to.min()
         val axis = if (least <= most) area.centreX.coerceIn(least, most) else (least + most) / 2
         return spans.indices.map { if (from[it] < to[it]) axis.coerceIn(from[it], to[it]) else (from[it] + to[it]) / 2 }
+    }
+
+    /** Whether lines with their middles at [centres] stand as [axis] asks. */
+    private fun stands(centres: List<Float>, size: Float, axis: Axis, area: FitArea) = when (axis) {
+        Axis.ANY -> true
+        Axis.ONE -> isStraight(centres, size)
+        Axis.MIDDLE -> centres.all { abs(it - area.centreX) <= OFF_AXIS * size }
     }
 
     private fun isStraight(centres: List<Float>, size: Float) = centres.max() - centres.min() <= OFF_AXIS * size
@@ -318,7 +335,7 @@ class TextFitter(private val unit: Float, private val widthOf: (String) -> Float
             val fewer = min(broken, (best?.broken ?: Int.MAX_VALUE) - 1)
             val lines = words.wrap(size, spans.map { it!!.width - 2 * pad }, fewer) ?: continue
             val centres = centresIn(spans.take(lines.size).map { it!! }, lines.map { it.width }, area, pad)
-            if (words.onOneAxis && !isStraight(centres, size)) continue
+            if (!stands(centres, size, words.axis, area)) continue
             best = FittedText(
                 size = size,
                 lineHeight = lineHeight,
@@ -333,6 +350,9 @@ class TextFitter(private val unit: Float, private val widthOf: (String) -> Float
         return best
     }
 
+    /** Where the lines' middles are to stand: anywhere, under each other, or under each other in the middle of the area. */
+    private enum class Axis { ANY, ONE, MIDDLE }
+
     private class Line(val text: String, val start: Int, val width: Float, val broken: Boolean)
 
     /** Where [line] begins: at a piece of the text, or [cut] letters into it; [isBroken]: its word is already. */
@@ -343,9 +363,9 @@ class TextFitter(private val unit: Float, private val widthOf: (String) -> Float
 
     /**
      * A text cut where a line may end, with the widths of the pieces, its letters [narrow] of the font's width. Its
-     * lines are to stand [onOneAxis].
+     * lines are to stand on [axis].
      */
-    private inner class Words(private val text: String, val narrow: Float, val onOneAxis: Boolean = false) {
+    private inner class Words(private val text: String, val narrow: Float, val axis: Axis) {
 
         /** From [start], [whole] with the space after it, [bare] without. */
         private inner class Piece(val start: Int, val whole: String) {

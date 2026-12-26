@@ -802,7 +802,9 @@ tested Python version (`TextFitPagesTest` holds the Kotlin to it):
   at 97.5% of the size are tried round the middle. Off by over 5%: 264 of 979 bubbles before, 106 now;
 - **all lines on one axis** where one goes through all rows (2026-12-26, `Words.onOneAxis`, `centresIn`): when a layout's lines
   stand apart by more than half a capital, one on a common axis is taken if it is at least 0.9 of the size. A line that stands aside looks like
-  another text. Where there is none, each line moves towards the axis as far as its row allows;
+  another text. Where there is none, each line moves towards the axis as far as its row allows. An axis at an edge, to get past a corner of the
+  next frame, looks pushed aside: the text is laid out once more round the middle of its place, and that is taken at 0.9 of the size. On 200
+  screens 20 change, some 14 for the better by eye, none for the worse; 11 are smaller, by 5% on average;
 - **a word is broken with a hyphen** only when the text would be under 10 sp and
   under 1.3× the original's capitals, only for a size at least 22% larger, and
   once a word ("темно-синій" counts as one word). `Hyphenation` breaks between

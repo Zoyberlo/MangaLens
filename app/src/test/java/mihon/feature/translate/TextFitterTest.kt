@@ -141,6 +141,14 @@ class TextFitterTest {
         }
 
         @Test
+        fun `not at an edge to get past the corner of the next frame`() {
+            // Two frames joined: the other one's text has the lower right corner
+            val place = area(110, 74) { x, y -> x + y < 112 }
+            val fitted = fitter.inBubble("Можливо, воно завжди було там з її дитинства,", place, lettering = 11f)!!
+            for (line in fitted.lines) line.centre shouldBe (place.centreX plusOrMinus 0.35f * fitted.size)
+        }
+
+        @Test
         fun `lines stand on one axis though a row beside has more room`() {
             // Another text takes the first rows but for their end, where "О! Та" stood by itself
             val place = area(120, 80) { x, y -> y >= 18 || x >= 55 }
