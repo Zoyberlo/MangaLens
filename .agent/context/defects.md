@@ -49,7 +49,6 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 
 | Since | Who | Task | Files |
 |---|---|---|---|
-| 2026-12-26 | MangaLens side session (5cb5b685) | DEF-51: rows 4 to 8 of "What to mend first" | `mihon/feature/translate/` and its tests, the docs of the feature |
 
 ## Known defects
 
