@@ -253,19 +253,21 @@ internal object Masks {
 
     /** [mask] grown [by] pixels to every side, corners too. */
     fun grown(mask: BooleanArray, width: Int, height: Int, by: Int): BooleanArray {
-        // Along the rows, then down the columns: how many pixels since the last one set, and until the next
+        // Along the rows, then down the columns: how many rows since the last one set, and until the next
         val along = BooleanArray(mask.size)
         for (y in 0 until height) {
             val row = y * width
-            var reach = -1
-            for (x in 0 until width) {
-                if (mask[row + x]) reach = x + by
-                if (x <= reach) along[row + x] = true
-            }
-            reach = width
-            for (x in width - 1 downTo 0) {
-                if (mask[row + x]) reach = x - by
-                if (x >= reach) along[row + x] = true
+            var done = 0
+            var x = 0
+            while (x < width) {
+                if (!mask[row + x]) {
+                    x++
+                    continue
+                }
+                val start = maxOf(x - by, done)
+                while (x < width && mask[row + x]) x++
+                done = minOf(x + by, width)
+                along.fill(true, row + start, row + done)
             }
         }
         // All columns at once, a row at a time: that is how the pixels lie in memory

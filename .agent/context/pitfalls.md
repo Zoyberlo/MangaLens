@@ -126,6 +126,15 @@ happened, then how to avoid it.
     **Avoid:** time old and new by turns and in mirrored order (new, old, old, new), drop
     each round's first run, and compare the parts in the log's `Read … lines` line. Check by
     the hash that the build you time is the one installed.
+16. **A debug build's times say little, however it is compiled** (2026-12-26). Android compiles nothing of a debuggable app: after
+    `cmd package compile` it is still `status=quicken`. A page took over a quarter longer in one than in the same code without the flag, and steps new to the
+    code looked dear that are not. **Avoid:** build without the flag ([`verify.md`](../processes/verify.md) → "Times"), and before the first
+    number see that `adb shell dumpsys package dexopt` says `status=speed` for the app. Such a build for older code comes out of this folder too: a
+    worktree has no `keystore.properties`, so its APK is signed otherwise and does not install over the app (**never** uninstall it for that).
+17. **Two scripts on one phone tap into other apps** (2026-12-26). One installed a build while the other was still tapping: our app was gone, and the tap
+    opened the owner's clock from the home screen. Nothing was changed there. The same day a script begun with `&` lived on unseen after its command had ended, and
+    tapped beside the next one. **Avoid:** one script at a time, by a lock and not by a wait with a limit; look who holds a lock before taking it away;
+    no `&`; and no tap or swipe before `dumpsys window` says our app is in front.
 
 ## Models
 

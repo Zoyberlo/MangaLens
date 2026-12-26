@@ -262,6 +262,7 @@ stayed within 3 blocks and 2 lines.
   stood beside the answer, which had no question in it. `MissedInk` has the strokes but not the dots, too small for letters, and
   without them both models read "17" or "12". So a short row under a line that reads as no word is read once more with 0.45 of its height below
   it, and taken when both see the same marks and the first is 90% sure. On 1,064 pages 8 rows, all right, and no other line changed.
+  **Only a row that reads as two signs or more** is asked about again: all 8 did, and of the 205 rows once asked 181 did not; asking took 40 ms on a page that had one.
 - **Where the second model is not asked:** a line PaddleOCR is 99% sure of (98.5% until 2026-12-25) when
   ML Kit reads the same words, a new row it is as sure of when all words are known,
   a piece of the page it can make nothing of, a line about to be read again wider.
@@ -787,6 +788,11 @@ zoom:** the lines broke differently at every step of a pinch, and the text
 jumped. **Not on the main thread** (2026-12-22): it took up to 0.32 s there, and
 held up a page turn. The plan before stays on screen until the next is ready; the
 originals are laid out after it, for a tap on a block.
+**Several texts at once, each searched for only as far as it is of use** (2026-12-26). The rules below ask for a text's size up to six times over, and
+each search began from nothing: laying a page out took 97 ms on the MI 9, and 58 before these rules. Now the pieces of a text are measured once, a later search begins at
+the size it has to reach and ends at once when nothing fits there, and the texts of a page are laid out side by side (`TranslationOverlayView.planOf`),
+**not** on `SideBySide`'s threads, where they would wait for the next page's lines to be read. 2.7% of 2,382 texts came out in another size, for they lay
+within a hair of a rule's threshold.
 **The rules**, each measured on 979 bubbles and 212 boxes of 62 titles with a
 tested Python version (`TextFitPagesTest` holds the Kotlin to it):
 - margin 3.5% of the shorter side in a bubble, 6% in a box (it has a border), at
@@ -1339,6 +1345,13 @@ colours of 847 pages the same to the pixel before and after:
   each pixel; the bitmap is read once for a bubble, not pixel by pixel (`BubbleGround.of` asked up to 44,000 times).
 - **What one block's window can't reach is left out before its pixels are gone over** (`PlainGround`): the other blocks further
   off than its corners, the shapes that are nowhere near.
+- **What a bubble needs is looked at block by block, for all bubbles at once** (2026-12-26, `BlockGrounds`, `looks`): what goes from under each
+  text, what stands outside the shape, the art beside it. By the bubble, three threads waited for the largest one.
+- **Colours are made up only where something is painted** (2026-12-26, `UnevenGround.filled`), not for the whole box, and its middle colour is
+  counted in one go. The patches of 1,165 pages are the same to the pixel.
+- **What the mends of the night before had cost, and what came back** (2026-12-26, the MI 9, builds without the debuggable flag and compiled whole, medians of
+  two or three rounds by turns, no network). Seven paged pages, the evening before -> after the night -> with these: whole 1,121 -> 1,214 -> 1,176 ms, of it grounds 59 -> 93 -> 65;
+  the layout, which comes after, 58 -> 97 -> 63. The most on one page: 242 ms more, now 87. Three strips: 820 -> 836 -> 806.
 - **The border of a region is counted once** for all twelve balls (`Reached.borderOf`): a pixel leaves it when
   the last of the four beside it is taken in, and that is known from the order they were.
 

@@ -219,8 +219,7 @@ internal object UnevenGround {
             clip(zoneOf(other, WHOLE_LINE), box)?.forEach { x, y -> isGround[box.index(x, y)] = false }
         }
         if (isGround.none { it }) return null
-        val filled = filled(pixels, isGround, width, height)
-        return GroundPatch(box, IntArray(pixels.size) { if (letters[it]) filled[it] else 0 })
+        return GroundPatch(box, filled(pixels, isGround, letters, width, height))
     }
 
     /**
@@ -358,8 +357,7 @@ internal object UnevenGround {
         val isGround = BooleanArray(pixels.size) { !near[it] && !drawn[it] }
         for (other in others) clip(other.grownBy(1), box)?.forEach { x, y -> isGround[box.index(x, y)] = false }
         if (isGround.none { it }) return null
-        val filled = filled(pixels, isGround, width, height)
-        return GroundPatch(box, IntArray(pixels.size) { if (out[it]) filled[it] else 0 })
+        return GroundPatch(box, filled(pixels, isGround, out, width, height))
     }
 
     /**
@@ -394,81 +392,143 @@ internal object UnevenGround {
     }
 
     /**
-     * [pixels] with those that are not [known] made up from the known ones round them: the picture is halved until
-     * every square has some, and each gap takes what the smaller picture has there.
+     * What to paint where [wanted], see-through elsewhere, made up from the [known] ones of [pixels] round it: the
+     * picture is halved until every square has some, and each gap takes what the smaller picture has there.
      */
-    private fun filled(pixels: IntArray, known: BooleanArray, width: Int, height: Int): IntArray {
-        val levels = mutableListOf(Level(width, height))
-        with(levels[0]) {
-            for (index in pixels.indices) {
+    private fun filled(
+        pixels: IntArray,
+        known: BooleanArray,
+        wanted: BooleanArray,
+        width: Int,
+        height: Int,
+    ): IntArray {
+        val half = Level((width + 1) / 2, (height + 1) / 2)
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                val index = y * width + x
                 if (!known[index]) continue
-                weight[index] = 1f
-                for (channel in 0..2) colour[channel][index] = (pixels[index] shr (16 - 8 * channel) and 0xFF).toFloat()
+                val colour = pixels[index]
+                half.add(
+                    y / 2 * half.width + x / 2,
+                    1f,
+                    (colour shr 16 and 0xFF).toFloat(),
+                    (colour shr 8 and 0xFF).toFloat(),
+                    (colour and 0xFF).toFloat(),
+                )
             }
         }
+        half.toMeans()
+        val levels = mutableListOf(half)
         while (levels.last().run { max(this.width, this.height) } > 1) levels += levels.last().halved()
         for (at in levels.size - 2 downTo 0) levels[at].fillFrom(levels[at + 1])
-        val whole = levels[0]
-        return IntArray(pixels.size) { index ->
-            (0..2).fold(0xFF) { colour, channel ->
-                colour shl 8 or whole.colour[channel][index].roundToInt().coerceIn(0, 255)
-            }
+        val filled = IntArray(pixels.size)
+        half.forTwiceAsLarge(width, height, wanted::get) { index, r, g, b ->
+            filled[index] = (0xFF shl 24) or (levelOf(r) shl 16) or (levelOf(g) shl 8) or levelOf(b)
         }
+        return filled
     }
+
+    private fun levelOf(mean: Float) = mean.roundToInt().coerceIn(0, 255)
 
     /** A picture of mean colours, and how many known pixels are in each. */
     private class Level(val width: Int, val height: Int) {
         val weight = FloatArray(width * height)
-        val colour = Array(3) { FloatArray(width * height) }
+        val r = FloatArray(width * height)
+        val g = FloatArray(width * height)
+        val b = FloatArray(width * height)
+
+        fun add(index: Int, count: Float, r: Float, g: Float, b: Float) {
+            weight[index] += count
+            this.r[index] += r * count
+            this.g[index] += g * count
+            this.b[index] += b * count
+        }
+
+        /** Once all is added. */
+        fun toMeans() {
+            for (index in weight.indices) {
+                val count = weight[index]
+                if (count == 0f) continue
+                r[index] /= count
+                g[index] /= count
+                b[index] /= count
+                // The nearest count, not the most
+                weight[index] = min(count, 1f)
+            }
+        }
 
         fun halved(): Level {
             val small = Level((width + 1) / 2, (height + 1) / 2)
-            for (index in weight.indices) {
-                if (weight[index] == 0f) continue
-                val into = index / width / 2 * small.width + index % width / 2
-                small.weight[into] += weight[index]
-                for (channel in 0..2) small.colour[channel][into] += colour[channel][index] * weight[index]
-            }
-            for (index in small.weight.indices) {
-                if (small.weight[index] == 0f) continue
-                for (channel in 0..2) small.colour[channel][index] /= small.weight[index]
-                // The nearest count, not the most
-                small.weight[index] = min(small.weight[index], 1f)
-            }
-            return small
-        }
-
-        /** Gives the gaps the colours of [small], half as large and without any, going over evenly from one to the next. */
-        fun fillFrom(small: Level) {
-            for (index in weight.indices) {
-                if (weight[index] > 0f) continue
-                val x = (index % width - 0.5f) / 2
-                val y = (index / width - 0.5f) / 2
-                val left = x.toInt().coerceIn(0, small.width - 1)
-                val top = y.toInt().coerceIn(0, small.height - 1)
-                val right = min(left + 1, small.width - 1)
-                val bottom = min(top + 1, small.height - 1)
-                val across = (x - left).coerceIn(0f, 1f)
-                val down = (y - top).coerceIn(0f, 1f)
-                for (channel in 0..2) {
-                    val from = small.colour[channel]
-                    val above = from[top * small.width + left] * (1 - across) + from[top * small.width + right] * across
-                    val below =
-                        from[bottom * small.width + left] * (1 - across) + from[bottom * small.width + right] * across
-                    colour[channel][index] = above * (1 - down) + below * down
+            for (y in 0 until height) {
+                for (x in 0 until width) {
+                    val index = y * width + x
+                    if (weight[index] == 0f) continue
+                    small.add(y / 2 * small.width + x / 2, weight[index], r[index], g[index], b[index])
                 }
             }
+            return small.also(Level::toMeans)
+        }
+
+        /** Gives the gaps the colours of [small], half as large and without any. */
+        fun fillFrom(small: Level) = small.forTwiceAsLarge(width, height, { weight[it] == 0f }) { index, r, g, b ->
+            this.r[index] = r
+            this.g[index] = g
+            this.b[index] = b
+        }
+
+        /** The colours here at each [wanted] pixel of a picture twice as large, going over evenly from one to the next. */
+        inline fun forTwiceAsLarge(
+            wide: Int,
+            high: Int,
+            wanted: (index: Int) -> Boolean,
+            give: (index: Int, r: Float, g: Float, b: Float) -> Unit,
+        ) {
+            for (y in 0 until high) {
+                val inY = (y - 0.5f) / 2
+                val top = inY.toInt().coerceIn(0, height - 1)
+                val down = (inY - top).coerceIn(0f, 1f)
+                val above = top * width
+                val below = min(top + 1, height - 1) * width
+                for (x in 0 until wide) {
+                    val index = y * wide + x
+                    if (!wanted(index)) continue
+                    val inX = (x - 0.5f) / 2
+                    val left = inX.toInt().coerceIn(0, width - 1)
+                    val right = min(left + 1, width - 1)
+                    val across = (inX - left).coerceIn(0f, 1f)
+                    give(
+                        index,
+                        r.between(above + left, above + right, below + left, below + right, across, down),
+                        g.between(above + left, above + right, below + left, below + right, across, down),
+                        b.between(above + left, above + right, below + left, below + right, across, down),
+                    )
+                }
+            }
+        }
+
+        /** Between four neighbours of [this]: [across] of the way to the right ones, [down] of it to the lower ones. */
+        fun FloatArray.between(a: Int, b: Int, c: Int, d: Int, across: Float, down: Float): Float {
+            val above = this[a] * (1 - across) + this[b] * across
+            val below = this[c] * (1 - across) + this[d] * across
+            return above * (1 - down) + below * down
         }
     }
 
     /** The middle level of each channel of the first [count] of [colours]. */
-    private fun middleOf(colours: IntArray, count: Int): Int = (0..2).fold(0) { middle, channel ->
-        val levels = IntArray(256)
-        for (index in 0 until count) levels[colours[index] shr (16 - 8 * channel) and 0xFF]++
-        var seen = 0
-        middle shl 8 or levels.indexOfFirst { level ->
-            seen += level
-            seen * 2 > count
+    private fun middleOf(colours: IntArray, count: Int): Int {
+        // All three in one go: this is asked of every pixel of a bubble
+        val levels = IntArray(3 * 256)
+        for (index in 0 until count) {
+            val colour = colours[index]
+            levels[colour shr 16 and 0xFF]++
+            levels[256 + (colour shr 8 and 0xFF)]++
+            levels[512 + (colour and 0xFF)]++
+        }
+        return (0..2).fold(0) { middle, channel ->
+            var seen = 0
+            var level = -1
+            while (seen * 2 <= count) seen += levels[256 * channel + ++level]
+            middle shl 8 or level
         }
     }
 

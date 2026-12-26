@@ -137,6 +137,8 @@ gradle.lifecycle.beforeProject { p ->
 ```
 
 It is still the `.dev` app with the debug key and the debug log; only `run-as` no longer works.
+Then have all of it compiled, so that every build is treated alike, and look that it was (`status=speed`; a debuggable one stays at `quicken`):
+`adb shell cmd package compile -m speed -f app.mangalens.dev`, `adb shell dumpsys package dexopt`.
 **Never** put the flag into `build.gradle.kts`. The two builds are compared by turns, warm
 ([`pitfalls.md`](../context/pitfalls.md) #13), and with the screen lit: with it off the phone slows its chips.
 

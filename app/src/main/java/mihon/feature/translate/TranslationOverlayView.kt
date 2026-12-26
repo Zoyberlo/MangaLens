@@ -19,6 +19,9 @@ import eu.kanade.tachiyomi.util.system.isDebugBuildType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
@@ -637,15 +640,17 @@ class TranslationOverlayView(context: Context) : View(context) {
     /**
      * Lays [blocks] out on a page [scale] times as large as its image, none of
      * them selected. They arrive one by one: those whose place is the same as in
-     * the [old] plan keep what was laid out.
+     * the [old] plan keep what was laid out. Several at once: a long text in a
+     * narrow bubble takes 0.1 s by itself. Not on [SideBySide]'s threads, where
+     * it would wait for the next page's lines to be read.
      */
-    private fun planOf(
+    private suspend fun planOf(
         blocks: List<TranslatedBlock>,
         pageWidth: Int,
         scale: Float,
         font: TranslationFont,
         old: Plan?,
-    ): Plan {
+    ): Plan = coroutineScope {
         val layout = OverlayPlan.of(
             blocks.map { block ->
                 BlockPlace(
@@ -661,27 +666,28 @@ class TranslationOverlayView(context: Context) : View(context) {
             scale = scale,
             page = TextBox(0, 0, imageWidth, imageHeight),
         )
+        fun Shown.write(onGround: Boolean) = write(block.shownText, onGround, Writers(font, scale))
         val shown = layout.order.map { index ->
-            val block = blocks[index]
-            val place = layout.blocks[index]
-            val cutBy = place.cutBy.map { blocks[it.index] }
-            old?.inOrder?.firstOrNull { old.font == font && it.block == block && it.cutBy == cutBy }
-                ?: Shown(block, place, cutBy, scale)
-        }
-        val writers = Writers(font, scale)
-        fun write(shown: Shown, onGround: Boolean) = shown.write(shown.block.shownText, onGround, writers)
-        val written = shown.map { write(it, onGround = true) }
-        // Any of the writers can tell
-        val needing = writers.of(LetterStyle.REGULAR, text = "").needingBoxes(written, shown.map { it.place })
-            .map(shown::get)
-        needing.forEach { write(it, onGround = false) }
-        val hidden = shown.count { write(it, onGround = it !in needing).isHidden }
+            async {
+                val block = blocks[index]
+                val place = layout.blocks[index]
+                val cutBy = place.cutBy.map { blocks[it.index] }
+                val kept = old?.inOrder?.firstOrNull { old.font == font && it.block == block && it.cutBy == cutBy }
+                (kept ?: Shown(block, place, cutBy, scale)).also { it.write(onGround = true) }
+            }
+        }.awaitAll()
+        val written = shown.map { it.write(onGround = true) }
+        // Any writer can tell
+        val needing = Writers(font, scale).of(LetterStyle.REGULAR, text = "")
+            .needingBoxes(written, shown.map { it.place }).map(shown::get)
+        needing.map { async { it.write(onGround = false) } }.awaitAll()
+        val hidden = shown.count { it.write(onGround = it !in needing).isHidden }
         if (hidden >
             0
         ) {
             logcat(LogPriority.DEBUG) { "Overlay: no room of their own for $hidden of ${shown.size} blocks" }
         }
-        return Plan(blocks, pageWidth, font, shown, needing.toSet())
+        Plan(blocks, pageWidth, font, shown, needing.toSet())
     }
 
     /** Has the original of each block ready for a tap on it: a long one takes 0.1 s. */

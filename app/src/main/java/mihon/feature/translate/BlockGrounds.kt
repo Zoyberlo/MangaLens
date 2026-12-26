@@ -1,6 +1,7 @@
 package mihon.feature.translate
 
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
 
 /**
  * What each block shown stands on: its bubble with what is drawn in it, or
@@ -61,7 +62,10 @@ internal object BlockGrounds {
 
         // Several utterances in one shape: a part of it for each
         val patches = ConcurrentHashMap<Int, GroundPatch>()
+        val art = ConcurrentHashMap<Int, PixelMask>()
         val cutOff = ConcurrentHashMap<Int, GroundPatch>()
+        // The slow looks at one block each, for all bubbles at once: the largest has most of the work
+        val looks = ConcurrentLinkedQueue<() -> Unit>()
         val bubbles = SideBySide.map(
             layout.blocks.indices.groupBy(::bubbleOf).filterValues { held -> held.any(layout.kept::contains) }.toList(),
         ) { (bubble, held) ->
@@ -94,31 +98,27 @@ internal object BlockGrounds {
             for ((position, block) in held.withIndex()) {
                 val own = layout.blocks[block].members
                 val others = texts.filterIndexed { index, _ -> index !in own }.filterNotNull()
-                UnevenGround.outsideOf(found.outline, lines[position], others, region, page::read)
-                    ?.let { cutOff[block] = it }
+                looks += {
+                    UnevenGround.outsideOf(found.outline, lines[position], others, region, page::read)
+                        ?.let { cutOff[block] = it }
+                }
             }
             held.zip(BubbleParts.split(shape, boxes)).onEachIndexed { position, (block, part) ->
                 if (!isUneven || part == null) return@onEachIndexed
                 val others = lines.filterIndexed { other, _ -> other != position }.flatten()
-                val patch = UnevenGround.patchOf(
-                    part.outline,
-                    lines[position],
-                    region,
-                    others,
-                    shape.drawings,
-                    page::read,
-                )
-                if (patch != null) {
-                    // In a see-through one it is what is behind the text, wherever that goes
-                    val art = if (found.isSeeThrough) {
-                        null
-                    } else {
-                        UnevenGround.artIn(part.outline, lines.flatten(), region, page::read)
+                looks += {
+                    UnevenGround.patchOf(part.outline, lines[position], region, others, shape.drawings, page::read)
+                        ?.let { patches[block] = it }
+                }
+                // In a see-through one it is what is behind the text, wherever that goes
+                if (!found.isSeeThrough) {
+                    looks += {
+                        UnevenGround.artIn(part.outline, lines.flatten(), region, page::read)?.let { art[block] = it }
                     }
-                    patches[block] = GroundPatch(patch.box, patch.pixels, art = art)
                 }
             }
         }.flatten().toMap()
+        SideBySide.map(looks.toList()) { look -> look() }
         val blocks = layout.kept.map { index ->
             val bubble = bubbles[index]
             val turned = if (bubble == null) OcrLayout.turnedBox(linesOf(index)) else null
@@ -130,7 +130,7 @@ internal object BlockGrounds {
                 bubble,
                 turned,
                 plain = null,
-                patch = patches[index],
+                patch = patches[index]?.let { GroundPatch(it.box, it.pixels, art = art[index]) },
                 outside = cutOff[index].takeIf { bubble != null },
             )
         }

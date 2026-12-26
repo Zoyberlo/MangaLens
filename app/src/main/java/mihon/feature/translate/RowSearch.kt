@@ -152,13 +152,17 @@ class RowSearch(
         return all
     }
 
-    /** Whether the row [box] under one of the [lines] may be "!?" rather than letters: it reads as [text], "17". */
+    /**
+     * Whether the row [box] under one of the [lines] may be "!?" rather than letters: it reads as [text], "17". One that
+     * reads as nothing, or as one sign, is art.
+     */
     private fun mayBeMarks(box: TextBox, text: String?, lines: List<ReadLine>): Boolean =
-        text.orEmpty().count(Char::isLetter) < 2 && box.width < LONGEST_MARKS * box.height && lines.any { line ->
-            val gap = box.top - line.box.bottom
-            line.text.any(Char::isLetter) && across(line.box, box) > 0 &&
-                gap > -0.5 * box.height && gap < 1.1 * line.box.height
-        }
+        text != null && text.length >= 2 && text.count(Char::isLetter) < 2 &&
+            box.width < LONGEST_MARKS * box.height && lines.any { line ->
+                val gap = box.top - line.box.bottom
+                line.text.any(Char::isLetter) && across(line.box, box) > 0 &&
+                    gap > -0.5 * box.height && gap < 1.1 * line.box.height
+            }
 
     /**
      * Those of [rows] that are marks alone, "!?" under "WHAT". Their dots are too small for letters, and without them a

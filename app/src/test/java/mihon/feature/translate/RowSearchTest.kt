@@ -26,7 +26,9 @@ class RowSearchTest {
         read: (TextBox) -> CropReading?,
     ): RowSearch {
         val grey = page(ink)
-        return RowSearch(grey, MissedInk(grey), RegressionSet.costs, regions) { crops, _ -> crops.map { read(it.box) } }
+        return RowSearch(grey, MissedInk(grey), RegressionSet.costs, regions) { crops, look ->
+            crops.mapIndexed { index, crop -> read(crop.box).also { look(index, it?.first) } }
+        }
     }
 
     /** What the second finder makes of letters that fill [left] to [right] and [top] to [bottom]. */
@@ -54,9 +56,14 @@ class RowSearchTest {
     fun `marks alone under a line are read with their dots`() {
         val above = line("WHAT", 100, 80, 164)
         val ink = letters(100, 80, 4) + letters(116, 106, 2)
-        fun marks(first: String, second: String, confidence: Float = 0.99f) = search(ink) { box ->
+        fun marks(
+            first: String,
+            second: String,
+            confidence: Float = 0.99f,
+            strokes: String = "17",
+        ) = search(ink) { box ->
             // The strokes by themselves pass for digits
-            if (box.height > 20) reading(second, confidence, first) else reading("17", 0.5f)
+            if (box.height > 20) reading(second, confidence, first) else reading(strokes, 0.5f)
         }.withMissedRows(listOf(above))
         val found = marks("!?", "!?")
         added(found) shouldBe listOf("!?")
@@ -67,6 +74,8 @@ class RowSearchTest {
         added(marks("!?", "17")).shouldBeEmpty()
         added(marks("!?", "?!")).shouldBeEmpty()
         added(marks("!?", "!?", confidence = 0.7f)).shouldBeEmpty()
+        // What reads as one sign is art, and is not looked at again
+        added(marks("!?", "!?", strokes = "1")).shouldBeEmpty()
     }
 
     @Test

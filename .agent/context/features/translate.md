@@ -443,8 +443,8 @@ the search to 179 pages of other titles (outside git).
   they fit.
 - **Laid out once,** with the page as wide as the view, kept until the blocks
   change (`currentPlan`), and only drawn larger on zoom: the lines stay as they
-  are. It takes up to 0.35 s a page on the MI 9 (debug build; 0.02 to 0.23 s on six pages of 2026-12-26), on a background
-  thread; the plan before it stays on screen until then.
+  are. It takes up to 0.15 s a page on the MI 9 (compiled; a debug build takes up to three times that), several texts at once on background
+  threads; the plan before it stays on screen until then.
 - Taps, selection and the corner buttons use the drawn area: the bubble's shape,
   the box as it is turned, or the text where there is no box.
 - A box as big as several bubbles or the whole page comes from the grouping

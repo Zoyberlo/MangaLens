@@ -144,7 +144,7 @@ class TextFitterTest {
         fun `not at an edge to get past the corner of the next frame`() {
             // Two frames joined: the other one's text has the lower right corner
             val place = area(110, 74) { x, y -> x + y < 112 }
-            val fitted = fitter.inBubble("Можливо, воно завжди було там з її дитинства,", place, lettering = 11f)!!
+            val fitted = fitter.inBubble("Скільки ти вже заробила?", place, lettering = 11f)!!
             for (line in fitted.lines) line.centre shouldBe (place.centreX plusOrMinus 0.35f * fitted.size)
         }
 
