@@ -71,10 +71,10 @@ The first screens have been tuned on since, so the second number is the measure.
 | 2 | Text clearly smaller than the original with room left | 3 | 19 -> 7 | 21 | nearly all in narrow manga bubbles, where one long Ukrainian word sets the size. Mended in part 2026-12-26 by narrower letters, awaiting owner review: smaller than the original 4.7% of 979 bubble texts, was 7.7; and by room round the texts on smooth ground (`SmoothGrounds.roomOf`), 32 of 60 larger. To be counted again |
 | 3 | Wrong gender, "ти" and "ви" mixed | 3 | 18 -> 20 | 60 | as 1: the texts alone don't tell who speaks; on the 254 texts 28 of Google's, 2 of Gemini's |
 | 4 | Text off its place: out of the bubble's middle, lines out of line, over a face or the page's edge | 3 | 11 -> 7 | 21 | mended in part 2026-12-26: lines on one axis, texts beside a face or a fist, and after the second count texts in the middle of their place; awaiting owner review, to be counted again |
-| 5 | Two texts in one, or one in two | 10 | 3 -> 5 | 50 | open, single cases: 19 on 1,064 pages, no two that count have one cause (DEF-51). In the second count a list of names run together (*sja06* p5), "ARM" and "PITS!" on both sides of a face, a thought and the note under it |
+| 5 | Two texts in one, or one in two | 10 | 3 -> 5 | 50 | open, single cases: 19 on 1,064 pages, no two that count have one cause (DEF-51). In the second count a list of names run together (*sja06* p5), "ARM" and "PITS!" on both sides of a face, a thought and the note under it. Lists that run together were looked for on all pages: rare, and no rule for them (DEF-51, "Lists in one paragraph") |
 | 6 | A text or a part of it is not there | 10 | 3 -> 4 | 40 | open: logos half read. Rows of dots stay, and marks alone in a row are read (DEF-51), awaiting owner review. A letter by itself, "I...", "Y-", "C,", is not read on 7 of 1,165 pages, for several reasons |
-| 7 | A drawing wiped beside the text | 1 | 14 -> 15 | 15 | mended in part 2026-12-26 (DEF-51), awaiting owner review. What is left is the ground round a text: a screen, a swirl, hair, and small signs beside it. Its causes one by one: DEF-51, "Rows 7 and 8" |
-| 8 | Bits of the original's letters | 1 | 9 -> 10 | 10 | dots beside a box, and a whole row of letters that stands on the outline, go since 2026-12-26 (DEF-51). Left: single letters that touch the outline, tops of letters, logos, drawn sounds (DEF-51, "Rows 7 and 8") |
+| 7 | A drawing wiped beside the text | 1 | 14 -> 15 | - | **accepted as it is by the owner, 2026-12-26:** no more work on it. Mended in part the same day (DEF-51). What is left is the ground round a text: a screen, a swirl, hair, and small signs beside it. Its causes one by one: DEF-51, "Rows 7 and 8" |
+| 8 | Bits of the original's letters | 1 | 9 -> 10 | - | **accepted as it is by the owner, 2026-12-26:** no more work on it. Dots beside a box, and a whole row of letters that stands on the outline, go since 2026-12-26 (DEF-51). Left: single letters that touch the outline, tops of letters, logos, drawn sounds (DEF-51, "Rows 7 and 8") |
 | 9 | A box in a bubble or on plain ground | 1 | 7 -> 3 | 3 | four of them are a translator's notes "Sfx: glance" |
 | 10 | A misread letter that changes the word | 10 | 0.4 of 100 texts | ~7 | half of them in the art; a rule by the dictionary would mend six texts of 7,148 and spoil one |
 | 11 | A drawn sound translated, or a cry left | 1 | 3 -> 20 | 20 | other teams letter other words; the wider list of 2026-12-26 leaves 13 of the 20 as they are drawn, awaiting owner review |
@@ -969,7 +969,7 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   ... pure of" in an odd hand (*cja08* p7), "C," of *zspy* p11. **Nothing wrong:** all of ML Kit's 10, cut rightly across two texts.
 - **Letters left where they stand on the outline** (second count: *szh43* p6, *sko23* p28, *sja02* p7; 5 whole rows and some 8 single letters on 1,165 pages):
   "UNACCEPTABLE" goes now (`OutlineDents.rowOf`), awaiting owner review; "REWARD..." on a round outline half, "STUDYING" in a corner (*aja13* p7) and a single "T" or "D" stay.
-- **Rows 7 and 8, cause by cause** (the finds of the second count that hold when looked at again, 2026-12-26). The next count starts from here:
+- **Rows 7 and 8, cause by cause** (the finds of the second count that hold when looked at again, 2026-12-26). The owner looked at examples the same day and accepted what is left as it is:
   - **Drawings wiped, 15.** Nine: the screen, swirl or hair under the letters goes flat (*sja12* p22 twice, for one). It is the way the ground is made up, from the colours
     round the letters and without any texture, and it happens in each of the kinds (a patch, a plain ground, a shape's own edge), so no one rule mends it.
     Three on two screens: small signs right at a line's end, tick boxes, stars and drops of sweat, taken for its last letters (`EndLetters`). One each: a logo, a box
@@ -982,6 +982,16 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   - **Tried and dropped,** each on all 1,165 pages: single letters that lean on the outline (5 mended, 2 small harms on *aja12* p22); the letters with their rims in place of the
     whole line on a screen of dots (36 parts on 48 pages, hardly to be seen, the dots of "..." left and some boxes back); a shorter reach for a line's last letters (0.35 for 0.75 of
     a letter would save the tick boxes: one screen; of 38 pieces taken from so far some three are letters); rims of one colour on another ground, painted by the letter (29 texts, hardly to be seen, one box back).
+  - **Measured, not built** (2026-12-26): filling the letters' place from the texture beside it, by copying patches that go together, 10 to 100 ms a text on the PC. It looks better on
+    screens of dots, some 36 of 891 such texts, and worse on coloured art, where it leaves stray bits.
+- **Lists in one paragraph** (row 5; 2026-12-26, all 7,803 blocks of 1,165 pages, 6,030 of them of two rows and more): items that are a row each run on as one text, "C." at the end of a line
+  (*nzh22* p7). Eleven pages have such a list in the story, 22 blocks, nearly each made another way: marks (*nzh22* p7), a name with its description and a quote (*sja06* p5), a card or a window
+  of a game (*vzh18* p22, *cko17* p7, *mko02* p16, *zshutin* p133), a glossary (*zinkya* p29), a heading over its text (*mko04* p8, *dko17* p8, *zlevel* p1 and p4). Some more are credits. Most can still be read, for a label or a capital begins each item.
+  **What might tell them, and why it is no rule:**
+  - Two rows and more that begin with a mark ("A.", "1)", "-") or a label ("NAME:"): 13 blocks on 6 pages, all of them lists, but 6 are credits; of the story *nzh22* p7, *vzh18* p22 and a part of *cko17* p7. Not *sja06* p5.
+    This is the one to build if such lists turn out more common, and it needs the two rows: with a mark in front of one only there are 34 blocks, nearly all "-SAN", "NO." and notes with a "*".
+  - Letters of another height, or another weight, from one row on: 133 and 150 blocks, about ten true ones in all. The others are plain sentences: capitals mixed with small letters measure differently. *sja06* p5 is lettered alike throughout.
+  - Rows flush left of which one ends though the next word had room: 60 blocks are flush left, 13 have such a row, 5 of these in the middle of a sentence; of the four names on *sja06* p5 it finds two.
 - **No common cause for the parted ones:** two were cut where a bubble narrows (*cja11* p10, *cja14* p4), two stand on art, the others have wide gaps, ink between, a line's box too tall.
   Tried twice: joining what stands one under the other on one axis mends 2 texts of 7,145.
 - **Left, the look:** words broken in a narrow bubble, "Мага-зин-тримай!" (*nja14* p15); "ти СВОЛОТА!" with the original's odd
