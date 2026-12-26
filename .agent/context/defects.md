@@ -73,8 +73,8 @@ The first screens have been tuned on since, so the second number is the measure.
 | 4 | Text off its place: out of the bubble's middle, lines out of line, over a face or the page's edge | 3 | 11 -> 7 | 21 | mended in part 2026-12-26: lines on one axis, texts beside a face or a fist, and after the second count texts in the middle of their place; awaiting owner review, to be counted again |
 | 5 | Two texts in one, or one in two | 10 | 3 -> 5 | 50 | open, single cases: 19 on 1,064 pages, no two that count have one cause (DEF-51). In the second count a list of names run together (*sja06* p5), "ARM" and "PITS!" on both sides of a face, a thought and the note under it |
 | 6 | A text or a part of it is not there | 10 | 3 -> 4 | 40 | open: logos half read. Rows of dots stay, and marks alone in a row are read (DEF-51), awaiting owner review. A letter by itself, "I...", "Y-", "C,", is not read on 7 of 1,165 pages, for several reasons |
-| 7 | A drawing wiped beside the text | 1 | 14 -> 15 | 15 | mended in part 2026-12-26 (DEF-51), awaiting owner review. What is left is the ground round a text: a screen, a swirl, hair, and small signs beside it |
-| 8 | Bits of the original's letters | 1 | 9 -> 10 | 10 | dots beside a box, and a whole row of letters that stands on the outline, go since 2026-12-26 (DEF-51). Left: single letters that touch the outline, tops of letters, logos |
+| 7 | A drawing wiped beside the text | 1 | 14 -> 15 | 15 | mended in part 2026-12-26 (DEF-51), awaiting owner review. What is left is the ground round a text: a screen, a swirl, hair, and small signs beside it. Its causes one by one: DEF-51, "Rows 7 and 8" |
+| 8 | Bits of the original's letters | 1 | 9 -> 10 | 10 | dots beside a box, and a whole row of letters that stands on the outline, go since 2026-12-26 (DEF-51). Left: single letters that touch the outline, tops of letters, logos, drawn sounds (DEF-51, "Rows 7 and 8") |
 | 9 | A box in a bubble or on plain ground | 1 | 7 -> 3 | 3 | four of them are a translator's notes "Sfx: glance" |
 | 10 | A misread letter that changes the word | 10 | 0.4 of 100 texts | ~7 | half of them in the art; a rule by the dictionary would mend six texts of 7,148 and spoil one |
 | 11 | A drawn sound translated, or a cry left | 1 | 3 -> 20 | 20 | other teams letter other words; the wider list of 2026-12-26 leaves 13 of the 20 as they are drawn, awaiting owner review |
@@ -969,6 +969,18 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   ... pure of" in an odd hand (*cja08* p7), "C," of *zspy* p11. **Nothing wrong:** all of ML Kit's 10, cut rightly across two texts.
 - **Letters left where they stand on the outline** (second count: *szh43* p6, *sko23* p28, *sja02* p7; 5 whole rows and some 8 single letters on 1,165 pages):
   "UNACCEPTABLE" goes now (`OutlineDents.rowOf`), awaiting owner review; "REWARD..." on a round outline half, "STUDYING" in a corner (*aja13* p7) and a single "T" or "D" stay.
+- **Rows 7 and 8, cause by cause** (the finds of the second count that hold when looked at again, 2026-12-26). The next count starts from here:
+  - **Drawings wiped, 15.** Nine: the screen, swirl or hair under the letters goes flat (*sja12* p22 twice, for one). It is the way the ground is made up, from the colours
+    round the letters and without any texture, and it happens in each of the kinds (a patch, a plain ground, a shape's own edge), so no one rule mends it.
+    Three on two screens: small signs right at a line's end, tick boxes, stars and drops of sweat, taken for its last letters (`EndLetters`). One each: a logo, a box
+    over a drawn flower, and "INSERT", which the wider list of sounds leaves alone now.
+  - **Letters left, 11.** Four touch the bubble's outline, one of them mended (`OutlineDents.rowOf`); two are a lone "I" nobody read; three belong to drawn sounds; one is cut
+    by the picture's lower edge; one is so faint that only one of two would call it.
+  - **Mended:** a rim or a glow nearly of the ground's colour left blots on a plain ground (`PlainGround`, `RIM_LEVELS`), 15 texts on 14 of 1,165 pages, though one of the 15 finds
+    only; awaiting owner review.
+  - **Tried and dropped,** each on all 1,165 pages: single letters that lean on the outline (5 mended, 2 small harms on *aja12* p22); the letters with their rims in place of the
+    whole line on a screen of dots (36 parts on 48 pages, hardly to be seen, the dots of "..." left and some boxes back); a shorter reach for a line's last letters (0.35 for 0.75 of
+    a letter would save the tick boxes: one screen; of 38 pieces taken from so far some three are letters); rims of one colour on another ground, painted by the letter (29 texts, hardly to be seen, one box back).
 - **No common cause for the parted ones:** two were cut where a bubble narrows (*cja11* p10, *cja14* p4), two stand on art, the others have wide gaps, ink between, a line's box too tall.
   Tried twice: joining what stands one under the other on one axis mends 2 texts of 7,145.
 - **Left, the look:** words broken in a narrow bubble, "Мага-зин-тримай!" (*nja14* p15); "ти СВОЛОТА!" with the original's odd

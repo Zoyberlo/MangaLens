@@ -962,6 +962,12 @@ to 12.4 sp.
 75% of a wider one, and at most 7% of the lines' room is neither ground nor
 letters. Two rings, because many letters on a screentone have a white rim, and
 painting them out would leave a white patch.
+**Nor is it plain with a rim nearly of its colour** (2026-12-26, `RIM_LEVELS`): a white rim on a light grey ground, a glow on a
+dark one. Both count as the ground, which is anything within 28 levels, so the letters were painted out in one colour and the rims stayed
+as blots. Now the middle colours of the two rings may be 10 levels apart at the most. Of all texts on 1,165 pages 15 on 14 pages lose their plain
+ground, 10 of them for a smooth one, where the letters go in the colours round them; 5 get a box. By eye some seven have lost their blots (*mko26* p6 and p8,
+*zhero* p2 and p3, *sja12* p22). **What it costs:** on a smooth ground a text has its box's room and not the free ground beside it, so some are smaller:
+on the MI 9 "Гм" (*mko26* p8) 9.7 sp and not 13.7, a note of *zinkya* p29 10.0 and not 12.5.
 **What is a letter:** a piece of ink with 80% of it in the lines' own room. The
 rest is drawing: never painted over, never written on. A leaning line's room leans
 with it: its straight box holds the picture above and below, and on *World God* p9

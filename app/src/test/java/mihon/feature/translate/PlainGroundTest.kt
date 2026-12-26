@@ -65,6 +65,20 @@ class PlainGroundTest {
     }
 
     @Test
+    fun `nor when the ground beyond the rim is a little darker`() {
+        val rim = TextBox(146, 86, 246, 114)
+        fun on(grey: Int) = grounds(
+            page { x, y ->
+                val isRim = x in rim.left until rim.right && y in rim.top until rim.bottom
+                if (isRim) WHITE else 0xFF shl 24 or (grey * 0x010101)
+            },
+        ).single()
+        on(grey = 232).shouldBeNull()
+        // A shade nobody sees is none
+        on(grey = 250).shouldNotBeNull()
+    }
+
+    @Test
     fun `not plain with lines drawn across the letters' room`() {
         val hatched = page { x, _ -> if (x % 16 == 14) GREY else WHITE }
         grounds(hatched).single().shouldBeNull()

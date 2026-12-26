@@ -173,14 +173,22 @@ internal object PlainGrounds {
             val closeShare = plainShare(close, letters)
             val farShare = plainShare(far, close)
             val art = zone.indices.count { zone[it] && !ground[it] && !letters[it] }.toDouble() / zone.count { it }
-            val isPlain = closeShare >= MIN_PLAIN_CLOSE && farShare >= MIN_PLAIN_FAR && art <= MAX_ART
+            // A rim or a glow round the letters is nearly the ground's colour: painted in it they would leave blots
+            val isRimmed = middleOf(far, close)?.let { !near(it, colour, RIM_LEVELS) } == true
+            val isPlain = closeShare >= MIN_PLAIN_CLOSE && farShare >= MIN_PLAIN_FAR && art <= MAX_ART && !isRimmed
             debug?.invoke(
                 "plain ground ${block.box}: %.2f close, %.2f further, art %.2f, letters %.2f%s".format(
                     closeShare,
                     farShare,
                     art,
                     letters.count { it }.toDouble() / zone.count { it },
-                    if (isPlain) "" else ", keeps its box",
+                    if (isPlain) {
+                        ""
+                    } else if (isRimmed) {
+                        ", rimmed"
+                    } else {
+                        ", keeps its box"
+                    },
                 ),
             )
             if (!isPlain) return null
@@ -212,6 +220,25 @@ internal object PlainGrounds {
                 letters = PixelMask(area, BooleanArray(ground.size) { painted[it] && (ground[it] || isLetterAt(it)) }),
                 free = PixelMask(area, free),
             )
+        }
+
+        /** The middle colour of [ring] but for what is [within] it; null when that is nothing. */
+        private fun middleOf(ring: BooleanArray, within: BooleanArray): Int? {
+            val levels = Array(SHIFTS.size) { IntArray(256) }
+            var all = 0
+            for (index in ring.indices) {
+                if (!ring[index] || within[index]) continue
+                all++
+                for (channel in SHIFTS.indices) levels[channel][pixels[index] shr SHIFTS[channel] and 0xFF]++
+            }
+            if (all == 0) return null
+            return SHIFTS.indices.sumOf { channel ->
+                var seen = 0
+                levels[channel].indexOfFirst { count ->
+                    seen += count
+                    seen * 2 > all
+                } shl SHIFTS[channel]
+            }
         }
 
         /** Whether anything of [shape] or of its edge is in the window. */
@@ -308,8 +335,8 @@ internal object PlainGrounds {
             }
         }
 
-        private fun near(colour: Int, other: Int): Boolean = SHIFTS.all {
-            abs((colour shr it and 0xFF) - (other shr it and 0xFF)) <= SAME_COLOUR
+        private fun near(colour: Int, other: Int, most: Int = SAME_COLOUR): Boolean = SHIFTS.all {
+            abs((colour shr it and 0xFF) - (other shr it and 0xFF)) <= most
         }
 
         /** [mask] with its gaps of a pixel or two filled. */
@@ -336,6 +363,9 @@ internal object PlainGrounds {
 
     /** In every channel. */
     private const val SAME_COLOUR = 28
+
+    /** Between the colour right round the letters and the ground a little further: more is a rim of theirs. */
+    private const val RIM_LEVELS = 10
 
     // A line's room, in its sizes
     private const val ZONE_ALONG = 0.4

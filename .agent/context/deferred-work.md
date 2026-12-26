@@ -256,7 +256,7 @@ from 62 titles the set doesn't have; pages, texts and scripts stay outside git.
    `TextFitter.kt`, by simple rules instead of the patterns planned here.
 7. **Gemini translation on the user's own key.** Built 2026-12-25 after the design the owner agreed on 2026-12-21, but for the wait:
    Google is asked at the same time and waits 3 s, not 5 (`decisions.md`, `features/translate.md` → "Gemini"). **Open:**
-   - Nobody has tried it with a live key yet: the owner's, entered in the app.
+   - Tried with a live key on the PC only (2026-12-26, `decisions.md`); on a phone nobody has yet.
    - Sending the block's image, so Gemini also fixes misreads like WOLVED, is a later step: slower, and more quota.
    - The terms allow only paid services for API clients made available to users in the EEA, Switzerland or the UK. The app
      cannot check this; the key's owner carries it.
@@ -332,6 +332,17 @@ Not taken:
   bypasses the translation cache. Worth revisiting once the transcription path
   has been used in anger. Gemini translating recognized *text* is queued
   ("Translation quality queue", the Gemini item); sending it the image stays here.
+
+- **Three ideas for Gemini, measured on 2026-12-26 and not built:**
+  - **A lower temperature.** 0.2 against the API's own 1.0 on 446 texts of 100 screens, judged blind: 38 texts with something wrong
+    against 44; another meaning 10 against 16, four of those left out for a slip anyway (`GeminiPage.hasSlips`). Too little to go against
+    Google's advice to leave it at 1.0. **Unblock:** a larger sample that shows a clear gain, or other advice.
+  - **Gemma 4 to fall back on.** `gemma-4-26b-a4b-it` on the same key: 15 refusals with 503; of 8 pages 4 got no answer in five tries,
+    the other four left 20 of 42 texts out and took 2 to 7.6 s. What it says reads well. `gemma-4-31b-it` was not reached.
+    **Unblock:** it answers whole pages within the 3.5 s the app waits.
+  - **A Ukrainian dictionary against typos** ("тноєму", "Пігшли", "пілжиття"). Of 2,399 answers some 20 have a word that is none, 0.8%, or 5 in
+    100 screens at harm 1. The word list would add 5 MB to the app, and Google's answer in place of a typo is wrong more often than that.
+    **Unblock:** typos in several of a hundred texts, or a way to mend the word itself.
 
 - **CI signing secrets — done, no longer pending.** `STORE_FILE_BASE64` /
   `STORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD` were uploaded 2026-08-03 and
