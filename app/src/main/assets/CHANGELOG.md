@@ -1,3 +1,13 @@
+## 1.0.7
+
+- Translations are lettered in a comic font, fitted to the shape of the bubble, and larger
+- More of the drawing stays: mostly only the original's letters go, and fewer texts get a white box
+- Far fewer missed or mixed-up lines, above all in long strips and stylised lettering
+- Faster: pages are read on the phone's graphics chip, which makes the download larger
+- Better wording with your own free Gemini key (Settings → Translation)
+- A reader button that keeps a misread page, so that you can report it
+- Fixed: the app closed when you left it from the translation settings
+
 ## 1.0.6
 
 **Back up first** (Settings → Data and storage): the first start converts your library, and that can't be undone.
