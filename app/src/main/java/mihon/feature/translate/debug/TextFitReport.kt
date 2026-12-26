@@ -90,6 +90,7 @@ class TextFitReport {
                 }
             },
             "broken".takeIf { fitted.broken > 0 },
+            "narrow".takeIf { fitted.narrow < 1f },
             "ground".takeIf { block.written.onGround },
             "across".takeIf { block.written.overDrawings },
             "under".takeIf { block.written.isHidden },

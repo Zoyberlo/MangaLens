@@ -67,9 +67,9 @@ looked at each beside its original. Finds they were sure of; 24 screens had none
 | # | Error | Harm | Per 100 screens | Score | State |
 |---|---|---|---|---|---|
 | 1 | The translation says something else | 10 | 25 (Google alone: about 80) | 250 | with the user's own Gemini key; without one Google's share stays. Judged blind on 254 other texts: 31 of Google's, 2 of Gemini's (`decisions.md`). Gemini gets the texts alone; whether it does better with the picture is to be tried, if the owner allows sending it |
-| 2 | Text clearly smaller than the original with room left | 3 | 19 | 57 | nearly all in narrow manga bubbles, where one long Ukrainian word sets the size: a trial with narrower letters |
+| 2 | Text clearly smaller than the original with room left | 3 | 19 | 57 | nearly all in narrow manga bubbles, where one long Ukrainian word sets the size. Mended in part 2026-12-26 by narrower letters, awaiting owner review: smaller than the original 4.7% of 979 bubble texts, was 7.7. To be counted again |
 | 3 | Wrong gender, "ти" and "ви" mixed | 3 | 18 | 54 | as 1: the texts alone don't tell who speaks; on the 254 texts 28 of Google's, 2 of Gemini's |
-| 4 | Text off its place: out of the bubble's middle, lines out of line, over a face or the page's edge | 3 | 11 | 33 | open |
+| 4 | Text off its place: out of the bubble's middle, lines out of line, over a face or the page's edge | 3 | 11 | 33 |open; lines out of line mended 2026-12-26, awaiting owner review: 5 of the 446 texts, were 31. To be counted again |
 | 5 | Two texts in one, or one in two | 10 | 3 | 30 | open (*nja04* p7, *mko03* p10, *nzh22* p7) |
 | 6 | A text or a part of it is not there | 10 | 2 | 20 | was 3; open: a logo half read, "Arhat" beside "fist!". Rows of dots stay since 2026-12-26 (DEF-51) |
 | 7 | A drawing wiped beside the text | 1 | 6 | 6 | was 14; mended 2026-12-26 (DEF-51), awaiting owner review. What is left is the ground round a text: a screen, a swirl, hair |

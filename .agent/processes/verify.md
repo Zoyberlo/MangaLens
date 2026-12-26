@@ -86,7 +86,7 @@ system `java` is 17, see [`context/pitfalls.md`](../context/pitfalls.md)):
   Translate the set's pages on a debug build and read the log's `Text fit:` line of
   each: every block as `ratio|sp|flags|text`, the ratio being its capitals against
   the original's. `cut`, `out`, `covered` and `none` must not appear. `broken` is a
-  word broken with a hyphen, `ground` a text without a box, `across` one on
+  word broken with a hyphen, `narrow` a text in narrower letters, `ground` one without a box, `across` one on
   the original's letters in a bubble with drawings: these are allowed. `under` is a
   block with no room of its own (logged too): look at it. Then look at the page: no letters of the
   original beside a text without a box, and no drawing gone.

@@ -793,20 +793,31 @@ tested Python version (`TextFitPagesTest` holds the Kotlin to it):
   lines than rows were kept for it, and the empty ones were all below, so it hung at the top of its
   bubble. It moves down as far as its lines go; if it is still off by 3% of the height, other line breaks
   at 97.5% of the size are tried round the middle. Off by over 5%: 264 of 979 bubbles before, 106 now;
-- each line moves towards one axis as far as its row allows: centred each on its
-  own row, the lines of a slanted bubble drifted like steps;
+- **all lines on one axis** where one goes through all rows (2026-12-26, `Words.onOneAxis`, `centresIn`): when a layout's lines
+  stand apart by more than half a capital, one on a common axis is taken if it is at least 0.9 of the size. A line that stands aside looks like
+  another text. Where there is none, each line moves towards the axis as far as its row allows;
 - **a word is broken with a hyphen** only when the text would be under 10 sp and
   under 1.3× the original's capitals, only for a size at least 22% larger, and
   once a word ("темно-синій" counts as one word). `Hyphenation` breaks between
   syllables, by rules, not a dictionary;
 - **as few words as can be** (2026-12-25, `Words.wrap`): of all ways into the same rows the one with the
   fewest broken, "Ти | досить | обіз- | наний", not "Ти до- | сить | обізна- | ний": 137 words → 113.
-  A text that has one broken anyway may be as large as it gets with no more of them, not 10 sp.
+  A text that has one broken anyway may be as large as it gets with no more of them, not 10 sp;
+- **narrower letters where the text would be small** (2026-12-26, `NARROW`): English words are short, and one long Ukrainian word sets the
+  size of a narrow bubble. Letters 0.85 of the font's width are taken when the font's own come out smaller than the original's, or under
+  10 sp, or break a word, and only for 3% more size. The originals in such bubbles are lettered narrow themselves. **Not less than
+  0.85:** it would be seen as another font;
+- **whole words before large ones** (2026-12-26, `WORTH_WHOLE`): where the font's letters need a word broken and the narrower ones don't,
+  these are taken once they are easily read, or at 0.9 of the size;
+- **a break may leave two letters behind it** where the word has no other place: "Дідь-ко".
 **How it compares:** 3.6% of the bubble texts came out under 7 sp, 18.7% under
 9 sp, 9.5% with a broken word; the Python has 3.2, 17.7 and 9.4. The sizes are
 the same but for 0.2% (the median); the rest is texts that sit right at 7 or 9 sp.
 With the 10 sp cap it is 3.4, 16.5 and 9.4%: the test's limits sit just above, and
 are not to be raised without the owner. Since 2026-12-25: 3.1, 15.4 and 9.3%.
+Since 2026-12-26: 1.5, 10.2 and 6.0%; smaller than the original 4.7% of the bubble texts, not 7.7; under 9 sp 27.8% of the
+box texts, not 37.7. On 100 screens lines out of line in 5 texts, not 31; every third text is narrowed.
+**Tried and useless:** letting "..." go to a line of its own.
 **Line ends come from `BreakIterator`, filtered** (`LineBreaks`): only after a
 space, a hyphen or a dash, and between letters of a script without spaces. The
 JVM's own rules also break "...|ТАК?" and "сором’|язливим".

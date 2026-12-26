@@ -790,6 +790,7 @@ class TranslationOverlayView(context: Context) : View(context) {
             if (fitted == null) return@withSave
             textPaint.typeface = typefaceOf(shown)
             textPaint.textSize = fitted.size
+            textPaint.textScaleX = fitted.narrow
             textPaint.color = when {
                 plain != null -> if (plain.isDark) Color.WHITE else TEXT_COLOUR
                 shown.isOnSmoothGround -> if (block.patch?.isTextLight == true) Color.WHITE else TEXT_COLOUR
@@ -936,6 +937,7 @@ class TranslationOverlayView(context: Context) : View(context) {
         val line = fitted.lines.firstOrNull { y >= it.top && y < it.top + fitted.lineHeight } ?: return null
         textPaint.typeface = typefaceOf(shown)
         textPaint.textSize = fitted.size
+        textPaint.textScaleX = fitted.narrow
         val within = x - (line.centre - line.width / 2)
         val before = (1..line.end - line.start).count { textPaint.measureText(line.text, 0, it) <= within }
         var offset = line.start + before

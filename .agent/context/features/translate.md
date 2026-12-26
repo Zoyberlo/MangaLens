@@ -437,11 +437,12 @@ the search to 179 pages of other titles (outside git).
   1.8× the original's capitals, or 10 sp if that is more. Small text (under 10 sp)
   may break a word between
   syllables with a hyphen (`Hyphenation`), once a word and as few as can be, if that makes it 22%
-  larger. No word is cut otherwise. The lines stand round the bubble's middle, or as near it as
+  larger. No word is cut otherwise. Where it would be small or a word broken, its letters are drawn at 0.85
+  of their width (`FittedText.narrow`). The lines stand on one axis, round the bubble's middle, or as near it as
   they fit.
 - **Laid out once,** with the page as wide as the view, kept until the blocks
   change (`currentPlan`), and only drawn larger on zoom: the lines stay as they
-  are. It takes up to 0.35 s a page on the MI 9 (debug build), on a background
+  are. It takes up to 0.35 s a page on the MI 9 (debug build; 0.02 to 0.23 s on six pages of 2026-12-26), on a background
   thread; the plan before it stays on screen until then.
 - Taps, selection and the corner buttons use the drawn area: the bubble's shape,
   the box as it is turned, or the text where there is no box.

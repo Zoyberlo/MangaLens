@@ -77,6 +77,12 @@ class TextFitterTest {
         }
 
         @Test
+        fun `two letters after it only where there is no other place`() {
+            broken("Дідько...") shouldContainExactly listOf("Дідь-ко...")
+            broken("Стривай") shouldContainExactly listOf("Стри-вай")
+        }
+
+        @Test
         fun `punctuation stays with its end, a word with an apostrophe whole`() {
             broken("«обережні!!»") shouldContain "«обе-режні!!»"
             broken("сором’язливим") shouldBe emptyList()
@@ -108,6 +114,34 @@ class TextFitterTest {
         }
 
         @Test
+        fun `narrower letters where a long word would make the text small`() {
+            // 9.7 as the font has them
+            val fitted = fitter.inBubble("Скейтборд", area(48, 90), lettering = 12f)!!
+            fitted.narrow shouldBe 0.85f
+            fitted.broken shouldBe 0
+            fitted.size shouldBeGreaterThan 11f
+            fitted.lines.single().width shouldBe (9 * 0.5f * 0.85f * fitted.size plusOrMinus 0.01f)
+            fitter.inBubble("Так", area(100, 100), lettering = 12f)!!.narrow shouldBe 1f
+        }
+
+        @Test
+        fun `whole words in narrower letters rather than larger ones with a break`() {
+            // 12.9 with a word broken, 10.4 without; easy to read is 10
+            val fitted = fitter.inBubble("Ти досить обізнаний", area(45, 120), lettering = 20f)!!
+            fitted.broken shouldBe 0
+            fitted.narrow shouldBe 0.85f
+        }
+
+        @Test
+        fun `lines stand on one axis though a row beside has more room`() {
+            // Another text takes the first rows but for their end, where "О! Та" stood by itself
+            val place = area(120, 80) { x, y -> y >= 18 || x >= 55 }
+            val fitted = fitter.inBubble("О! Та невже? Якщо це ви, то звісно можна!", place, lettering = 11f)!!
+            val centres = fitted.lines.map { it.centre }
+            (centres.max() - centres.min()) shouldBeLessThanOrEqual 0.35f * fitted.size
+        }
+
+        @Test
         fun `small text is broken once between syllables, when that helps`() {
             val fitted = fitter.inBubble("називається", area(40, 100), lettering = 20f)!!
             fitted.broken shouldBe 1
@@ -119,7 +153,7 @@ class TextFitterTest {
 
         @Test
         fun `no word is broken that has a line to itself`() {
-            val fitted = fitter.inBubble("Ти досить обізнаний", area(45, 120), lettering = 20f)!!
+            val fitted = fitter.inBubble("Ти досить обізнаний", area(40, 120), lettering = 20f)!!
             fitted.broken shouldBe 1
             fitted.texts().take(2) shouldContainExactly listOf("Ти", "досить")
         }
