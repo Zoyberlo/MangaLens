@@ -52,7 +52,7 @@
     <string name="pref_gemini_api_key">Gemini API key</string>
     <string name="pref_category_better_translation">Better translation</string>
     <string name="pref_gemini_add_key">Add a Gemini key</string>
-    <string name="pref_gemini_add_key_summary">Gemini reads the page as a whole: names stay the same, people speak in their own gender, and a sentence split between bubbles makes sense. Free, needs a Google account.</string>
+    <string name="pref_gemini_add_key_summary">Gemini reads the page as a whole: names stay the same, and a sentence split between bubbles makes sense. Free, needs a Google account.</string>
     <string name="pref_gemini_in_use">Gemini translates. When it is late or its daily allowance is used up, Google does.</string>
     <string name="gemini_key_note">Free, needs a Google account and no card. On the free tier Google may use the texts of your pages and the series\' title to improve its products.</string>
     <string name="gemini_open_ai_studio">Open AI Studio</string>

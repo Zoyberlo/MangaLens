@@ -191,8 +191,8 @@ target is Ukrainian: `sounds_uk.txt` has them (`EnglishLexicon.soundsIn`); "Pant
 
 With Auto and a key (`pref_gemini_api_key`, the one recognition uses too) a page's texts go to Gemini as well, all in
 one request to the Interactions API, in reading order (`ReadingOrder`), each with its place on the page, with the names and last
-twenty texts of the series (`SeriesMemory`, in memory only; the series' id is sent nowhere) and its title. So names stay the same, people speak in their
-own gender, and a sentence cut between bubbles makes sense.
+twenty texts of the series (`SeriesMemory`, in memory only; the series' id is sent nowhere) and its title. So names stay the same, and a sentence
+cut between bubbles makes sense. Who speaks, a man or a woman, it often guesses.
 
 - **Google is asked at the same time** (`askBeside`). Its answers are held until Gemini has answered or 3.5 s are over
   (`GEMINI_WAIT_MS`); a text Gemini has is shown in its words, any other in Google's. Whatever goes wrong is only the log's to know.
