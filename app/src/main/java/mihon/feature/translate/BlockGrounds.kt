@@ -69,12 +69,18 @@ internal object BlockGrounds {
             val boxes = held.map { layout.blocks[it].box }
             if (page == null) return@map held.zip(BubbleParts.split(found, boxes))
             val lettering = held.map { letteringOf(it, turned = null) }.sorted()[held.size / 2]
-            val shape = found.copy(
-                drawings = Drawings.of(page.luma, found.outline, texts.filterNotNull(), boxes, lettering),
-            )
+            val shape = if (found.isSeeThrough) {
+                // What differs from its ground there is the art behind it
+                found
+            } else {
+                val drawings = Drawings.of(page.luma, found.outline, texts.filterNotNull(), boxes, lettering)
+                found.copy(drawings = drawings)
+            }
             val region = with(page.luma) { TextBox(left, top, right, bottom) }
             val lines = held.map { block -> linesOf(block).map(TextItem::box) }
-            val isUneven = UnevenGround.isUneven(shape, lines.flatten(), lettering, region, page::read)
+            // Nor is one painted over whole: what is drawn across its outline is in the shape
+            val isUneven = found.isSeeThrough ||
+                UnevenGround.isUneven(shape, lines.flatten(), lettering, region, page::read)
             for ((position, block) in held.withIndex()) {
                 val own = layout.blocks[block].members
                 val others = texts.filterIndexed { index, _ -> index !in own }.filterNotNull()

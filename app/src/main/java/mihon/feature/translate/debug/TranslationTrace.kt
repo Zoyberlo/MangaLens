@@ -83,14 +83,25 @@ data class TranslationTrace(
      */
     fun withInk(ink: PageInk): TranslationTrace = copy(
         bubbleVersion = BubbleDetector.VERSION,
-        bubbles = ink.bubbles.map { TraceBubble(it.outline, it.inner.toTrace(), true.takeIf { _ -> it.second }) },
+        bubbles = ink.bubbles.map {
+            TraceBubble(
+                it.outline,
+                it.inner.toTrace(),
+                true.takeIf { _ ->
+                    it.second
+                },
+                true.takeIf { _ -> it.isSeeThrough },
+            )
+        },
         bubbleOf = ink.bubbleOf,
         inkBetween = ink.inkBetween.map { (a, b) -> listOf(a, b) }.sortedWith(compareBy({ it[0] }, { it[1] })),
     )
 
     /** The [bubbles], [bubbleOf] and [inkBetween] recorded, as the layout takes them. */
     fun ink(): PageInk = PageInk(
-        bubbles = bubbles.map { BubbleShape(it.outline, it.inner.toTextBox(), it.second == true) },
+        bubbles = bubbles.map {
+            BubbleShape(it.outline, it.inner.toTextBox(), it.second == true, isSeeThrough = it.seeThrough == true)
+        },
         bubbleOf = bubbleOf,
         inkBetween = inkBetween.map { (a, b) -> a to b }.toSet(),
     )
@@ -181,7 +192,12 @@ data class TraceCluster(
 
 /** A bubble `BubbleDetector` found: its outline as x, y pairs, and the rectangle the text goes in. */
 @Serializable
-data class TraceBubble(val outline: List<Int>, val inner: List<Int>, val second: Boolean? = null)
+data class TraceBubble(
+    val outline: List<Int>,
+    val inner: List<Int>,
+    val second: Boolean? = null,
+    val seeThrough: Boolean? = null,
+)
 
 /**
  * A block the page should give: its [lines] in reading order and its true

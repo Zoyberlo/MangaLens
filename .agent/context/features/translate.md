@@ -375,6 +375,8 @@ found by flood fill, before any model").
   boxes. Its shapes are marked `second`.
 - **Bubbles tied together** by a sound lettered across their outline: where the whole is no bubble and the second
   search finds none, each part is tried by itself (`Lobe.parts`).
+- **See-through and hatched bubbles** (`OutlineRays`), last: by the outline alone, along rays from the text's middle.
+  They are marked `second` too, and `isSeeThrough`: only their letters are painted out, and nothing in them is a drawing.
 - **Several utterances in one shape** become several blocks, each with the part of
   the shape nearest to its text (`BubbleParts`).
 - **The ground's colour** (`BubbleGround`) goes along when it is not white, for the

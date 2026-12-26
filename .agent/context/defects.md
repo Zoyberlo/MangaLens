@@ -53,32 +53,32 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 
 ## Known defects
 
-### What to mend first (2026-12-26, the owner's rule)
+### What to mend first (counted 2026-12-26)
 
 The owner, 2026-12-26: the common errors first, then the single ones, and a rare error that spoils the meaning goes before a
 common trifle. So each kind of error has a harm and a frequency, and the work goes by harm x frequency. A new defect gets
 both before anyone starts on it; after a mend its row is counted again.
 
 Harm: **10** the reader is misled or cannot read it, **3** it gets in the way, **1** it only looks bad.
-Frequency: cases per 100 pages or screens, 6.7 texts to translate on each (7,148 texts on 1,064 pages).
+Counted on 100 screens of titles nothing was tuned on (35 manga pages, 45 screens of Korean strips, 20 of Chinese; 446 texts),
+translated by Gemini 3.5 Flash-Lite and drawn on the PC by the app's code with see-through bubbles found already (`OutlineRays`, a form a little earlier than the committed one); two reviewers
+looked at each beside its original. Finds they were sure of; 24 screens had none at all.
 
-| # | Error | Harm | Per 100 | Score | Counted on | State |
-|---|---|---|---|---|---|---|
-| 1 | Google's answer has another meaning ("fell through" as "came true", "evenly matched" as "even") | 10 | ~60 | ~600 | 14 of 153 stored answers against the references, by eye; two more came from misreadings mended since; answers of 2026-12-21 to 25, 23 pages, three titles | needs a translator that sees the page: Gemini, whose key only the owner can add |
-| 2 | Wrong gender of the speaker, "ти" and "ви" mixed | 3 | ~30 | ~90 | the same 153, 7 | as 1 |
-| 3 | A wrong letter in a word | 10 | ~7 | ~70 | 4 of 360 texts, by eye | open; which slips is to be listed |
-| 4 | Texts joined, parted, or a piece lost | 10 | ~7 | ~70 | 4 of 60 screens on the MI 9 | open, each of another cause (DEF-51) |
-| 5 | A wrong mark or capital | 1 | ~35 | ~35 | 19 of 360 texts, by eye | open |
-| 6 | Text much smaller than it could be, or beside its place | 3 | ~7 | ~21 | 4 of 60 screens | open |
-| 7 | See-through bubble not found, its text small | 3 | ~5 | ~15 | 3 of 60 screens | a draft is ready (rays) |
-| 8 | A drawn sound translated, or a spoken one left | 1 | ~3 | ~3 | 2 of 60 screens | open |
-| 9 | Dots or hair wiped with the letters, letters left over | 1 | ~3 | ~3 | 4 of 120 screens | open, no safe rule (DEF-48) |
-| 10 | An ugly break in a word | 1 | ~2 | ~2 | 1 of 60 screens | open |
-| 11 | A size over a tenth larger or smaller when a strip is translated again a few pixels on | 1 | ~22, was ~70 | ~22 | 50 screens at six places each: 11 of 142 texts, was 35 | mended 2026-12-26 (DEF-51); what is left is mostly boxes on art |
-| - | Speech not found at all | 10 | none seen | - | 0 of 100 pieces of pages | watch it: one case would go to the top |
-
-The counts are small, so a score is right to about half or double. Rows 4 and 6 to 10 are what the second 60 pages left after the
-mends of 2026-12-25, not a new count.
+| # | Error | Harm | Per 100 screens | Score | State |
+|---|---|---|---|---|---|
+| 1 | The translation says something else | 10 | 25 (Google alone: about 80) | 250 | Gemini gets the texts alone; whether it does better with the picture is to be tried, if the owner allows sending it |
+| 2 | Text clearly smaller than the original with room left | 3 | 19 | 57 | nearly all in narrow manga bubbles, where one long Ukrainian word sets the size: a trial with narrower letters |
+| 3 | Wrong gender, "ти" and "ви" mixed | 3 | 18 | 54 | as 1: the texts alone don't tell who speaks |
+| 4 | Text off its place: out of the bubble's middle, lines out of line, over a face or the page's edge | 3 | 11 | 33 | open |
+| 5 | Two texts in one, or one in two | 10 | 3 | 30 | open (*nja04* p7, *mko03* p10, *nzh22* p7) |
+| 6 | A text or a part of it is not there | 10 | 3 | 30 | open: a logo half read, "......" erased and not written, "Arhat" beside "fist!" |
+| 7 | A drawing wiped beside the text | 1 | 14 | 14 | open; the worst: *nja14* p8, a fist, with white holes left in a black sleeve |
+| 8 | Bits of the original's letters | 1 | 9 | 9 | open: dots of "...", tops of letters |
+| 9 | A box in a bubble or on plain ground | 1 | 7 | 7 | four of them are a translator's notes "Sfx: glance" |
+| 10 | A misread letter that changes the word | 10 | 0.4 of 100 texts | ~7 | half of them in the art; a rule by the dictionary would mend six texts of 7,148 and spoil one |
+| 11 | A drawn sound translated, or a cry left | 1 | 3 | 3 | open |
+| 12 | A size over a tenth larger or smaller when a strip is translated again a few pixels on | 1 | 8 of 100 texts (50 screens at six places each) | - | was 25; mended 2026-12-26 (DEF-51), what is left is mostly boxes on art |
+| - | Speech not found at all | 10 | none seen | - | one case would go near the top |
 
 ### DEF-1 — The merge of Mihon `main` has not been checked on a device (2026-12-20)
 
@@ -933,9 +933,17 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   five pixels apart: "О, пані Чу." 21.6 at both, was 19.8 and 20.7; four texts of *mko19* p5 13.3 at both, were 12.3 to 20.3.
 - **Left of it:** lettering of the art, signs and names of groups that ML Kit finds at one place and not at another (10 of the 27);
   boxes on art, up to 15% larger or smaller with their lines' boxes; a line read otherwise (*mko23* p5, "Music Artist | Levi").
-- **Left, see-through bubbles:** where the art behind one changes at a panel's edge its outline is not found (*nzh23* p5, *mko00* p8,
-  *vko10* p23). The answer stands on the smooth ground, but keeps to the original's lines and is smaller than it could be: the
-  bubble has room all round.
+- **See-through bubbles** (mended 2026-12-26, awaiting owner review): where the art behind one changed at a panel's edge its outline
+  was not found (*nzh23* p5, *mko00* p8, *vko10* p23), and the answer kept to the original's lines, smaller than it could be.
+  `OutlineRays` finds 32 on 1,071 pages and leaves some 21; which and why is in `decisions.md`.
+- **The wrong letters left** (row 10; 2026-12-26, on 1,071 pages, every line of 218 that ML Kit read otherwise and every word no list knows, by eye): "NASI" for "WAS I" (*nja02* p8), "Hs just" for "It's just" (*nzh23* p5),
+  "ENOUGH 3" (*nja13* p11), "(Hate)A" (*mko17* p8), "AUTHORI" for "AUTHOR!" (*mko17* p3), "DION'T" (*qja10* p7), "heast" for "heart" (*cja08* p7),
+  "OYAJ!" (*zhands* p10), "Ischool" and "fromithat", whose "i" is a drawn line (*zinkya* p17, p10), "CHARAGTIERS" (*cja09* p7), and "s" for
+  the "d" of one lettering: "sussenly", "wantes", "unprecesentes" (*czh24* p7, p8). **No safe rule:** asked how likely the nearest common
+  word is, both readers put the true ones 1.6 to 11 below what they read, and "HMMM", "HEYO", "BOOP", "SOLEY", "friggin" 4 to 9.
+- **Texts parted or joined** (row 5; the same day, 1,071 pages, every pair that looks parted, 111, and every text that looks joined, 83, by eye): parted "I'M | GONNA" (*cja11* p10), "I got so | many requests." (*cja14* p3), "more |
+  different..." (*cja14* p4), "SAW | IT." (*wja01* p3), "died...?!" (*zwitch* p12), "...STRIKE HIM | BEFORE HE..." (*mko19* p9), two captions of
+  *vzh17* p7 and *yko15* p49, *nja01* p17; joined two bubbles of *nja13* p7, three columns of *t1201-0*, *nja04* p7.
 - **Left, the look:** words broken in a narrow bubble, "Мага-зин-тримай!" (*nja14* p15); "ти СВОЛОТА!" with the original's odd
   capitals (*nja06* p10); a small answer beside a large original (*nja15* p6); boxes on smooth ground and in see-through bubbles (*nja03* p24, *nja09* p13,
   *nja15* p3, *nzh23* p5: DEF-47).

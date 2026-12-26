@@ -62,15 +62,16 @@ class Luma(val left: Int, val top: Int, val width: Int, val height: Int, private
  * pairs going round it, and [inner], the largest upright rectangle inside it,
  * where the translation is laid out. An oval's corners are art, so the text
  * never goes into the bounding box's corners. [second]: found by
- * [BubbleSearch], where the flood fill gave up. [drawings]: what is drawn in it
+ * [BubbleSearch] or [OutlineRays], where the flood fill gave up. [drawings]: what is drawn in it
  * beside the text, not to be painted over ([Drawings]); known only once the
- * lines are blocks.
+ * lines are blocks. [isSeeThrough]: found by [OutlineRays], the art shows in it.
  */
 data class BubbleShape(
     val outline: List<Int>,
     val inner: TextBox,
     val second: Boolean = false,
     val drawings: PixelMask? = null,
+    val isSeeThrough: Boolean = false,
 ) {
 
     /** The outline's bounding box. */
@@ -119,7 +120,8 @@ data class PageInk(
  * the fill is two bubbles joined by a narrow neck, which is cut there. A fill
  * that reaches the edge of the region read, or grows far larger than its
  * text, has leaked out of an open shape or into the page: that text is not in
- * a bubble, unless [BubbleSearch], which closes gaps in an outline, finds one.
+ * a bubble, unless [BubbleSearch], which closes gaps in an outline, finds one,
+ * or [OutlineRays], which goes by the outline alone.
  * No model and no OpenCV; thresholds from the regression set (`decisions.md`). Android-free, covered by `BubbleDetectorTest`, and by
  * `BubblePagesTest` on the local page images.
  */
@@ -131,7 +133,7 @@ object BubbleDetector {
      * the replay refuses another; rewrite them from the page images in the
      * same commit (`processes/verify.md`).
      */
-    const val VERSION = 9
+    const val VERSION = 10
 
     /**
      * [isWanted]: the lines, by index, whose bubbles somebody asks for. The second,
@@ -225,7 +227,7 @@ object BubbleDetector {
             val distance = distanceToOutline(solid.mask, solid.width, solid.height)
             fun shaped(lobe: Lobe) = lobe to shapeOf(lobe.mask, distance, solid, luma, lobe.lines.map(lines::get))
             lobes(solid, distance, some, lines, luma).map(::shaped).map { (lobe, found) ->
-                val shape = found?.takeIf { holds(it, lobe, lines) }
+                val shape = found?.takeIf { holds(it, lobe.lines, lines) }
                 Triple(lobe, shape, if (shape == null) lobe.parts().map(::shaped) else emptyList())
             }
         }
@@ -263,13 +265,25 @@ object BubbleDetector {
         }
         // Bubbles that a sound lettered across an outline ties together: by themselves, where nothing else is found
         for ((part, shape) in parts) {
-            if (part.lines.any { bubbleOf[it] != null } || !holds(shape, part, lines)) continue
+            if (part.lines.any { bubbleOf[it] != null } || !holds(shape, part.lines, lines)) continue
             val isRound = SoundFrame.isBubble(shape, isSaid = false)
             debug?.invoke("    part ${part.lines}: ${if (isRound) "a bubble" else "has bays"}")
             if (!isRound) continue
             part.lines.forEach { bubbleOf[it] = bubbles.size }
             // As good as one the second search had to look for: a sound alone in it is drawn, not said
             bubbles += shape.copy(second = true)
+        }
+        // See-through and hatched ones, by their outline alone
+        val open = blocks.filter { block -> block.all { bubbleOf[it] == null && isWanted(it) } }
+        for (found in SideBySide.map(open) { block -> OutlineRays.find(luma, lines, block, open, debug) }) {
+            if (found == null || found.lines.any { bubbleOf[it] != null } ||
+                !holds(found.shape, found.lines, lines)
+            ) {
+                continue
+            }
+            debug?.invoke("    rays took ${found.lines}")
+            found.lines.forEach { bubbleOf[it] = bubbles.size }
+            bubbles += found.shape
         }
         withLinesBetween(lines, bubbleOf)
         ink.removeAll { (a, b) -> bubbleOf[a] != null || bubbleOf[b] != null }
@@ -286,24 +300,24 @@ object BubbleDetector {
         return Analysis(PageInk(shapes, renumbered, ink), stats, lightShare)
     }
 
-    /** Whether [shape] looks like a bubble round the [lines] of [lobe]. */
-    private fun holds(shape: BubbleShape, lobe: Lobe, lines: List<TextBox>): Boolean {
+    /** Whether [shape] looks like a bubble round those of the [lines] that are [held] in it. */
+    private fun holds(shape: BubbleShape, held: List<Int>, lines: List<TextBox>): Boolean {
         // Lettering is centred in its bubble; text off to one side lies on a panel's background
-        val text = lobe.lines.map(lines::get).reduce(TextBox::union)
+        val text = held.map(lines::get).reduce(TextBox::union)
         val box = shape.box
         val offX =
             kotlin.math.abs((text.left + text.right) - (box.left + box.right)) / 2.0 / box.width.coerceAtLeast(1)
         val offY =
             kotlin.math.abs((text.top + text.bottom) - (box.top + box.bottom)) / 2.0 / box.height.coerceAtLeast(1)
         if (offX > MAX_CENTRE_OFFSET || offY > MAX_CENTRE_OFFSET) {
-            debug?.invoke("    off centre ${lobe.lines}: %.2f, %.2f".format(offX, offY))
+            debug?.invoke("    off centre $held: %.2f, %.2f".format(offX, offY))
             return false
         }
         // A bubble is drawn round its lettering, so its rows fit inside it;
         // text far taller than the room inside runs across the shape,
         // as over the white of a sound effect's letter
-        val overflow = textOverflow(lobe.lines.map(lines::get), text, shape.inner)
-        if (overflow > MAX_TEXT_OVERFLOW) debug?.invoke("    text overflows ${lobe.lines}: %.2f".format(overflow))
+        val overflow = textOverflow(held.map(lines::get), text, shape.inner)
+        if (overflow > MAX_TEXT_OVERFLOW) debug?.invoke("    text overflows $held: %.2f".format(overflow))
         return overflow <= MAX_TEXT_OVERFLOW
     }
 

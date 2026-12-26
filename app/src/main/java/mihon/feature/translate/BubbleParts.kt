@@ -48,6 +48,7 @@ internal object BubbleParts {
                 TextBox(inner.left + box.left, inner.top + box.top, inner.right + box.left, inner.bottom + box.top),
                 shape.second,
                 shape.drawings,
+                shape.isSeeThrough,
             )
         }
     }

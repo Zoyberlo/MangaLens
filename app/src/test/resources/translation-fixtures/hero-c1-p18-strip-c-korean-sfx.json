@@ -28,7 +28,7 @@
     {"lines":[6,7],"box":[94,6489,412,6604],"text":"HOW-D IPuLl THAT OFF?","repaired":null,"confident":true,"translation":"Як я це зняв?","dropped":null},
     {"lines":[8,9,10],"box":[384,8083,774,8268],"text":"FUCK IF I KNOW. HOW WOULD I KNOW?","repaired":null,"confident":true,"translation":null,"dropped":"outside the selection"}
   ],
-  "bubbleVersion": 9,
+  "bubbleVersion": 10,
   "bubbles": [
     {"outline":[201,5202,688,5202,688,5744,201,5744],"inner":[201,5202,689,5745]},
     {"outline":[42,6349,465,6349,465,6744,42,6744],"inner":[42,6349,466,6745]},

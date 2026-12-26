@@ -47,7 +47,9 @@ the letters are painted out and there is no box, 2026-12-22).
    near a line) has leaked. `BubbleSearch` then looks again (added 2026-12-22):
    letters erased, gaps in the outline closed by a growing ball, the first region
    that passes its tests is the shape. Its rules are in the code, each named; why
-   in `decisions.md`.
+   in `decisions.md`. What neither finds is tried two more ways: the parts of a
+   fill that a sound ties together (2026-12-25), and the outline alone, by rays
+   from the text's middle (`OutlineRays`, 2026-12-26).
 3. Lines whose fills meet share a bubble, unless the fill is two bubbles drawn
    joined: two groups of lines are cut apart when the widest path between them
    is under 0.88 of the narrower part's own width.

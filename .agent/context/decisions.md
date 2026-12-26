@@ -1230,6 +1230,31 @@ bulge (`SoundFrame.isBubble`). Such a shape counts as one of the second search's
 translated. **Tried and worse:** the parts before the second search (it finds many of them whole, the parts have a
 straight cut), and to grow the parts from the middle of the lines, not from their boxes.
 
+**See-through and hatched bubbles are found by their outline alone** (2026-12-26, version 10, `OutlineRays`, the coordinator's
+draft): both searches look for a ground of one level, and a bubble through which a panel's edge or the art shows has none.
+Last of all, for texts still without a bubble, 96 rays go out from the text's middle, and the best closed way along dark
+lines and along edges from light to dark is the outline, if at 0.85 of the rays there is one, no gap is over 0.15 of the
+way round, and it is 1.2 times as strong as what is drawn inside.
+**What tells it from a panel** is how it runs: taken apart into waves from its own middle, all but the first eight leave 0.003 to
+0.0095 of its mean distance in a bubble, 0.0096 in the smoothest panel. One without a gap and with the text right in its middle may
+have 0.0112: the first panel like that has 0.0122. The draft went by the bends from ray to ray in heights of a line: a pixel's
+step in small lettering is as large, and it took 28, three of them wrong.
+**The edges matter:** where the outline crosses into dark art there is often no line at all, only the inside's end
+(*nzh23* p5, both of *mko00* p8). Without them those stay out, with them no wrong one comes in.
+**A bubble found is not yet a better page.** With the outline alone a third of them looked worse than before: black letters on
+a dark hatch without their white rim (*cja03* p7, *mko02* p16), the text pushed aside by what shows through, taken for a drawing
+(*nzh22* p5, *zlevel* p3), the outline and a sound across it nibbled at by the paint (*xko15* p15, *cko19* p15). So: the
+ground round the text is light all over or dark all over (its darkest twentieth 140 or more, or its lightest 130 or less; the bad
+ones have 82 to 124), or the text keeps its box; and in such a bubble (`BubbleShape.isSeeThrough`) nothing counts as a
+drawing and only the letters are painted out.
+**Steady:** with every line's box moved by up to 0.18 of its height, as ML Kit does from one scroll place to the next, 27 of 32 are
+found 13 times of 16 or more. For that the lines of other blocks that lie in the outline whole count to the text (one text's
+lines come apart for a box too low), and the outline is measured from its own middle, not from the text's.
+**It gives:** 32 bubbles on 1,071 pages, each looked at before and after; no text elsewhere changed.
+**Left:** eight whose ground is light and dark; some 13 drawn with corners or a burst (*mko01* p4, *vko02* p53), hatched as strongly
+as outlined (*zspy* p61, *azh24* p7), or tied to a sound. **Don't** loosen the roughness for them: panels come in at once.
+A note written across the outline gets a box now, where it had none (*czh22* p5 and p8, *xko15* p15).
+
 **A letter that touches the outline is no part of it** (2026-12-23, version 8, `OutlineDents`):
 the two are one piece of ink, the shape ran round the letter, and an "F" stayed on the page
 beside the translation. The dent is closed with a straight line when the way round it is long
