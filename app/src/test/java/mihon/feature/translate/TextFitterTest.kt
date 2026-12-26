@@ -133,6 +133,14 @@ class TextFitterTest {
         }
 
         @Test
+        fun `but not where they leave the text much smaller than its place allows`() {
+            // 10.4 whole, which is easy to read, and 14.4 with the word broken
+            val fitted = fitter.inBubble("попереджували", area(62, 200), lettering = 9f)!!
+            fitted.broken shouldBe 1
+            fitted.size shouldBeGreaterThan 14f
+        }
+
+        @Test
         fun `lines stand on one axis though a row beside has more room`() {
             // Another text takes the first rows but for their end, where "О! Та" stood by itself
             val place = area(120, 80) { x, y -> y >= 18 || x >= 55 }

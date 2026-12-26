@@ -164,7 +164,8 @@ class TextFitter(private val unit: Float, private val widthOf: (String) -> Float
         val size = asDrawn?.size ?: 0f
         if (narrow.broken < (asDrawn?.broken ?: 0)) {
             // Whole words are read more easily than large ones, once they are large enough
-            return if (narrow.size >= min(size * WORTH_WHOLE, readable(lettering))) narrow else asDrawn
+            val large = max(readable(lettering), size * STILL_LARGE)
+            return if (narrow.size >= min(size * WORTH_WHOLE, large)) narrow else asDrawn
         }
         return if (narrow.size >= size * WORTH_NARROWING) narrow else asDrawn
     }
@@ -444,6 +445,9 @@ class TextFitter(private val unit: Float, private val widthOf: (String) -> Float
         const val NARROW = 0.85f
         const val WORTH_NARROWING = 1.03f
         const val WORTH_WHOLE = 0.9f
+
+        /** Whole words are not worth a text much smaller than it could be: an empty caption with tiny letters in it. */
+        const val STILL_LARGE = 0.75f
 
         /** How far apart the lines' middles may be, in text sizes: half a capital. */
         const val OFF_AXIS = 0.35f

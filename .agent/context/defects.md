@@ -69,7 +69,7 @@ looked at each beside its original. Finds they were sure of; 24 screens had none
 | 1 | The translation says something else | 10 | 25 (Google alone: about 80) | 250 | with the user's own Gemini key; without one Google's share stays. Judged blind on 254 other texts: 31 of Google's, 2 of Gemini's (`decisions.md`). Gemini gets the texts alone; whether it does better with the picture is to be tried, if the owner allows sending it |
 | 2 | Text clearly smaller than the original with room left | 3 | 19 | 57 | nearly all in narrow manga bubbles, where one long Ukrainian word sets the size. Mended in part 2026-12-26 by narrower letters, awaiting owner review: smaller than the original 4.7% of 979 bubble texts, was 7.7. To be counted again |
 | 3 | Wrong gender, "ти" and "ви" mixed | 3 | 18 | 54 | as 1: the texts alone don't tell who speaks; on the 254 texts 28 of Google's, 2 of Gemini's |
-| 4 | Text off its place: out of the bubble's middle, lines out of line, over a face or the page's edge | 3 | 11 | 33 |open; lines out of line mended 2026-12-26, awaiting owner review: 5 of the 446 texts, were 31. To be counted again |
+| 4 | Text off its place: out of the bubble's middle, lines out of line, over a face or the page's edge | 3 | 6 | 18 | was 11; lines out of line (31 of the 446 texts, now 5) and texts over a face or a fist mended 2026-12-26, awaiting owner review. Counted on the same finds, not on new screens |
 | 5 | Two texts in one, or one in two | 10 | 3 | 30 | open (*nja04* p7, *mko03* p10, *nzh22* p7) |
 | 6 | A text or a part of it is not there | 10 | 2 | 20 | was 3; open: a logo half read, "Arhat" beside "fist!". Rows of dots stay since 2026-12-26 (DEF-51) |
 | 7 | A drawing wiped beside the text | 1 | 6 | 6 | was 14; mended 2026-12-26 (DEF-51), awaiting owner review. What is left is the ground round a text: a screen, a swirl, hair |
@@ -941,7 +941,11 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   dots somebody is silent in (*nja07* p9). The dots of "Ah..." beside its box go (*nja09* p7). 392 more of 5,453 bubbles keep what is in them, seen
   on 247 screens before and after. `decisions.md`, "The second limit".
 - **A little worse for it, each once:** "GULP" now stands on a drawn mark (*cja00* p8), a grey smear at a window (*cja15* p22), the dashed ring of
-  two bubbles is back and the text goes over it (*vko00* p5); the fist of *nja14* p8 stays, and the end of a long answer stands on it.
+  two bubbles is back and the text goes over it (*vko00* p5).
+- **Texts over a drawing in their bubble** (row 4; mended 2026-12-26, awaiting owner review): a small face (*nja06* p8), a fist (*nja14* p8), a drop
+  of sweat (*nzh23* p4) are gone round (`BlockWriter.besideArt`). **Left of row 4:** two texts of one bubble whose lines stand side by
+  side (*nja00* p26); a text on the neck of a double bubble, where a long word has the most room (*nja07* p9, *nja08* p8); a leaning box
+  over a panel's edge (*mko15* p19); a bubble the screen cuts (*mko04* p11); a box over a bubble's edge (*nzh17* p3); pale petals (*nzh22* p7).
 - **Left of rows 7 and 8:** the screen or the swirl round a text is wiped in a ragged patch (*mko20* p45, *mko24* p23, *nja02* p8), a grey smear on a banner
   (*nja00* p26); white patches in hair, and "KY" and "!!" of "KYAAA!!" (*nja06* p4); the top of a breath cloud (*nja14* p5); white rims on
   hair (*mko26* p4); tops of letters (*nzh25* p30); two dots of a dotted row under a caption (*nja01* p11);

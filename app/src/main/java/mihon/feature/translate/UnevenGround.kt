@@ -7,9 +7,15 @@ import kotlin.math.roundToInt
 
 /**
  * The page as it would be without a block's letters: [pixels] (ARGB) of [box], see-through where nothing was lettered.
- * [isTextLight]: outside bubbles, whether a light text is read there or a dark one ([SmoothGrounds]).
+ * [isTextLight]: outside bubbles, whether a light text is read there or a dark one ([SmoothGrounds]). [art]: in a bubble,
+ * what clearly shows in it beside the letters ([UnevenGround.artIn]).
  */
-class GroundPatch(val box: TextBox, val pixels: IntArray, val isTextLight: Boolean = false)
+class GroundPatch(
+    val box: TextBox,
+    val pixels: IntArray,
+    val isTextLight: Boolean = false,
+    val art: PixelMask? = null,
+)
 
 /**
  * Bubbles whose inside is not one colour: the art shows through, or fades into them, or the shape found is no bubble
@@ -215,6 +221,32 @@ internal object UnevenGround {
         if (isGround.none { it }) return null
         val filled = filled(pixels, isGround, width, height)
         return GroundPatch(box, IntArray(pixels.size) { if (letters[it]) filled[it] else 0 })
+    }
+
+    /**
+     * What clearly shows in the bubble [outline] once the [lines] in it are painted out: pieces far from its middle
+     * colour, a quarter of a letter long and more. A translation keeps off it if it can. Null when there is none.
+     */
+    fun artIn(outline: List<Int>, lines: List<TextBox>, region: TextBox, read: (TextBox) -> Pixels): PixelMask? {
+        if (lines.isEmpty()) return null
+        val whole = BubbleShape(outline, lines.first()).box
+        val box = clip(with(whole) { TextBox(left, top, right + 1, bottom + 1) }.grownBy(EDGE), region) ?: return null
+        val pixels = read(box).pixels
+        val inside = Masks.ofPolygon(outline, box.left, box.top, box.width, box.height)
+        val within = IntArray(pixels.size)
+        var count = 0
+        for (index in pixels.indices) if (inside[index]) within[count++] = pixels[index]
+        if (count == 0) return null
+        val ground = middleOf(within, count)
+        // The outline's own pixels are inside
+        val isAtEdge = Masks.grown(BooleanArray(pixels.size) { !inside[it] }, box.width, box.height, by = EDGE)
+        val isArt = BooleanArray(pixels.size) { !isAtEdge[it] && distance(pixels[it], ground) > STRONG_LEVELS }
+        for (line in lines) clip(zoneOf(line, LETTERS), box)?.forEach { x, y -> isArt[box.index(x, y)] = false }
+        val size = lines.map { min(it.width, it.height) }.sorted()[lines.size / 2]
+        val pieces = Masks.pieces(isArt, box.width, box.height)
+        val isLong = pieces.boxes.map { max(it.width, it.height) >= LEAST_ART * size }
+        for (index in isArt.indices) if (isArt[index]) isArt[index] = isLong[pieces.of[index]]
+        return PixelMask(box, isArt).takeUnless { it.isEmpty }
     }
 
     /** The [line] with the letters and dots right before and after it that its box leaves out: "A" of "A CONTRACT". */
@@ -502,6 +534,9 @@ internal object UnevenGround {
 
     /** And so much of it at the most, in the letters' heights squared: in a large bubble a face is a small share. */
     private const val MOST_ART = 0.6
+
+    /** A piece of art a text keeps off, in the letters' heights: shorter ones are specks. */
+    private const val LEAST_ART = 0.25
 
     // A row of letters nobody read, in the heights of the line beside it: how tall a letter, the row, and how far its middle
     private const val LEAST_MARK = 0.5
