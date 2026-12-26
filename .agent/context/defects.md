@@ -68,7 +68,7 @@ The first screens have been tuned on since, so the second number is the measure.
 | # | Error | Harm | Per 100 screens, first count -> second | Score | State |
 |---|---|---|---|---|---|
 | 1 | The translation says something else | 10 | 25 -> 16 | 160 | with the user's own Gemini key; without one Google's share stays. Judged blind on 254 other texts: 31 of Google's, 2 of Gemini's (`decisions.md`). Gemini gets the texts alone; whether it does better with the picture is to be tried, if the owner allows sending it |
-| 2 | Text clearly smaller than the original with room left | 3 | 19 -> 7 | 21 | nearly all in narrow manga bubbles, where one long Ukrainian word sets the size. Mended in part 2026-12-26 by narrower letters, awaiting owner review: smaller than the original 4.7% of 979 bubble texts, was 7.7. To be counted again |
+| 2 | Text clearly smaller than the original with room left | 3 | 19 -> 7 | 21 | nearly all in narrow manga bubbles, where one long Ukrainian word sets the size. Mended in part 2026-12-26 by narrower letters, awaiting owner review: smaller than the original 4.7% of 979 bubble texts, was 7.7; and by room round the texts on smooth ground (`SmoothGrounds.roomOf`), 32 of 60 larger. To be counted again |
 | 3 | Wrong gender, "ти" and "ви" mixed | 3 | 18 -> 20 | 60 | as 1: the texts alone don't tell who speaks; on the 254 texts 28 of Google's, 2 of Gemini's |
 | 4 | Text off its place: out of the bubble's middle, lines out of line, over a face or the page's edge | 3 | 11 -> 7 | 21 | mended in part 2026-12-26: lines on one axis, texts beside a face or a fist, and after the second count texts in the middle of their place; awaiting owner review, to be counted again |
 | 5 | Two texts in one, or one in two | 10 | 3 -> 5 | 50 | open, single cases: 19 on 1,064 pages, no two that count have one cause (DEF-51). In the second count a list of names run together (*sja06* p5), "ARM" and "PITS!" on both sides of a face, a thought and the note under it |
@@ -977,7 +977,8 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   - **Letters left, 11.** Four touch the bubble's outline, one of them mended (`OutlineDents.rowOf`); two are a lone "I" nobody read; three belong to drawn sounds; one is cut
     by the picture's lower edge; one is so faint that only one of two would call it.
   - **Mended:** a rim or a glow nearly of the ground's colour left blots on a plain ground (`PlainGround`, `RIM_LEVELS`), 15 texts on 14 of 1,165 pages, though one of the 15 finds
-    only; awaiting owner review.
+    only; awaiting owner review. Texts it had made smaller ("Гм", *mko26* p8, 9.7 sp and not 13.7 on the MI 9) have the ground round them again; that is seen on the PC only.
+    A faint trace of a white rim stays round that one.
   - **Tried and dropped,** each on all 1,165 pages: single letters that lean on the outline (5 mended, 2 small harms on *aja12* p22); the letters with their rims in place of the
     whole line on a screen of dots (36 parts on 48 pages, hardly to be seen, the dots of "..." left and some boxes back); a shorter reach for a line's last letters (0.35 for 0.75 of
     a letter would save the tick boxes: one screen; of 38 pieces taken from so far some three are letters); rims of one colour on another ground, painted by the letter (29 texts, hardly to be seen, one box back).

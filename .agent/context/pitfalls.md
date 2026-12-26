@@ -131,6 +131,8 @@ happened, then how to avoid it.
     code looked dear that are not. **Avoid:** build without the flag ([`verify.md`](../processes/verify.md) → "Times"), and before the first
     number see that `adb shell dumpsys package dexopt` says `status=speed` for the app. Such a build for older code comes out of this folder too: a
     worktree has no `keystore.properties`, so its APK is signed otherwise and does not install over the app (**never** uninstall it for that).
+    With the sources taken from another folder by an init script, add `-Pkotlin.incremental=false`, and afterwards run `:app:compileDebugKotlin --rerun` once: the
+    compiler's cache keeps the other folder's classes, and the next build fails with "Overload resolution ambiguity" in code nobody touched.
 17. **Two scripts on one phone tap into other apps** (2026-12-26). One installed a build while the other was still tapping: our app was gone, and the tap
     opened the owner's clock from the home screen. Nothing was changed there. The same day a script begun with `&` lived on unseen after its command had ended, and
     tapped beside the next one. **Avoid:** one script at a time, by a lock and not by a wait with a limit; look who holds a lock before taking it away;

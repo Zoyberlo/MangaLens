@@ -50,6 +50,61 @@ internal object SmoothGrounds {
         }
     }
 
+    /**
+     * Where round a [block], whose letters [patch] paints out, its text can be read as well as in its box, that is where
+     * the ground goes on as smooth: in [area], which goes [within] what can be [read].
+     */
+    fun roomOf(block: Block, patch: GroundPatch, area: TextBox, read: (TextBox) -> Pixels): BooleanArray {
+        val (width, height) = area.width to area.height
+        val pixels = read(area).pixels.copyOf()
+        for (y in max(area.top, patch.box.top) until min(area.bottom, patch.box.bottom)) {
+            for (x in max(area.left, patch.box.left) until min(area.right, patch.box.right)) {
+                val filled = patch.pixels[(y - patch.box.top) * patch.box.width + x - patch.box.left]
+                if (filled != 0) pixels[(y - area.top) * width + x - area.left] = filled
+            }
+        }
+        // An edge, a line or a dot is off the mean of what is round it, a slow change is not
+        val reach = max(2, block.lettering / 2)
+        val sums = Array(SHIFTS.size) { channel ->
+            LongArray((width + 1) * (height + 1)).also { sums ->
+                for (y in 0 until height) {
+                    var row = 0L
+                    for (x in 0 until width) {
+                        row += pixels[y * width + x] shr SHIFTS[channel] and 0xFF
+                        sums[(y + 1) * (width + 1) + x + 1] = sums[y * (width + 1) + x + 1] + row
+                    }
+                }
+            }
+        }
+        val under = block.lines.reduce(TextBox::union).grownBy(block.margin)
+        return BooleanArray(pixels.size) { index ->
+            val x = index % width
+            val y = index / width
+            if (under.has(area.left + x, area.top + y)) return@BooleanArray true
+            val (left, right) = max(x - reach, 0) to min(x + reach + 1, width)
+            val (top, bottom) = max(y - reach, 0) to min(y + reach + 1, height)
+            val count = (right - left) * (bottom - top)
+            val isOn = SHIFTS.indices.all { channel ->
+                val sum = with(sums[channel]) {
+                    this[bottom * (width + 1) + right] - this[top * (width + 1) + right] -
+                        this[bottom * (width + 1) + left] + this[top * (width + 1) + left]
+                }
+                abs((pixels[index] shr SHIFTS[channel] and 0xFF) - sum.toDouble() / count) <= OFF_LEVELS
+            }
+            isOn && isRead(Luma.of(pixels[index]), patch.isTextLight)
+        }
+    }
+
+    /** Whether a text, light or dark, can be read on ground of a [level]. */
+    private fun isRead(level: Int, isLight: Boolean): Boolean {
+        val ground = brightnessOf(level)
+        return if (isLight) {
+            (1 + FLARE) / ground >= LEAST_CONTRAST
+        } else {
+            ground / (DARK_TEXT + FLARE) >= DARK_CONTRAST
+        }
+    }
+
     /** The blocks near the one at [index], and near those, that stand on ground of the same colour. */
     private fun groupOf(index: Int, blocks: List<Block>, grounds: List<Ground?>): Set<Int> {
         val group = mutableSetOf(index)
@@ -204,14 +259,16 @@ internal object SmoothGrounds {
                 seen += levels[level]
                 seen > levels.sum() * share
             }
-            // As bright as it is to the eye
-            return (level / 255.0).pow(2.2) + FLARE
+            return brightnessOf(level)
         }
         val isLightRead =
             (1 + FLARE) / levelAt(0.5) >= LIGHT_CONTRAST && (1 + FLARE) / levelAt(1 - FEW) >= LEAST_CONTRAST
         val isDarkRead = levelAt(FEW) / (DARK_TEXT + FLARE) >= DARK_CONTRAST
         return listOf(wasLight, !wasLight).filter { if (it) isLightRead else isDarkRead }
     }
+
+    /** As bright as a [level] is to the eye. */
+    private fun brightnessOf(level: Int): Double = (level / 255.0).pow(2.2) + FLARE
 
     private fun meanOf(pixels: IntArray, of: BooleanArray): Int {
         val sums = LongArray(3)
@@ -250,6 +307,10 @@ internal object SmoothGrounds {
     private const val MAX_TAKEN = 0.035
     private const val MAX_STEPS = 0.013
     private const val STEP_LEVELS = 30
+
+    /** Off the mean of the ground round it, in any channel: no smooth ground to write on. */
+    private const val OFF_LEVELS = 20
+    private val SHIFTS = intArrayOf(16, 8, 0)
 
     private const val MIN_SEEN = 40
     private const val LETTER_LEVELS = 48

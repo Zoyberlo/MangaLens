@@ -137,27 +137,29 @@ internal object BlockGrounds {
         if (page == null) return blocks
 
         val outside = blocks.filter { it.bubble == null }
+        val shapes = layout.blocks.indices.mapNotNull(::bubbleOf).distinct().map { ink.bubbles[it].outline }
+        val asked = outside.associateWith { block ->
+            val margin = TranslatedBlock.boxMargin(block.lettering)
+            val box = layout.blocks[block.index].box
+            val isVertical = OcrLayout.isVerticalLettering(linesOf(block.index))
+            PlainGrounds.Block(
+                box = TextBox(box.left - margin, box.top - margin, box.right + margin, box.bottom + margin),
+                lines = layout.blocks[block.index].members,
+                lettering = block.lettering,
+                isVertical = isVertical,
+                leaning = if (block.turned == null ||
+                    isVertical
+                ) {
+                    emptyList()
+                } else {
+                    linesOf(block.index).map(TextItem::outline)
+                },
+            )
+        }
         val grounds = PlainGrounds.of(
-            blocks = outside.map { block ->
-                val margin = TranslatedBlock.boxMargin(block.lettering)
-                val box = layout.blocks[block.index].box
-                val isVertical = OcrLayout.isVerticalLettering(linesOf(block.index))
-                PlainGrounds.Block(
-                    box = TextBox(box.left - margin, box.top - margin, box.right + margin, box.bottom + margin),
-                    lines = layout.blocks[block.index].members,
-                    lettering = block.lettering,
-                    isVertical = isVertical,
-                    leaning = if (block.turned == null ||
-                        isVertical
-                    ) {
-                        emptyList()
-                    } else {
-                        linesOf(block.index).map(TextItem::outline)
-                    },
-                )
-            },
+            blocks = asked.values.toList(),
             lines = texts,
-            shapes = layout.blocks.indices.mapNotNull(::bubbleOf).distinct().map { ink.bubbles[it].outline },
+            shapes = shapes,
             region = with(page.luma) { TextBox(left, top, right, bottom) },
             debug = debug,
             read = page::read,
@@ -174,7 +176,7 @@ internal object BlockGrounds {
                 region = region,
                 read = page::read,
             )
-            val whole = if (plain == null && block.turned == null &&
+            val whole = if (plain?.isRimmed != false && block.turned == null &&
                 !OcrLayout.isVerticalLettering(own.map(lines::get))
             ) {
                 // Not over another text for it
@@ -188,28 +190,40 @@ internal object BlockGrounds {
             }
             block to Block(block.index, whole ?: block.box, block.lettering, null, block.turned, plain, colour)
         }.toMap()
-        val boxed = coloured.filterValues { it.plain == null }.keys.toList()
-        val smooth = boxed.zip(
-            SmoothGrounds.of(
-                boxed.map { block ->
-                    val own = layout.blocks[block.index].members
-                    SmoothGrounds.Block(
-                        lines = own.map { lines[it].box },
-                        // What stays on the drawing is lettering too
-                        others = lines.indices.filter { it !in own }.map { lines[it].box },
-                        lettering = block.lettering,
-                        margin = TranslatedBlock.boxMargin(block.lettering),
-                    )
-                },
-                region,
-                page::read,
-            ),
-        ).toMap()
+        // A rim nearly of a plain ground's colour goes with the letters, each pixel in the colours round it
+        val boxed = coloured.filterValues { it.plain?.isRimmed != false }.keys.associateWith { block ->
+            val own = layout.blocks[block.index].members
+            SmoothGrounds.Block(
+                lines = own.map { lines[it].box },
+                // What stays on the drawing is lettering too
+                others = lines.indices.filter { it !in own }.map { lines[it].box },
+                lettering = block.lettering,
+                margin = TranslatedBlock.boxMargin(block.lettering),
+            )
+        }
+        val patched = boxed.entries.zip(SmoothGrounds.of(boxed.values.toList(), region, page::read))
+        val smooth = SideBySide.map(patched) { (entry, patch) ->
+            val (block, beside) = entry
+            val own = asked.getValue(block)
+            val others = asked.values.filter { it !== own }.map { it.box }
+            fun freeRound(patch: GroundPatch): PixelMask {
+                val area = PlainGrounds.areaRound(own.box, own.lettering, own.isVertical, region)
+                val free = SmoothGrounds.roomOf(beside, patch, area, page::read)
+                PlainGrounds.keepOff(free, area, beside.others, others, shapes)
+                return PlainGrounds.nearerTo(own.box, others, PixelMask(area, free))
+            }
+            // What was found round a rimmed one holds
+            block to patch?.let {
+                GroundPatch(it.box, it.pixels, it.isTextLight, room = coloured[block]?.plain?.free ?: freeRound(it))
+            }
+        }.toMap()
         return blocks.map { block -> coloured[block]?.on(smooth[block]) ?: block }
     }
 
-    private fun Block.on(patch: GroundPatch?) =
-        if (patch == null) this else Block(index, box, lettering, bubble, turned, plain, boxColour, patch, outside)
+    private fun Block.on(patch: GroundPatch?): Block {
+        val plain = plain?.takeUnless { it.isRimmed }
+        return Block(index, box, lettering, bubble, turned, plain, boxColour, patch, outside)
+    }
 
     private fun TextBox.overlaps(other: TextBox) =
         left < other.right && other.left < right && top < other.bottom && other.top < bottom

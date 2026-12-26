@@ -23,7 +23,7 @@ class TextFitReport {
 
     /**
      * A translation as drawn, over lettering [lettering] pixels tall.
-     * [mayWrite]: whether a point of the page is plain ground of its own.
+     * [mayWrite]: whether a point of the page is plain or smooth ground of its own.
      */
     class Block(
         val text: String,

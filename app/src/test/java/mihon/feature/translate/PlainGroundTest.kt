@@ -65,7 +65,7 @@ class PlainGroundTest {
     }
 
     @Test
-    fun `nor when the ground beyond the rim is a little darker`() {
+    fun `a rim nearly of the ground's colour is told`() {
         val rim = TextBox(146, 86, 246, 114)
         fun on(grey: Int) = grounds(
             page { x, y ->
@@ -73,9 +73,9 @@ class PlainGroundTest {
                 if (isRim) WHITE else 0xFF shl 24 or (grey * 0x010101)
             },
         ).single()
-        on(grey = 232).shouldBeNull()
+        on(grey = 232).shouldNotBeNull().isRimmed.shouldBeTrue()
         // A shade nobody sees is none
-        on(grey = 250).shouldNotBeNull()
+        on(grey = 250).shouldNotBeNull().isRimmed.shouldBeFalse()
     }
 
     @Test

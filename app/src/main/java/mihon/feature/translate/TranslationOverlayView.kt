@@ -520,17 +520,18 @@ class TranslationOverlayView(context: Context) : View(context) {
         val cutBy: List<TranslatedBlock>,
         val scale: Float,
     ) {
-        /** By the text, and whether it may stand on plain ground. */
+        /** By the text, and whether it may stand on plain or smooth ground. */
         private val written = ConcurrentHashMap<Pair<String, Boolean>, WrittenText>()
 
         /** Set on the main thread when there it would meet another block. */
         var needsBox = false
 
-        /** [text] laid out here; [onGround]: on the plain ground the block stands on, if it does. */
+        /** [text] laid out here; [onGround]: on the plain or smooth ground the block stands on, if it does. */
         fun write(text: String, onGround: Boolean, writers: Writers): WrittenText {
             val plain = block.plain?.takeIf { onGround }
-            return written.getOrPut(text to (plain != null)) {
-                writers.of(block.style, text).write(text, place, block.lettering, plain)
+            val room = block.patch?.room?.takeIf { onGround }
+            return written.getOrPut(text to (plain != null || room != null)) {
+                writers.of(block.style, text).write(text, place, block.lettering, plain, room)
             }
         }
 
@@ -774,7 +775,7 @@ class TranslationOverlayView(context: Context) : View(context) {
                 rotate(angle, centreX, centreY)
                 translate(centreX - width / 2, centreY - height / 2)
             }
-            if (plain != null) {
+            if (written.onGround) {
                 if (!block.confident) {
                     // Round the box it would have, and the text wherever that reaches past it
                     val x = (written.frame.width - frame.width) / 2
@@ -877,7 +878,7 @@ class TranslationOverlayView(context: Context) : View(context) {
                     written = shown.writtenText(),
                     lettering = shown.block.lettering * shown.scale,
                     mayWrite = { x, y ->
-                        val free = shown.block.plain?.free
+                        val free = shown.block.plain?.free ?: shown.block.patch?.room
                         free?.at((x / shown.scale).toInt(), (y / shown.scale).toInt()) == true
                     },
                 )
@@ -922,7 +923,7 @@ class TranslationOverlayView(context: Context) : View(context) {
         return drawn.lastOrNull { shown ->
             val (inX, inY) = shown.place.frame.toFrame(pageX, pageY)
             val isInPlace = inX in 0f..shown.place.frame.width && inY in 0f..shown.place.frame.height
-            // On plain ground the text may reach past the block's own box
+            // On plain or smooth ground the text may reach past the block's own box
             isInPlace || shown.writtenText().let { written ->
                 val (left, top, right, bottom) = written.textBounds ?: return@let false
                 val (textX, textY) = written.frame.toFrame(pageX, pageY)

@@ -24,11 +24,7 @@ class SmoothGroundsTest {
     }
 
     /** [lines] lettered in [ink] over [ground]. */
-    private fun grounds(
-        vararg lines: TextBox,
-        ink: Color = Color.WHITE,
-        ground: Graphics2D.() -> Unit,
-    ): List<GroundPatch?> {
+    private fun pageOf(lines: List<TextBox>, ink: Color, ground: Graphics2D.() -> Unit): Pixels {
         val image = BufferedImage(400, 300, BufferedImage.TYPE_INT_RGB)
         with(image.createGraphics()) {
             ground()
@@ -40,13 +36,18 @@ class SmoothGroundsTest {
                 }
             }
         }
-        val pixels = Pixels(image.getRGB(0, 0, 400, 300, null, 0, 400), 400, 300)
-        return SmoothGrounds.of(
-            lines.map { SmoothGrounds.Block(listOf(it), lines.toList() - it, lettering = 22, margin = 4) },
-            page,
-            pixels::crop,
-        )
+        return Pixels(image.getRGB(0, 0, 400, 300, null, 0, 400), 400, 300)
     }
+
+    private fun grounds(
+        vararg lines: TextBox,
+        ink: Color = Color.WHITE,
+        ground: Graphics2D.() -> Unit,
+    ): List<GroundPatch?> = SmoothGrounds.of(
+        lines.map { SmoothGrounds.Block(listOf(it), lines.toList() - it, lettering = 22, margin = 4) },
+        page,
+        pageOf(lines.toList(), ink, ground)::crop,
+    )
 
     @Test
     fun `on a night sky only the letters go, and the text is light as they were`() {
@@ -105,6 +106,27 @@ class SmoothGroundsTest {
         }
         grounds(first, second, ground = besideIt) shouldBe listOf(null, null)
         grounds(first, ground = besideIt).single().shouldNotBeNull()
+    }
+
+    @Test
+    fun `the text may go as far as the ground is smooth and lets it be read`() {
+        val pixels = pageOf(listOf(first), Color.WHITE) {
+            sky()
+            color = Color.LIGHT_GRAY
+            fillRect(300, 0, 2, 300)
+            // As even as the sky, but too light for a light text
+            fillRect(0, 140, 400, 160)
+        }
+        val block = SmoothGrounds.Block(listOf(first), emptyList(), lettering = 22, margin = 4)
+        val patch = SmoothGrounds.of(listOf(block), page, pixels::crop).single().shouldNotBeNull()
+        val area = TextBox(80, 50, 340, 180)
+        val room = PixelMask(area, SmoothGrounds.roomOf(block, patch, area, pixels::crop))
+        // Where the letters were, and past the box
+        room.at(125, 100) shouldBe true
+        room.at(100, 70) shouldBe true
+        // Not on the line, nor on the light ground below
+        room.at(300, 70) shouldBe false
+        room.at(200, 170) shouldBe false
     }
 
     @Test

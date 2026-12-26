@@ -135,6 +135,16 @@ class BlockWriterTest {
     }
 
     @Test
+    fun `without a box either way it leaves its place only to be larger`() {
+        val place = boxAt(100, 100, 200, 130)
+        fun on(free: (x: Int, y: Int) -> Boolean) =
+            writer.write("Повертайся швидше", place, lettering = 20, room = ground(free).free)
+        on { _, _ -> true }.onGround shouldBe true
+        // On plain ground that would do without its box
+        on { x, y -> x in 104..196 && y in 103..127 }.onGround shouldBe false
+    }
+
+    @Test
     fun `keeps the box when the ground has no room for the text`() {
         val place = boxAt(150, 140, 250, 160)
         // Free only behind the middle of the letters

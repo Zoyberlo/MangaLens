@@ -972,8 +972,7 @@ painting them out would leave a white patch.
 dark one. Both count as the ground, which is anything within 28 levels, so the letters were painted out in one colour and the rims stayed
 as blots. Now the middle colours of the two rings may be 10 levels apart at the most. Of all texts on 1,165 pages 15 on 14 pages lose their plain
 ground, 10 of them for a smooth one, where the letters go in the colours round them; 5 get a box. By eye some seven have lost their blots (*mko26* p6 and p8,
-*zhero* p2 and p3, *sja12* p22). **What it costs:** on a smooth ground a text has its box's room and not the free ground beside it, so some are smaller:
-on the MI 9 "Гм" (*mko26* p8) 9.7 sp and not 13.7, a note of *zinkya* p29 10.0 and not 12.5.
+*zhero* p2 and p3, *sja12* p22). The free ground found round such a text is still its own (`isRimmed`, `GroundPatch.room`), so it is no smaller for it.
 **What is a letter:** a piece of ink with 80% of it in the lines' own room. The
 rest is drawing: never painted over, never written on. A leaning line's room leans
 with it: its straight box holds the picture above and below, and on *World God* p9
@@ -994,8 +993,8 @@ text was never under 9 sp and would have been cut off in such a box; the fitter 
 no such floor. It never had to do with neighbours. Small text can be zoomed, a
 missing one is not even noticed. **Don't** bring the limit back.
 **On smooth ground neither** (2026-12-25, the owner's choice: «Так, прибери»; `SmoothGrounds`): a night sky, a glowing
-window, a gradient. Only the letters go, each pixel in the colours round it, and the answer stands on the picture, in
-the size it had in the box. 52 of the 711 texts in boxes on 1,071 pages, each looked at by eye.
+window, a gradient. Only the letters go, each pixel in the colours round it, and the answer stands on the picture. 52 of the
+711 texts in boxes on 1,071 pages, each looked at by eye.
 - **Smooth** is a mean step of 11.5 levels at most between places half a letter apart, up to half a letter round the
   text. Wider, and the frame of its window counts too; `UnevenGround`'s way to paint it is the bubbles'.
 - **Only letters may go.** What is taken away beside the box that would be there is a panel's edge, an outline, a
@@ -1007,6 +1006,11 @@ the size it had in the box. 52 of the 711 texts in boxes on 1,071 pages, each lo
 - **Texts near each other on one ground go the same way,** in the box and in the colour: one without beside one with a
   box looks like a mistake (*azh22* p29). One may be as rough as 18 when the other is smooth.
 - **Another text's letters are never painted out,** nor a sound that stays on the drawing.
+- **The answer may leave its box's place to be larger** (2026-12-26, `SmoothGrounds.roomOf`): no box is drawn there or beside it, and Ukrainian is longer. It may go
+  where the ground goes on as smooth, no place over 20 levels off the mean half a letter round it, and as easy to read on, and keeps off all that a text on plain
+  ground does. Of 60 such texts on 1,165 pages 32 are 6 to 51% larger, none worse by eye but a little moved. Smaller than 0.9 of the original were 38, and 26 are
+  (counted without the next limit).
+  **Only for 5% more** (`WORTH_LEAVING`): "Hmm..." (*ako21* p8) moved by most of a letter for 1%, and a dot of the original came out beside it. Eight texts stay for it.
 - **It takes** some 35 ms a screen on the MI 9 (6 to 84 on seven screens of strips, debug build).
 **Don't:** inpaint art with lines, faces or a texture to get rid of more boxes: that was not asked. Don't
 judge plainness by the box's average colour: thin hatching passes.

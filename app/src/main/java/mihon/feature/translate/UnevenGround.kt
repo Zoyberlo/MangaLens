@@ -8,13 +8,15 @@ import kotlin.math.roundToInt
 /**
  * The page as it would be without a block's letters: [pixels] (ARGB) of [box], see-through where nothing was lettered.
  * [isTextLight]: outside bubbles, whether a light text is read there or a dark one ([SmoothGrounds]). [art]: in a bubble,
- * what clearly shows in it beside the letters ([UnevenGround.artIn]).
+ * what clearly shows in it beside the letters ([UnevenGround.artIn]). [room]: outside bubbles, the ground round them a
+ * text may be written on.
  */
 class GroundPatch(
     val box: TextBox,
     val pixels: IntArray,
     val isTextLight: Boolean = false,
     val art: PixelMask? = null,
+    val room: PixelMask? = null,
 )
 
 /**

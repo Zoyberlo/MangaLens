@@ -46,13 +46,22 @@ class WrittenText(
  */
 class BlockWriter(private val unit: Float, private val scale: Float, private val fitter: TextFitter) {
 
-    /** [text] over lettering [lettering] page pixels tall. [plain]: the block's ground, when it may do without a box. */
-    fun write(text: String, place: PlannedBlock, lettering: Int, plain: PlainGround? = null): WrittenText {
+    /**
+     * [text] over lettering [lettering] page pixels tall. [plain]: the block's ground, when it may do without a box.
+     * [room]: the ground round one that has none either way.
+     */
+    fun write(
+        text: String,
+        place: PlannedBlock,
+        lettering: Int,
+        plain: PlainGround? = null,
+        room: PixelMask? = null,
+    ): WrittenText {
         val size = lettering * scale
         val written = if (place.inBubble) {
             besideArt(text, place, size, inBubble(text, place, size))
         } else {
-            outside(text, place, size, plain)
+            outside(text, place, size, plain?.free ?: room, if (plain == null) WORTH_LEAVING else WORTH_NO_BOX)
         }
         if (written.fitted != null) return written
         val whole = if (place.inBubble) {
@@ -85,10 +94,10 @@ class BlockWriter(private val unit: Float, private val scale: Float, private val
         return if (isAsLarge && isThere) beside else written
     }
 
-    private fun outside(text: String, place: PlannedBlock, size: Float, plain: PlainGround?): WrittenText {
+    private fun outside(text: String, place: PlannedBlock, size: Float, room: PixelMask?, worth: Float): WrittenText {
         val boxed = WrittenText(place.frame, fitter.inBox(text, place.area, size))
-        val free = plain?.let { onGround(text, place.frame, it, size) } ?: return boxed
-        return if ((free.fitted?.size ?: 0f) >= WORTH_NO_BOX * (boxed.fitted?.size ?: 0f)) free else boxed
+        val free = room?.let { onGround(text, place.frame, it, size) } ?: return boxed
+        return if ((free.fitted?.size ?: 0f) >= worth * (boxed.fitted?.size ?: 0f)) free else boxed
     }
 
     /**
@@ -113,11 +122,11 @@ class BlockWriter(private val unit: Float, private val scale: Float, private val
     }
 
     /**
-     * [text] on the ground round the block's [box], its lines centred under each
+     * [text] on the [free] ground round the block's [box], its lines centred under each
      * other: round the box's middle, or a little to a side where that gives much
      * more room.
      */
-    private fun onGround(text: String, box: BlockFrame, plain: PlainGround, size: Float): WrittenText? {
+    private fun onGround(text: String, box: BlockFrame, free: PixelMask, size: Float): WrittenText? {
         val frame = BlockFrame(
             box.centreX,
             box.centreY,
@@ -129,7 +138,7 @@ class BlockWriter(private val unit: Float, private val scale: Float, private val
         val height = ceil(frame.height).toInt() + 1
         val taken = BooleanArray(width * height) { index ->
             val (x, y) = frame.toPage(index % width + 0.5f, index / width + 0.5f)
-            !plain.free.at(floor(x / scale).toInt(), floor(y / scale).toInt())
+            !free.at(floor(x / scale).toInt(), floor(y / scale).toInt())
         }
         val away = Masks.distances(taken, width, height, edgeCounts = true)
         val isFree = BooleanArray(taken.size) { away[it] > EDGE_DP * unit * Masks.PIXEL }
@@ -173,6 +182,7 @@ class BlockWriter(private val unit: Float, private val scale: Float, private val
         const val WORTH_CLEARING = 0.85f
         const val WORTH_BESIDE_ART = 0.9f
         const val WORTH_NO_BOX = 0.85f
+        const val WORTH_LEAVING = 1.05f
 
         /** How far from the original's letters a text may go for the sake of art, in letter heights. */
         const val BY_LETTERS = 0.25f

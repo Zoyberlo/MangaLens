@@ -414,8 +414,8 @@ the search to 179 pages of other titles (outside git).
   that is drawn. An unsure reading keeps the thin orange outline, a selected block
   its tinted box.
 - **Nor on smooth ground** (`SmoothGrounds`), a night sky or a glowing window: the letters are painted out in the colours
-  round them, and the text stands there in the size it would have in its box, light or dark as the original was if that can
-  be read.
+  round them, and the text stands there, light or dark as the original was if that can be read. Like one on plain ground it
+  may use the ground round its place, as far as that goes on as smooth, where it gets clearly larger (`GroundPatch.room`).
 - **Elsewhere outside a bubble a box covers the text:** the block's OCR bounds plus
   a fifth of a line (`TranslatedBlock.margin`), opaque, with a thin border. White,
   or where the original is light lettering on a dark ground that ground's colour,
