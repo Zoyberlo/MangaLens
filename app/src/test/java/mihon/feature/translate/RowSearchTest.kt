@@ -51,6 +51,25 @@ class RowSearchTest {
     }
 
     @Test
+    fun `marks alone under a line are read with their dots`() {
+        val above = line("WHAT", 100, 80, 164)
+        val ink = letters(100, 80, 4) + letters(116, 106, 2)
+        fun marks(first: String, second: String, confidence: Float = 0.99f) = search(ink) { box ->
+            // The strokes by themselves pass for digits
+            if (box.height > 20) reading(second, confidence, first) else reading("17", 0.5f)
+        }.withMissedRows(listOf(above))
+        val found = marks("!?", "!?")
+        added(found) shouldBe listOf("!?")
+        found.last().box shouldBe TextBox(116, 106, 144, 135)
+        // Dots at one end only, or a mark more, are no other marks
+        added(marks("!?", ".!?")) shouldBe listOf("!?")
+        added(marks("!!!", "!!!!!")) shouldBe listOf("!!!")
+        added(marks("!?", "17")).shouldBeEmpty()
+        added(marks("!?", "?!")).shouldBeEmpty()
+        added(marks("!?", "!?", confidence = 0.7f)).shouldBeEmpty()
+    }
+
+    @Test
     fun `the wide reading counts only when both recognizers agree on it`() {
         val above = line("ALL OF IT IS", 100, 80, 292)
         val found = search(letters(100, 80, 12) + letters(132, 106, 3)) { box ->

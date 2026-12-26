@@ -49,6 +49,7 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 
 | Since | Who | Task | Files |
 |---|---|---|---|
+| 2026-12-26 | MangaLens side session (5cb5b685) | DEF-51: rows 5 and 6 of "What to mend first", the wider list of sounds | `mihon/feature/translate/` but for `TextFitter.kt` and the Gemini files, its tests, `sound_words.txt`, the docs of the feature |
 
 ## Known defects
 
@@ -69,8 +70,8 @@ looked at each beside its original. Finds they were sure of; 24 screens had none
 | 2 | Text clearly smaller than the original with room left | 3 | 19 | 57 | nearly all in narrow manga bubbles, where one long Ukrainian word sets the size. Mended in part 2026-12-26 by narrower letters, awaiting owner review: smaller than the original 4.7% of 979 bubble texts, was 7.7. To be counted again |
 | 3 | Wrong gender, "ти" and "ви" mixed | 3 | 18 | 54 | as 1: the texts alone don't tell who speaks; on the 254 texts 28 of Google's, 2 of Gemini's |
 | 4 | Text off its place: out of the bubble's middle, lines out of line, over a face or the page's edge | 3 | 6 | 18 | was 11; lines out of line (31 of the 446 texts, now 5) and texts over a face or a fist mended 2026-12-26, awaiting owner review. Counted on the same finds, not on new screens |
-| 5 | Two texts in one, or one in two | 10 | 3 | 30 | open (*nja04* p7, *mko03* p10, *nzh22* p7) |
-| 6 | A text or a part of it is not there | 10 | 2 | 20 | was 3; open: a logo half read, "Arhat" beside "fist!". Rows of dots stay since 2026-12-26 (DEF-51) |
+| 5 | Two texts in one, or one in two | 10 | 3; 19 on 1,064 pages | 30 | open, single cases (*nja04* p7, *nzh22* p7): no two that count have one cause (DEF-51). In *mko04* p5 the translator moved words from one bubble to the other |
+| 6 | A text or a part of it is not there | 10 | 2 | 20 | was 3; open: a logo half read, "Arhat" beside "fist!". Rows of dots stay, and marks alone in a row are read, since 2026-12-26 (DEF-51), awaiting owner review |
 | 7 | A drawing wiped beside the text | 1 | 6 | 6 | was 14; mended 2026-12-26 (DEF-51), awaiting owner review. What is left is the ground round a text: a screen, a swirl, hair |
 | 8 | Bits of the original's letters | 1 | 8 | 8 | was 9; dots beside a box go since 2026-12-26 (DEF-51). Left: tops of letters, a letter before a leaning line, logos |
 | 9 | A box in a bubble or on plain ground | 1 | 7 | 7 | four of them are a translator's notes "Sfx: glance" |
@@ -958,6 +959,14 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 - **Texts parted or joined** (row 5; the same day, 1,071 pages, every pair that looks parted, 111, and every text that looks joined, 83, by eye): parted "I'M | GONNA" (*cja11* p10), "I got so | many requests." (*cja14* p3), "more |
   different..." (*cja14* p4), "SAW | IT." (*wja01* p3), "died...?!" (*zwitch* p12), "...STRIKE HIM | BEFORE HE..." (*mko19* p9), two captions of
   *vzh17* p7 and *yko15* p49, *nja01* p17; joined two bubbles of *nja13* p7, three columns of *t1201-0*, *nja04* p7.
+- **Looked for again by what gives them away** (rows 5 and 6; 2026-12-26, 1,064 pages, 8,131 blocks, every candidate by eye but for the texts left out: those by their words, 57 by eye): a line over two bubbles
+  (61), a wide gap (44) or another size (61) inside a text, a text that breaks off with another one under it (160), ML Kit's lines no text holds
+  (10), letters in a bubble nobody read (144), texts left out (about 700). **Parted 15**, six more than above: "CIPHER | C, | THEN?" (*zspy* p11), "YOU LIKE ME | DON'T YOU?" (*aja02* p8),
+  "TOTALLY | EMPTYYY" (*uja15* p12), "THAT'S JUST | IMPOSSIBLE." (*cja11* p7), "...WHO THE HELL | IS THIS BRAT?" (*t655-4*), "stick close to | me." (*wja12* p7).
+  **Joined 4:** the three above and *t655-4*. **Marks not read 10**, 8 of them mended (`RowSearch.marksOf`), awaiting owner review; left "♪?" (*qja10* p3) and tiny ones (*aja15* p8). **Words not read 2:** "aww,
+  ... pure of" in an odd hand (*cja08* p7), "C," of *zspy* p11. **Nothing wrong:** all of ML Kit's 10, cut rightly across two texts.
+- **No common cause for the parted ones:** two were cut where a bubble narrows (*cja11* p10, *cja14* p4), two stand on art, the others have wide gaps, ink between, a line's box too tall.
+  Tried twice: joining what stands one under the other on one axis mends 2 texts of 7,145.
 - **Left, the look:** words broken in a narrow bubble, "Мага-зин-тримай!" (*nja14* p15); "ти СВОЛОТА!" with the original's odd
   capitals (*nja06* p10); a small answer beside a large original (*nja15* p6); boxes on smooth ground and in see-through bubbles (*nja03* p24, *nja09* p13,
   *nja15* p3, *nzh23* p5: DEF-47).

@@ -258,6 +258,10 @@ stayed within 3 blocks and 2 lines.
   search takes them for ink and draws the shape round them (a line's first "A"
   stayed visible beside its translation). It runs before the
   bubbles and the grouping, which then see the whole line.
+- **Marks alone in a row** (2026-12-26, `RowSearch.marksOf`): "!?" under "WHAT". ML Kit finds four such rows of five; the fifth
+  stood beside the answer, which had no question in it. `MissedInk` has the strokes but not the dots, too small for letters, and
+  without them both models read "17" or "12". So a short row under a line that reads as no word is read once more with 0.45 of its height below
+  it, and taken when both see the same marks and the first is 90% sure. On 1,064 pages 8 rows, all right, and no other line changed.
 - **Where the second model is not asked:** a line PaddleOCR is 99% sure of (98.5% until 2026-12-25) when
   ML Kit reads the same words, a new row it is as sure of when all words are known,
   a piece of the page it can make nothing of, a line about to be read again wider.

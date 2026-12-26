@@ -36,6 +36,9 @@ happened, then how to avoid it.
    in a CRLF file with no visible difference. "LF will be replaced by CRLF"
    warnings are harmless. **Avoid:** in a script, detect the file's line ending
    and match with it. The Edit tool copes on its own.
+15. **An amended commit may be on GitHub already** (2026-12-26). Another session pushes from this checkout, so a commit can go out
+   between your look at `origin` and your `git commit --amend`: the branch then parts from GitHub, and only a merge joins it again
+   (`46512b61d`). **Avoid:** correct a commit with a new one; don't amend.
 
 ## Gradle and the JDK
 

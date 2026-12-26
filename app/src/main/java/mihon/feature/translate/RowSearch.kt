@@ -109,9 +109,19 @@ class RowSearch(
                 .sortedWith(compareBy({ it.box.top }, { it.box.left }))
                 .filter { row -> tried.add(listOf(row.box.left / 4, row.box.top / 4)) && reach.reaches(row.box) }
             var isChanged = false
-            val readings = read(rows.map { RowCrop(it.box, SIDE_ROOM) }) { _, first -> judge.lookAt(first) }
+            val glances = arrayOfNulls<LineReading>(rows.size)
+            val readings = read(rows.map { RowCrop(it.box, SIDE_ROOM) }) { index, first ->
+                glances[index] = first
+                judge.lookAt(first)
+            }
+            val marks = marksOf(rows.filterIndexed { index, row -> mayBeMarks(row.box, glances[index]?.text, all) })
             for ((row, reading) in rows.zip(readings)) {
-                if (reading == null || all.any { it.found == null && it.box.isOver(row.box) }) continue
+                if (all.any { it.found == null && it.box.isOver(row.box) }) continue
+                marks[row]?.let {
+                    all += it
+                    isChanged = true
+                }
+                if (reading == null || row in marks) continue
                 val whole = wholeRow(row.box, reading.text, all)
                 val text = when {
                     whole != null -> null
@@ -140,6 +150,33 @@ class RowSearch(
             if (!isChanged) return all
         }
         return all
+    }
+
+    /** Whether the row [box] under one of the [lines] may be "!?" rather than letters: it reads as [text], "17". */
+    private fun mayBeMarks(box: TextBox, text: String?, lines: List<ReadLine>): Boolean =
+        text.orEmpty().count(Char::isLetter) < 2 && box.width < LONGEST_MARKS * box.height && lines.any { line ->
+            val gap = box.top - line.box.bottom
+            line.text.any(Char::isLetter) && across(line.box, box) > 0 &&
+                gap > -0.5 * box.height && gap < 1.1 * line.box.height
+        }
+
+    /**
+     * Those of [rows] that are marks alone, "!?" under "WHAT". Their dots are too small for letters, and without them a
+     * reader takes the strokes for digits: so they are read once more with room for the dots.
+     */
+    private fun marksOf(rows: List<MissedInk.Row>): Map<MissedInk.Row, ReadLine> {
+        val boxes = rows.map { with(it.box) { copy(bottom = min(bottom + (DOTS_ROOM * height).toInt(), grey.bottom)) } }
+        val readings = read(boxes.map { RowCrop(it, SIDE_ROOM) }) { _, _ -> Look.ASK }
+        return rows.indices.mapNotNull { index ->
+            val (first, second) = readings[index]?.let { it.first to it.second } ?: return@mapNotNull null
+            val marks = first?.text?.filter { it != '.' } ?: return@mapNotNull null
+            val same = second?.text?.filter { it != '.' }.orEmpty()
+            val areMarks = marks.isNotEmpty() && same.isNotEmpty() && (marks + same).all { it in "!?" }
+            // How many "!" there are the two may see differently
+            val areAlike = marks == same || (marks + same).all { it == '!' }
+            if (!areMarks || !areAlike || first.confidence < MIN_MARKS_CONFIDENCE) return@mapNotNull null
+            rows[index] to ReadLine(boxes[index], marks, found = null, first, second)
+        }.toMap()
     }
 
     private class Whole(val line: ReadLine, val scraps: List<ReadLine>)
@@ -537,6 +574,11 @@ class RowSearch(
 
         // A row is sometimes reached only from the one below it, found the round before
         private const val MAX_ROUNDS = 6
+
+        // Marks alone in a row: how long, and the room for their dots, in the row's heights
+        private const val LONGEST_MARKS = 5
+        private const val DOTS_ROOM = 0.45
+        private const val MIN_MARKS_CONFIDENCE = 0.9f
 
         /** Grey levels between two pixels side by side. */
         private const val EDGE = 40
