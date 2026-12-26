@@ -42,7 +42,7 @@ class GeminiPageTest {
         request["system_instruction"]!!.jsonPrimitive.content shouldContain "right to left"
         ("title" in input) shouldBe false
         val plain = GeminiPage.request("m", null, page, "Ukrainian", known, title = "Rose and I")
-        plain.containsKey("generation_config") shouldBe false
+        plain["generation_config"]!!.jsonObject.keys shouldBe setOf("temperature")
         plain["input"]!!.jsonPrimitive.content shouldContain "\"title\":\"Rose and I\""
     }
 

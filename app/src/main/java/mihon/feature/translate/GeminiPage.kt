@@ -71,7 +71,10 @@ object GeminiPage {
                 }
             }.toString(),
         )
-        thinking?.let { putJsonObject("generation_config") { put("thinking_level", it) } }
+        putJsonObject("generation_config") {
+            put("temperature", TEMPERATURE)
+            thinking?.let { put("thinking_level", it) }
+        }
         putJsonObject("response_format") {
             put("type", "text")
             put("mime_type", "application/json")
@@ -185,6 +188,9 @@ object GeminiPage {
     private fun JsonObject.string(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
 
     private fun JsonObject.items(key: String) = (this[key] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+
+    /** Far below the API's own 1.0, at which one text in 35 said something else, mostly by chance. */
+    private const val TEMPERATURE = 0.2
 
     private const val UKRAINIAN = "Ukrainian"
     private const val IN_UKRAINIAN = "абвгґдеєжзиіїйклмнопрстуфхцчшщьюя"

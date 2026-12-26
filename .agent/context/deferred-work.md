@@ -333,10 +333,7 @@ Not taken:
   has been used in anger. Gemini translating recognized *text* is queued
   ("Translation quality queue", the Gemini item); sending it the image stays here.
 
-- **Three ideas for Gemini, measured on 2026-12-26 and not built:**
-  - **A lower temperature.** 0.2 against the API's own 1.0 on 446 texts of 100 screens, judged blind: 38 texts with something wrong
-    against 44; another meaning 10 against 16, four of those left out for a slip anyway (`GeminiPage.hasSlips`). Too little to go against
-    Google's advice to leave it at 1.0. **Unblock:** a larger sample that shows a clear gain, or other advice.
+- **Two ideas for Gemini, measured on 2026-12-26 and not built:**
   - **Gemma 4 to fall back on.** `gemma-4-26b-a4b-it` on the same key: 15 refusals with 503; of 8 pages 4 got no answer in five tries,
     the other four left 20 of 42 texts out and took 2 to 7.6 s. What it says reads well. `gemma-4-31b-it` was not reached.
     **Unblock:** it answers whole pages within the 3.5 s the app waits.

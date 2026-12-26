@@ -1613,7 +1613,14 @@ for one; 3 of 254 texts.
 **Measured** (2026-12-26, on the owner's key; 254 texts of 31 pages of 13 titles no rule was tuned on, judged blind): another meaning in 31 of
 Google's, 5 of Gemini's before these three, 2 after; the wrong gender or "ти" and "ви" mixed in 28, 3 and 2; a clumsy phrase or a form that is none
 in 62, 22 and 14. A page takes 1.5 s in the middle, 0.8 to 2.8.
-**Tried and no better:** more thinking ("low"), and later more often; Gemma 4 as the last to fall back on: 15 refusals, and of 8 pages 4
+**The temperature is 0.2, not the API's 1.0** (2026-12-26, `GeminiPage.TEMPERATURE`): a page is asked for once, and much of what was wrong in one
+answer was right when the same page was asked again. Judged blind on 937 texts of 200 screens, one answer each: another meaning in 27 at 1.0 and
+12 at 0.2 (16 and 10 on the first 100 screens, 11 and 2 on the second), any fault in 89 and 62. No answer went round in circles, which is what
+Google warns of below 1.0. As quick as before.
+**Pictures do not go along** (2026-12-26, ten reduced pages with the owner's leave): seven wrong meanings were right with the page's picture, and as
+right in two repeats without it. An answer took 2.6 s in the middle and 4.6 at the most, without a picture 0.9 to 1.5.
+**Tried and no better:** two wordings that ask for no gender where nothing tells it (6 to 8 of 26 mended; the owner: a wrong gender matters
+little); more thinking ("low"), and later more often; Gemma 4 as the last to fall back on: 15 refusals, and of 8 pages 4
 without an answer in five tries.
 **The key is the owner's:** they enter it in the app, never in a chat, and no agent looks for one.
 **Don't:** show Google's answer first and change it when Gemini's comes: the text would jump under the reader's eyes.
