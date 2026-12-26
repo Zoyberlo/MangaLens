@@ -49,7 +49,6 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 
 | Since | Who | Task | Files |
 |---|---|---|---|
-| 2026-12-26 | MangaLens side session (5cb5b685) | DEF-51: rows 5 and 6 of "What to mend first", the wider list of sounds | `mihon/feature/translate/` but for `TextFitter.kt` and the Gemini files, its tests, `sound_words.txt`, the docs of the feature |
 
 ## Known defects
 
