@@ -4,6 +4,7 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -27,7 +28,8 @@ data class TurnedBox(
  * Where a block goes, in page pixels: in a bubble its [outline] (x, y pairs),
  * outside one the box round its original [text], [margin] wider, or [turned].
  * [drawings]: what is drawn in the bubble and stays. [isAnchored]: the text goes
- * where the original's was, not to the bubble's middle.
+ * where the original's was, not to the bubble's middle. [art]: what else shows in
+ * the bubble, for the text to keep off where that costs it little.
  */
 class BlockPlace(
     val text: TextBox,
@@ -36,6 +38,7 @@ class BlockPlace(
     val turned: TurnedBox? = null,
     val drawings: PixelMask? = null,
     val isAnchored: Boolean = false,
+    val art: PixelMask? = null,
 )
 
 /**
@@ -96,8 +99,8 @@ class BlockFrame(
  * One block's place in an [OverlayPlan]. [cutBy]: the blocks drawn over a part
  * of it, whose place its text keeps out of. [drawings] in its bubble and the
  * [letters] of the original, the box round them, are in the page's pixels,
- * [scale] times smaller than the plan's. [isAnchored]: the text goes round the
- * middle of those.
+ * [scale] times smaller than the plan's, and so is the [art] beside them.
+ * [isAnchored]: the text goes round the middle of the letters.
  */
 class PlannedBlock(
     val frame: BlockFrame,
@@ -108,6 +111,7 @@ class PlannedBlock(
     private val scale: Float = 1f,
     isAnchored: Boolean = false,
     private val page: TextBox? = null,
+    private val art: PixelMask? = null,
 ) {
 
     /** Block [index]'s [border], kept [distance] away from. */
@@ -131,20 +135,51 @@ class PlannedBlock(
     /** [area] further than [distance] from what is drawn in the bubble; null when nothing is. */
     fun areaBesideDrawings(distance: Float): FitArea? = areaClearOf(distance) { _, _ -> false }
 
+    /** The same and further from the art; null when what is written in [bounds] (left, top, right, bottom) meets none. */
+    fun areaBesideArt(distance: Float, bounds: FloatArray): FitArea? {
+        val art = art ?: return null
+        val (left, top, right, bottom) = bounds
+        // Every pixel of the page once
+        val step = max(1, scale.toInt())
+        for (y in top.toInt()..bottom.toInt() step step) {
+            for (x in left.toInt()..right.toInt() step step) {
+                val (pageX, pageY) = frame.toPage(x + 0.5f, y + 0.5f)
+                if (art.at(floor(pageX / scale).toInt(), floor(pageY / scale).toInt())) {
+                    return areaClearOf(distance, art) { _, _ -> false }
+                }
+            }
+        }
+        return null
+    }
+
     /** The same and the place of the original's letters, where they hid the drawing already. */
     fun areaOnLetters(distance: Float): FitArea? = areaClearOf(distance) { x, y ->
         letters != null && x in letters.left until letters.right && y in letters.top until letters.bottom
     }
 
-    private fun areaClearOf(distance: Float, isAllowed: (x: Int, y: Int) -> Boolean): FitArea? {
-        val drawings = drawings ?: return null
+    /** Whether what is written in [bounds] is no further than [distance] from the place of the original's letters. */
+    fun isByLetters(bounds: FloatArray, distance: Float): Boolean {
+        val box = letters ?: return true
+        val (left, top, right, bottom) = frame.toFrame(
+            floatArrayOf(box.left * scale, box.top * scale, box.right * scale, box.bottom * scale),
+        )
+        return bounds[0] <= right + distance && bounds[2] >= left - distance &&
+            bounds[1] <= bottom + distance && bounds[3] >= top - distance
+    }
+
+    private fun areaClearOf(
+        distance: Float,
+        art: PixelMask? = null,
+        isAllowed: (x: Int, y: Int) -> Boolean,
+    ): FitArea? {
+        if (drawings == null && art == null) return null
         val taken = BooleanArray(width * height)
         val allowed = BooleanArray(taken.size)
         for (index in taken.indices) {
             val (x, y) = frame.toPage(index % width + 0.5f, index / width + 0.5f)
             val inX = floor(x / scale).toInt()
             val inY = floor(y / scale).toInt()
-            taken[index] = drawings.at(inX, inY)
+            taken[index] = drawings?.at(inX, inY) == true || art?.at(inX, inY) == true
             allowed[index] = isAllowed(inX, inY)
         }
         if (taken.none { it }) return null
@@ -228,7 +263,17 @@ class OverlayPlan(val blocks: List<PlannedBlock>, val order: List<Int>) {
                         .takeIf { reach(frame.border, border, it.distance) }
                 }
                 val place = places[index]
-                PlannedBlock(frame, inBubble, cutBy, place.drawings, place.text, scale, place.isAnchored, bounds)
+                PlannedBlock(
+                    frame,
+                    inBubble,
+                    cutBy,
+                    place.drawings,
+                    place.text,
+                    scale,
+                    place.isAnchored,
+                    bounds,
+                    place.art,
+                )
             }
             return OverlayPlan(blocks, order)
         }

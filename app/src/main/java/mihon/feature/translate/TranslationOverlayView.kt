@@ -655,6 +655,7 @@ class TranslationOverlayView(context: Context) : View(context) {
                     turned = block.turned,
                     drawings = block.bubble?.drawings,
                     isAnchored = block.bubble != null && block.patch != null,
+                    art = block.patch?.art,
                 )
             },
             scale = scale,

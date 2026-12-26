@@ -49,7 +49,11 @@ class BlockWriter(private val unit: Float, private val scale: Float, private val
     /** [text] over lettering [lettering] page pixels tall. [plain]: the block's ground, when it may do without a box. */
     fun write(text: String, place: PlannedBlock, lettering: Int, plain: PlainGround? = null): WrittenText {
         val size = lettering * scale
-        val written = if (place.inBubble) inBubble(text, place, size) else outside(text, place, size, plain)
+        val written = if (place.inBubble) {
+            besideArt(text, place, size, inBubble(text, place, size))
+        } else {
+            outside(text, place, size, plain)
+        }
         if (written.fitted != null) return written
         val whole = if (place.inBubble) {
             fitter.inBubble(text, place.wholeArea, size)
@@ -68,6 +72,17 @@ class BlockWriter(private val unit: Float, private val scale: Float, private val
         val onLetters = place.areaOnLetters(distance)?.let { fitter.inBubble(text, it, size) }
         val isOver = (clear?.size ?: 0f) < WORTH_CLEARING * (onLetters?.size ?: 0f)
         return WrittenText(place.frame, if (isOver) onLetters else clear, overDrawings = isOver)
+    }
+
+    /** What is [written] over art that shows in its bubble, a fist or a drop of sweat, goes beside it if it can. */
+    private fun besideArt(text: String, place: PlannedBlock, size: Float, written: WrittenText): WrittenText {
+        val bounds = written.textBounds ?: return written
+        val area = place.areaBesideArt(DRAWING_DP * unit, bounds) ?: return written
+        val beside = WrittenText(place.frame, fitter.inBubble(text, area, size))
+        val isAsLarge = (beside.fitted?.size ?: 0f) >= WORTH_BESIDE_ART * (written.fitted?.size ?: 0f)
+        // Further off it may be in another bubble
+        val isThere = beside.textBounds?.let { place.isByLetters(it, BY_LETTERS * size) } == true
+        return if (isAsLarge && isThere) beside else written
     }
 
     private fun outside(text: String, place: PlannedBlock, size: Float, plain: PlainGround?): WrittenText {
@@ -156,7 +171,11 @@ class BlockWriter(private val unit: Float, private val scale: Float, private val
 
         // Of the size a text would have otherwise
         const val WORTH_CLEARING = 0.85f
+        const val WORTH_BESIDE_ART = 0.9f
         const val WORTH_NO_BOX = 0.85f
+
+        /** How far from the original's letters a text may go for the sake of art, in letter heights. */
+        const val BY_LETTERS = 0.25f
 
         /** The text's middle against the block's, in letter heights, and how much larger a shift must make it. */
         val SHIFTS = floatArrayOf(0f, -0.7f, 0.7f, -1.4f, 1.4f)

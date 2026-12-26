@@ -403,7 +403,8 @@ the search to 179 pages of other titles (outside git).
 - **What is drawn in a bubble stays** (`Drawings`): a small head, a heart, a
   button's frame, the row of dots somebody is silent in. The text keeps 2 dp off it. Where that makes it much
   smaller than the original's letters' own place does, it goes there, and only the
-  rows under its lines are painted.
+  rows under its lines are painted. Other art that shows in a bubble is gone round where
+  that costs a tenth of the size at the most (`BlockWriter.besideArt`).
 - **Every translated block is drawn**, however low its place is. One that other
   blocks cover whole is written under them, and the log says so.
 - **On a plain ground there is no box** (`PlainGrounds`): the original's letters are

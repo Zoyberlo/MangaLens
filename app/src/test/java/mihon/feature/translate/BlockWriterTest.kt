@@ -27,8 +27,10 @@ class BlockWriterTest {
     private fun boxAt(left: Int, top: Int, right: Int, bottom: Int, turned: TurnedBox? = null) =
         OverlayPlan.of(listOf(BlockPlace(TextBox(left, top, right, bottom), 0, turned = turned)), 1f).blocks.single()
 
-    private fun bubble(drawings: PixelMask?) = OverlayPlan.of(
-        listOf(BlockPlace(TextBox(40, 40, 160, 60), 0, listOf(0, 0, 200, 0, 200, 100, 0, 100), null, drawings)),
+    private fun bubble(drawings: PixelMask?, art: PixelMask? = null) = OverlayPlan.of(
+        listOf(
+            BlockPlace(TextBox(40, 40, 160, 60), 0, listOf(0, 0, 200, 0, 200, 100, 0, 100), null, drawings, art = art),
+        ),
         scale = 1f,
     ).blocks.single()
 
@@ -52,6 +54,24 @@ class BlockWriterTest {
         // With none it goes round the bubble's middle
         val alone = writer.write("ОДИН ДВА ТРИ", bubble(null), lettering = 14)
         alone.fitted.shouldNotBeNull().lines.first().centre shouldBe (100f plusOrMinus 1f)
+    }
+
+    @Test
+    fun `art that shows is gone round where the text stays as large`() {
+        val fist = mask(TextBox(0, 60, 200, 100)) { _, _ -> true }
+        val alone = writer.write("ОДИН ДВА", bubble(null), lettering = 14)
+        val written = writer.write("ОДИН ДВА", bubble(null, art = fist), lettering = 14)
+        alone.corners().maxOf { (_, y) -> y } shouldBeGreaterThan 60f
+        written.corners().forEach { (_, y) -> y shouldBeLessThan 58.5f }
+        // Nor does it go far from where the original was
+        val most = mask(TextBox(0, 20, 200, 100)) { _, _ -> true }
+        writer.write("ТАК", bubble(null, art = most), lettering = 10).corners()
+            .maxOf { (_, y) -> y } shouldBeGreaterThan 40f
+        // Art everywhere costs too much: the text stays as it was
+        val grid = mask(TextBox(0, 0, 200, 100)) { x, y -> x % 40 == 0 || y % 40 == 0 }
+        val over = writer.write("ОДИН ДВА", bubble(null, art = grid), lettering = 14)
+        over.fitted.shouldNotBeNull().size shouldBe alone.fitted.shouldNotBeNull().size
+        over.overDrawings.shouldBeFalse()
     }
 
     @Test

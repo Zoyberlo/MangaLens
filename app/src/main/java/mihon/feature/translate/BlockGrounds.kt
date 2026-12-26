@@ -108,7 +108,15 @@ internal object BlockGrounds {
                     shape.drawings,
                     page::read,
                 )
-                if (patch != null) patches[block] = patch
+                if (patch != null) {
+                    // In a see-through one it is what is behind the text, wherever that goes
+                    val art = if (found.isSeeThrough) {
+                        null
+                    } else {
+                        UnevenGround.artIn(part.outline, lines.flatten(), region, page::read)
+                    }
+                    patches[block] = GroundPatch(patch.box, patch.pixels, art = art)
+                }
             }
         }.flatten().toMap()
         val blocks = layout.kept.map { index ->

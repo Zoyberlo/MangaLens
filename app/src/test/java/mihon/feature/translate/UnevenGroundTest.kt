@@ -139,6 +139,20 @@ class UnevenGroundTest {
     }
 
     @Test
+    fun `art is what shows in the bubble beside its letters, but for specks`() {
+        val drawn = drawn(letters = true) {
+            color = Color.DARK_GRAY
+            fillRect(300, 80, 12, 30)
+            fillRect(80, 200, 3, 3)
+        }
+        val art = UnevenGround.artIn(outline, listOf(line), page, drawn::crop).shouldNotBeNull()
+        art.at(305, 95) shouldBe true
+        art.at(81, 201) shouldBe false
+        art.at(126, 145) shouldBe false
+        UnevenGround.artIn(outline, listOf(line), page, drawn(letters = true) {}::crop).shouldBeNull()
+    }
+
+    @Test
     fun `a letter beside the line goes too`() {
         // As "A CONTRACT" is boxed from its C on
         val lettered = drawn(letters = true) {}

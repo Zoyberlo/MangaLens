@@ -788,7 +788,10 @@ tested Python version (`TextFitPagesTest` holds the Kotlin to it):
 - margin 3.5% of the shorter side in a bubble, 6% in a box (it has a border), at
   most 3 dp; line height 1.05, not Roboto's 1.17: capitals need no more;
 - centred on the shape's own middle (its centre of mass: a tail pulls the bounds
-  aside), on another row only for a size 10% larger;
+  aside), on another row only for a size 10% larger. **Tried and dropped** (2026-12-26): the middle of the original's
+  letters instead, where it is over 0.7 of a letter away and the size stays. The two are over a letter apart for 357 of 5,809 bubble
+  texts, and the original's is the better place by eye; but drawn on 50 pages the texts look alike, some a little better, some worse,
+  for a grown translation fills most of its bubble;
 - **and then brought back to the middle** (2026-12-25, `movedBack`, `NEARER`): a text has often fewer
   lines than rows were kept for it, and the empty ones were all below, so it hung at the top of its
   bubble. It moves down as far as its lines go; if it is still off by 3% of the height, other line breaks
@@ -808,15 +811,17 @@ tested Python version (`TextFitPagesTest` holds the Kotlin to it):
   10 sp, or break a word, and only for 3% more size. The originals in such bubbles are lettered narrow themselves. **Not less than
   0.85:** it would be seen as another font;
 - **whole words before large ones** (2026-12-26, `WORTH_WHOLE`): where the font's letters need a word broken and the narrower ones don't,
-  these are taken once they are easily read, or at 0.9 of the size;
+  these are taken once they are easily read, or at 0.9 of the size. But not under 0.75 of it (`STILL_LARGE`): "Вона ж не помітила..." stood
+  at 6.6 sp in an empty caption (*nja12* p18), 9.6 with a word broken;
 - **a break may leave two letters behind it** where the word has no other place: "Дідь-ко".
 **How it compares:** 3.6% of the bubble texts came out under 7 sp, 18.7% under
 9 sp, 9.5% with a broken word; the Python has 3.2, 17.7 and 9.4. The sizes are
 the same but for 0.2% (the median); the rest is texts that sit right at 7 or 9 sp.
 With the 10 sp cap it is 3.4, 16.5 and 9.4%: the test's limits sit just above, and
 are not to be raised without the owner. Since 2026-12-25: 3.1, 15.4 and 9.3%.
-Since 2026-12-26: 1.5, 10.2 and 6.0%; smaller than the original 4.7% of the bubble texts, not 7.7; under 9 sp 27.8% of the
+Since 2026-12-26: 1.5, 10.1 and 6.4%; smaller than the original 4.7% of the bubble texts, not 7.7; under 9 sp 27.8% of the
 box texts, not 37.7. On 100 screens lines out of line in 5 texts, not 31; every third text is narrowed.
+**Looked at blind** (2026-12-26): 100 screens as of `3122a2e5c` and of `5bb623dc6`, 76 of them not the same: better 34, alike 31, a little worse 11.
 **Tried and useless:** letting "..." go to a line of its own.
 **Line ends come from `BreakIterator`, filtered** (`LineBreaks`): only after a
 space, a hyphen or a dash, and between letters of a script without spaces. The
@@ -1094,6 +1099,12 @@ evenly in between. No model, no texture: a line of the art that ran under a lett
 **The text stays where the original was** (`BlockPlace.isAnchored`), on each row in the free stretch
 round it, and moves only when it could not be read there. In a real bubble that is the middle anyway;
 in a drawing it went across the panel.
+**And off the art that shows** (2026-12-26, `UnevenGround.artIn`, `BlockWriter.besideArt`): since the letters alone are painted out, more art
+stays in a bubble, and the answer was written over a fist, a face or a drop of sweat. What is clearly art there (over 48 levels
+from the shape's middle colour, a quarter of a letter long and more) is gone round where the text keeps 0.9 of its size; else it stays
+as it was, for on a screen or a sky full of lines there is no way round. 31 of 748 such texts move: by eye some twelve for the better, the others alike, none worse.
+**Not further than a quarter of a letter from the original's place:** a cry of the art went into the bubble above it (*cja00* p8). **Not in
+see-through bubbles:** what shows there is behind the text wherever it stands, and it only lost its middle (*mko00* p8).
 **Leaning letters are measured along their line,** in a bubble too: "PHEW" was as tall as its box, and
 its answer ten times too large.
 **It takes** 0.4 ms a shape on the PC, the patches included. A page that has any (one in seven) keeps
