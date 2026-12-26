@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.util.system.LocaleHelper
+import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
 import mihon.core.navigation.LocalNavigator
 import mihon.feature.translate.PageTranslator
@@ -40,7 +41,8 @@ import uy.kohesive.injekt.api.get
  * Translation dialog tab stays — that one is for changing a language pair
  * mid-chapter without leaving the page.
  */
-object SettingsTranslationScreen : SearchableSettings {
+@Serializable
+data object SettingsTranslationScreen : SearchableSettings {
 
     @ReadOnlyComposable
     @Composable

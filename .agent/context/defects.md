@@ -912,6 +912,16 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   but on 979 bubbles that rule mends next to nothing.
 - **Status:** open for what is left.
 
+### DEF-52 — Leaving the app from the translation settings crashes it (2026-12-26)
+
+- **What:** with Settings → Translation or → Text recognition open, the app crashed when it was left (Home, or the browser that "Where do I get
+  this?" and "Open AI Studio" open) and when the phone was turned. `v1.0.6` has it too, since the merge that brought Navigation 3 (`e142e1e2d`).
+- **Evidence:** on the MI 9, in the ordinary debug build and in one shrunk as the release is: "SerializationException: Serializer for class
+  'SettingsTranslationScreen' is not found", from `NavKeySerializer.serialize` in `ComponentActivity.onSaveInstanceState`. The other eighteen screens left that way live through it.
+- **Cause:** the two were plain `object`s. Navigation 3 saves the back stack by its screens' serializers, and every screen of Mihon is a `@Serializable data object`.
+- **Fix** (2026-12-26): so are these two. `ForkNavigationTest` asks it of every screen the fork registers.
+- **Status:** fixed, awaiting owner review.
+
 ### DEF-51 — What 60 more pages showed (2026-12-25)
 
 - **What:** 20 manga pages, 30 screens of Korean strips and pages and 10 of Chinese ones, of titles nothing was tuned on, looked

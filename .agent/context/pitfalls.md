@@ -74,6 +74,9 @@ happened, then how to avoid it.
    graph interface such as `TranslationGraph` (`context.translationGraph`), or
    `Injekt.get<Context>().appGraph` where no Context is at hand. See
    [`architecture.md`](./architecture.md) → "Dependency injection — Metro".
+18. **A screen without `@Serializable` opens and works, and crashes the app when it is left** (2026-12-26, DEF-52). Navigation 3 saves the back stack by the
+   screens' serializers. **Avoid:** a screen of the fork is a `@Serializable data object`, or data class, registered in `forkEntries()`, where `ForkNavigationTest` sees it. When
+   you check one on a phone, press Home on it and come back.
 8. **Kotlin 2.5 warns about unused return values in fork code** (2026-12-20).
    `gradle/build-logic/src/main/kotlin/mihon/gradle/configurations/Kotlin.kt`
    sets `ReturnValueCheckerMode.Full`, upstream's choice, so the build prints

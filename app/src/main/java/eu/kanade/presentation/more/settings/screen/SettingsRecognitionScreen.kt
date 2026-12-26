@@ -14,6 +14,7 @@ import eu.kanade.tachiyomi.util.system.LocaleHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import mihon.feature.translate.CloudTextRecognizer
 import mihon.feature.translate.OcrEngine
 import mihon.feature.translate.PaddleSelfTest
@@ -35,7 +36,8 @@ import tachiyomi.core.common.preference.Preference as PreferenceData
  * a screen of its own: the defaults are what almost everyone should use, and
  * every alternative here spends the user's own money.
  */
-object SettingsRecognitionScreen : SearchableSettings {
+@Serializable
+data object SettingsRecognitionScreen : SearchableSettings {
 
     @ReadOnlyComposable
     @Composable
