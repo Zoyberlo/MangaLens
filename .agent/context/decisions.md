@@ -889,8 +889,8 @@ and by eye the new height fits the letters better.
 bubble that is nothing but sounds or cries is left as it is drawn
 (`OcrLayout.SOUND_ON_THE_DRAWING`), and counts as part of the drawing for the blocks beside it.
 On 847 pages 323 texts that had a box have none now.
-- **What a sound is** (`SoundWords`): at most two different words, each in `sound_words.txt` (358
-  words of ten page sets), with "-ing", "-ed" or "-s" or drawn out as well;
+- **What a sound is** (`SoundWords`): at most two different words, each in `sound_words.txt` (569
+  words: those of ten page sets, and since 2026-12-26 what scanlations letter in general), with "-ing", "-ed" or "-s" or drawn out as well;
   or a cry, "WAAAH", "KYA", "EEEEK", "SHHHH"; or laughter, "HA, HA, HA!". An end mark says nothing.
 - **What somebody does or feels is a sound only without an end mark** (2026-12-25): "SHY", "JERK", "GLOOM...",
   "puts on~". These words have a `*` in `sound_words.txt`, for they are said as well: "JERK!", "RUN!" and "MOVE."
@@ -899,6 +899,9 @@ On 847 pages 323 texts that had a box have none now.
   eight more plain sounds leave some 45 drawn words alone, and by eye no speech. **Not in the list: what people write or
   call out in one word**, "run", "hide", "move", "stand", "empty": "Run" on a scrap of paper (*zinkya* p27) is the story, and its
   look doesn't tell it from a mood. Eight drawn ones are translated for that. Their other forms are in it: "WALKING", "puts on".
+  Nor what people or animals say in bubbles: "doom", "looks", "hurry", "happy", "woof".
+- **Other teams letter other words** (2026-12-26): of 49 titles nobody had seen 20 of 100 screens had a drawn one translated, "SMILE", "LEAN",
+  "INSERT". The wider list leaves 19 more alone on 1,165 pages, each looked at. A word without the `*` needs its name in `sounds_uk.txt`.
 - **What is said is translated wherever it stands:** "HEY!", "Phew", "AH!", "HMMM...", and drawn
   out too, "NOOOO!", "Heeeey". So **don't** take every word with a letter three times. A
   translator's note, "SFX: DASH", is plain print and is translated.
