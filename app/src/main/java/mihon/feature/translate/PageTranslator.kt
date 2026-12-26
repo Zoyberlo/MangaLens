@@ -165,7 +165,7 @@ class PageTranslator(
      * WebGPU reader, whose panel has no shapes to draw.
      *
      * [series]: any name for it, under which Gemini's last pages and names are remembered
-     * ([SeriesMemory]). It is sent nowhere.
+     * ([SeriesMemory]). It is sent nowhere. [title]: what the series is called, which Gemini is told.
      */
     suspend fun translateRegion(
         page: PageImage,
@@ -175,6 +175,7 @@ class PageTranslator(
         trace: TraceRecorder? = null,
         bubbles: Boolean = false,
         series: String? = null,
+        title: String? = null,
         onShown: (suspend (PageTranslation) -> Unit)? = null,
     ): RegionTranslateResult {
         translator.connect()
@@ -397,6 +398,7 @@ class PageTranslator(
                             imageHeight,
                             // Strips are Korean and Chinese for the most part, pages Japanese
                             rightToLeft = RegionReader.stripWidth(imageWidth, imageHeight) == null,
+                            title = title,
                         ),
                         onFinal = { position, translation, dropped ->
                             trace?.updateCluster(keptClusters[position]) {

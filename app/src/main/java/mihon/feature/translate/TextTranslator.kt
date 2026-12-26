@@ -234,6 +234,8 @@ class TextTranslator(
         private val width: Int,
         private val height: Int,
         val rightToLeft: Boolean,
+        /** What the series is called, for a translator that may know it. */
+        val title: String? = null,
     ) {
         /** Their indices as they are read. */
         val order: List<Int> = ReadingOrder.of(boxes, rightToLeft)
@@ -262,6 +264,7 @@ class TextTranslator(
                 language,
                 place?.series?.let { "$it:$from:$to" },
                 place?.rightToLeft == true,
+                place?.title,
             )
         }
         logcat(LogPriority.DEBUG) {
@@ -798,7 +801,7 @@ class TextTranslator(
         private const val CONNECTION_KEPT_MS = 4 * 60 * 1000L
 
         /** Google's answer waits that long for Gemini's: a page is to take two seconds, and Google itself takes one. */
-        private const val GEMINI_WAIT_MS = 3000L
+        private const val GEMINI_WAIT_MS = 3500L
         private const val MAX_CAUSES = 8
 
         private val LINGVA_INSTANCES = listOf(

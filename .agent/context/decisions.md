@@ -1522,18 +1522,32 @@ since about 2026-09. It answered this phone with 429 once on 2026-12-21 (a word
 lookup) and normally three minutes later. A Google failure logs its kind (`HTTP
 429`, `timeout`); switching clients or backing off on 429 waits for that data.
 
-## Gemini is asked beside Google, and Google's answer waits 3 s for it
+## Gemini is asked beside Google, and Google's answer waits 3.5 s for it
 
 **What** (2026-12-25, `askBeside`, `TextTranslator.translateAll`): with Auto and the user's own key a page goes to both at once. What
-Gemini answers within 3 s is shown in its words, the rest in Google's, which by then is there.
+Gemini answers within 3.5 s is shown in its words, the rest in Google's, which by then is there.
 **Why:** the owner's design said 5 s and Google only after that (`deferred-work.md`, 2026-12-21); since then a page is to take 1.5 to
 2 s in all. Asked beside, a late or refused Gemini costs a page at most 2 s more than Google alone, and an answer in time
 nothing. Google's requests cost nothing.
 **Its cache entries are its own:** else every text Google translated before the key was added would keep Google's words.
 **The model is not the recognizer's choice:** reading a picture wants the best Flash, a page of texts the quickest, Flash-Lite, and as
 little thinking as it takes, for each second is waited for.
-**No live key was ever tried by an agent:** the owner enters theirs in the app, never in a chat. What the API answers is from
-its documentation of 2026-12-24 and from tests on made-up answers.
+**The next model is asked when the first is late or refuses** (2026-12-26, `GeminiTranslator.askInTurn`): in two hours of a night 3.5
+Flash-Lite answered "high demand" (503) on 3 of some 95 pages and took over 3 s on 4 of 31. So the next Flash-Lite is asked once the first
+has refused, or said nothing for 1.8 s, and whichever answers first is heard. Then 31 of 31 pages were answered within 2.8 s, two
+later runs had 2 and 3 over 3 s and none over 3.8; for that the wait went from 3 s to 3.5. A refusal rests one model, for each has
+an allowance of its own; a refused key rests all. One that answers 404 rests for a day: "no longer available to new users" and on the list
+all the same.
+**The series' title goes along** (the owner's idea, 2026-12-26): it may tell who the people are. And where nothing tells a gender one is
+to be chosen, or it writes "впевнений(-а)".
+**An answer with a slip is Google's** (`GeminiPage.hasSlips`): a word part Latin, part Cyrillic, a letter Ukrainian does not have, two forms
+for one; 3 of 254 texts.
+**Measured** (2026-12-26, on the owner's key; 254 texts of 31 pages of 13 titles no rule was tuned on, judged blind): another meaning in 31 of
+Google's, 5 of Gemini's before these three, 2 after; the wrong gender or "ти" and "ви" mixed in 28, 3 and 2; a clumsy phrase or a form that is none
+in 62, 22 and 14. A page takes 1.5 s in the middle, 0.8 to 2.8.
+**Tried and no better:** more thinking ("low"), and later more often; Gemma 4 as the last to fall back on: 15 refusals, and of 8 pages 4
+without an answer in five tries.
+**The key is the owner's:** they enter it in the app, never in a chat, and no agent looks for one.
 **Don't:** show Google's answer first and change it when Gemini's comes: the text would jump under the reader's eyes.
 
 ## A sentence handed back, or a stand-in's answer, is not kept

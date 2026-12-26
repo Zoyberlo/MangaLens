@@ -10,10 +10,11 @@ import java.time.Instant
 class GeminiModelsTest {
 
     @Test
-    fun `the newest finished Flash-Lite translates`() {
+    fun `the newest finished Flash-Lite translates, and the older ones after it`() {
         GeminiModels.forTranslation(
             listOf(
                 "gemini-3.8-flash",
+                "gemini-2.5-flash-lite",
                 "gemini-3.1-flash-lite",
                 "gemini-3.5-flash-lite",
                 "gemini-4-flash-lite-preview",
@@ -22,9 +23,10 @@ class GeminiModelsTest {
                 "text-embedding-004",
                 "gemma-4-27b-it",
             ),
-        ) shouldBe "gemini-3.5-flash-lite"
-        GeminiModels.forTranslation(listOf("gemini-3.6-flash", "gemini-3.8-flash")) shouldBe "gemini-3.8-flash"
-        GeminiModels.forTranslation(listOf("gemini-2.5-pro", "gemini-flash-latest")) shouldBe null
+        ) shouldBe listOf("gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite")
+        GeminiModels.forTranslation(listOf("gemini-3.6-flash", "gemini-3.8-flash")) shouldBe
+            listOf("gemini-3.8-flash", "gemini-3.6-flash")
+        GeminiModels.forTranslation(listOf("gemini-2.5-pro", "gemini-flash-latest")) shouldBe emptyList()
     }
 
     @Test

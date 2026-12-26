@@ -66,9 +66,9 @@ looked at each beside its original. Finds they were sure of; 24 screens had none
 
 | # | Error | Harm | Per 100 screens | Score | State |
 |---|---|---|---|---|---|
-| 1 | The translation says something else | 10 | 25 (Google alone: about 80) | 250 | Gemini gets the texts alone; whether it does better with the picture is to be tried, if the owner allows sending it |
+| 1 | The translation says something else | 10 | 25 (Google alone: about 80) | 250 | with the user's own Gemini key; without one Google's share stays. Judged blind on 254 other texts: 31 of Google's, 2 of Gemini's (`decisions.md`). Gemini gets the texts alone; whether it does better with the picture is to be tried, if the owner allows sending it |
 | 2 | Text clearly smaller than the original with room left | 3 | 19 | 57 | nearly all in narrow manga bubbles, where one long Ukrainian word sets the size: a trial with narrower letters |
-| 3 | Wrong gender, "ти" and "ви" mixed | 3 | 18 | 54 | as 1: the texts alone don't tell who speaks |
+| 3 | Wrong gender, "ти" and "ви" mixed | 3 | 18 | 54 | as 1: the texts alone don't tell who speaks; on the 254 texts 28 of Google's, 2 of Gemini's |
 | 4 | Text off its place: out of the bubble's middle, lines out of line, over a face or the page's edge | 3 | 11 | 33 | open |
 | 5 | Two texts in one, or one in two | 10 | 3 | 30 | open (*nja04* p7, *mko03* p10, *nzh22* p7) |
 | 6 | A text or a part of it is not there | 10 | 3 | 30 | open: a logo half read, "......" erased and not written, "Arhat" beside "fist!" |

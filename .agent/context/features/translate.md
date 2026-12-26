@@ -191,16 +191,18 @@ target is Ukrainian: `sounds_uk.txt` has them (`EnglishLexicon.soundsIn`); "Pant
 
 With Auto and a key (`pref_gemini_api_key`, the one recognition uses too) a page's texts go to Gemini as well, all in
 one request to the Interactions API, in reading order (`ReadingOrder`), each with its place on the page, with the names and last
-twenty texts of the series (`SeriesMemory`, in memory only; the series' id is sent nowhere). So names stay the same, people speak in their
+twenty texts of the series (`SeriesMemory`, in memory only; the series' id is sent nowhere) and its title. So names stay the same, people speak in their
 own gender, and a sentence cut between bubbles makes sense.
 
-- **Google is asked at the same time** (`askBeside`). Its answers are held until Gemini has answered or 3 s are over
+- **Google is asked at the same time** (`askBeside`). Its answers are held until Gemini has answered or 3.5 s are over
   (`GEMINI_WAIT_MS`); a text Gemini has is shown in its words, any other in Google's. Whatever goes wrong is only the log's to know.
 - **The model** is the newest Flash-Lite the key may call (`GeminiModels.forTranslation`), told to think as little as it can; dev builds can
-  name another in the settings.
-- **After a refusal it rests** (`restAfter`): a minute for "too many", until midnight Pacific time for a spent day, until the key
-  changes for a wrong key or a country without the free tier. A page it refuses for its content costs only that page.
-- **The answer** has to have one item for each number asked (`GeminiPage.read`); an echo, an essay or one without letters is left to Google.
+  name another in the settings. When it refuses, or has said nothing for 1.8 s (`SLOW_MS`), the next one is asked, up to three, and
+  whichever answers first is heard.
+- **After a refusal the model rests** (`restAfter`): a minute for "too many", until midnight Pacific time for a spent day, a day when it is
+  closed to the key. All rest until the key changes for a wrong key or a country without the free tier. A page it refuses for its content costs only that page.
+- **The answer** has to have one item for each number asked (`GeminiPage.read`); an echo, an essay or one without letters is left to Google,
+  and so is one with a slip: letters of two alphabets in a word, a letter Ukrainian has not, two forms for one (`hasSlips`).
 - Its answers have cache entries of their own (`gemini:from:to:text`): with a key, a text only Google has translated is asked again.
 - `store` is off, so Google keeps no copy of the request; on the free tier it may still use the texts, and the dialog says so.
 - The key is entered in Settings → Translation → "Better translation" (`GeminiKeyDialog`) and tried at once on one word.

@@ -22,7 +22,12 @@ class GeminiPageTest {
             said,
         )}}]}]}"""
 
-    private fun read(said: String, status: String = "completed") = GeminiPage.read(Json, body(said, status), texts)
+    private fun read(said: String, status: String = "completed") = GeminiPage.read(
+        Json,
+        body(said, status),
+        texts,
+        "Ukrainian",
+    )
 
     @Test
     fun `the request has the page, what is known and nothing to be kept`() {
@@ -35,7 +40,10 @@ class GeminiPageTest {
         input["texts"]!!.jsonArray.map { it.jsonObject["t"]!!.jsonPrimitive.content } shouldBe texts
         input["texts"]!!.jsonArray[0].jsonObject["x"].toString() shouldBe "80"
         request["system_instruction"]!!.jsonPrimitive.content shouldContain "right to left"
-        GeminiPage.request("m", null, page, "Ukrainian", known).containsKey("generation_config") shouldBe false
+        ("title" in input) shouldBe false
+        val plain = GeminiPage.request("m", null, page, "Ukrainian", known, title = "Rose and I")
+        plain.containsKey("generation_config") shouldBe false
+        plain["input"]!!.jsonPrimitive.content shouldContain "\"title\":\"Rose and I\""
     }
 
     @Test
@@ -54,6 +62,21 @@ class GeminiPageTest {
             listOf("Роуз! Зачекай...", null)
         read("""{"texts":[{"i":1,"t":"..."},{"i":2,"t":"I'm going home"}],"names":[]}""")!!.texts shouldBe
             listOf(null, null)
+    }
+
+    @Test
+    fun `a word in letters of two alphabets, with one Ukrainian has not, or in two forms, is none`() {
+        read(
+            """{"texts":[{"i":1,"t":"Роуз! Зачeкaй, Чim..."},{"i":2,"t":"В добу катастрофы."}],"names":[]}""",
+        )!!.texts shouldBe
+            listOf(null, null)
+        read("""{"texts":[{"i":1,"t":"Ха... آہ..."},{"i":2,"t":"Я не впевнений(-а)."}],"names":[]}""")!!.texts shouldBe
+            listOf(null, null)
+        // A Latin word by itself is a name or a mark
+        read(
+            """{"texts":[{"i":1,"t":"Роуз! Дивись Twitter-ом..."},{"i":2,"t":"Я йду додому."}],"names":[]}""",
+        )!!.texts shouldBe
+            listOf("Роуз! Дивись Twitter-ом...", "Я йду додому.")
     }
 
     @Test

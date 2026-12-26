@@ -7,20 +7,22 @@ package mihon.feature.translate
 object GeminiModels {
 
     /**
-     * Of [models], those the key may call, the one to translate with: the newest Flash-Lite,
-     * else the newest Flash. A reader waits for it, and Pro has hardly a free allowance.
+     * Of [models], those the key may call, the ones to translate with, best first: the newest Flash-Lite, then
+     * the older ones, for the newest is at times too busy to answer and each has an allowance of its own; else the
+     * newest Flash. A reader waits for it, and Pro has hardly a free allowance.
      * Not the order for reading a picture ([CloudTextRecognizer.preferredGeminiModel]).
      */
-    fun forTranslation(models: List<String>): String? = models
+    fun forTranslation(models: List<String>): List<String> = models
         .filter { "flash" in it && generationOf(it) > 0f && OTHER_KINDS.none { kind -> kind in it } }
-        .maxWithOrNull(
-            compareBy(
+        .sortedWith(
+            compareBy<String>(
                 { if ("flash-lite" in it) 1 else 0 },
                 { if (UNFINISHED.any { hint -> hint in it }) 0 else 1 },
                 { generationOf(it) },
                 { -it.length },
-            ),
+            ).reversed(),
         )
+        .take(MOST_MODELS)
 
     /**
      * The least [model] can think; null when nothing need be said. A page of texts needs little of it, and each
@@ -60,6 +62,7 @@ object GeminiModels {
     /** What the API calls a request it refuses for what is in it; HTTP 400 as well. */
     val BLOCKED = setOf("safety", "jailbreak", "prohibited_content", "blocklist")
 
+    private const val MOST_MODELS = 3
     private const val A_MINUTE = 60_000L
     private val OTHER_KINDS = listOf("image", "tts", "audio", "live", "embedding", "robotics", "computer-use")
     private val UNFINISHED = listOf("preview", "-exp", "experimental")

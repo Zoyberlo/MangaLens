@@ -40,6 +40,7 @@ object GeminiPage {
         language: String,
         known: SeriesMemory.Known,
         rightToLeft: Boolean = false,
+        title: String? = null,
     ): JsonObject = buildJsonObject {
         put("model", model)
         // Kept for a day otherwise
@@ -48,6 +49,7 @@ object GeminiPage {
         put(
             "input",
             buildJsonObject {
+                title?.let { put("title", it) }
                 putJsonObject("names") { known.names.forEach { (name, translation) -> put(name, translation) } }
                 putJsonArray("before") {
                     known.before.forEach { (text, translation) ->
@@ -83,10 +85,12 @@ object GeminiPage {
             "on the page one stands, in percent from the left and from the top, and the page is read " +
             (if (rightToLeft) "from right to left" else "from left to right") + " and down; " +
             "\"before\" are texts of the pages before with their translations; " +
-            "\"names\" are names with the way they are written in $language.\n" +
+            "\"names\" are names with the way they are written in $language; " +
+            "\"title\" is what the comic is called: it may tell you who its people are.\n" +
             "- Write as people speak, natural and short: it has to fit the bubble.\n" +
             "- Keep who speaks to whom in mind: the same two people address each other the same way throughout " +
-            "(formal or not), and everybody speaks and is spoken of in their own gender where the page shows it.\n" +
+            "(formal or not), and everybody speaks and is spoken of in their own gender; where nothing tells it, " +
+            "choose one, and never write two forms, as in \"(-a)\".\n" +
             "- Write names by their sound and never translate them, also when they are words (\"Rose\", \"Silver\"). " +
             "Use \"names\", and give those of this page that are not there. " +
             "Keep honorifics (-san, -kun, senpai) the way comics in $language do.\n" +
@@ -127,10 +131,10 @@ object GeminiPage {
     }
 
     /**
-     * The answer to [texts] in [body], the API's response; null when it is no whole answer, or its
+     * The answer to [texts] in [body], the API's response, in [language]; null when it is no whole answer, or its
      * numbers are not those asked for: then nothing says which translation is whose.
      */
-    fun read(json: Json, body: String, texts: List<String>): Answer? {
+    fun read(json: Json, body: String, texts: List<String>, language: String): Answer? {
         val root = json.parseToJsonElement(body) as? JsonObject ?: return null
         // "incomplete" is an answer cut short
         if (root.string("status") != "completed") return null
@@ -154,7 +158,8 @@ object GeminiPage {
                 name to translation
             }
         }
-        return Answer(translations.mapIndexed { index, it -> it?.takeIf { isUsable(texts[index], it) } }, names.toMap())
+        fun isGood(index: Int, text: String) = isUsable(texts[index], text) && !hasSlips(text, language)
+        return Answer(translations.mapIndexed { index, it -> it?.takeIf { isGood(index, it) } }, names.toMap())
     }
 
     /** Whether [answer] can be a translation of [text]: it has letters, is no echo of a sentence and no essay. */
@@ -163,10 +168,28 @@ object GeminiPage {
             (!OcrText.isUntranslated(text, answer) || OcrText.isSingleWord(text)) &&
             answer.length <= MOST_LONGER * text.length + SOME_LETTERS
 
+    /**
+     * Whether [answer] has slips one text in a hundred comes with: a word part Latin, part Cyrillic, "Чim", a
+     * letter Ukrainian does not have, "катастрофы", or two forms for one, "впевнений(-а)".
+     */
+    private fun hasSlips(answer: String, language: String): Boolean =
+        TWO_FORMS.containsMatchIn(answer) ||
+            (
+                language == UKRAINIAN &&
+                    answer.any { it.isLetter() && !isLatin(it) && it.lowercaseChar() !in IN_UKRAINIAN }
+                ) ||
+            WORD.findAll(answer).any { word -> word.value.any(::isLatin) && word.value.any { it in 'Ѐ'..'ӿ' } }
+
+    private fun isLatin(letter: Char) = letter < 'Ѐ' && letter.isLetter()
+
     private fun JsonObject.string(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
 
     private fun JsonObject.items(key: String) = (this[key] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
 
+    private const val UKRAINIAN = "Ukrainian"
+    private const val IN_UKRAINIAN = "абвгґдеєжзиіїйклмнопрстуфхцчшщьюя"
+    private val TWO_FORMS = Regex("\\p{L}\\(-?\\p{Ll}{1,3}\\)")
+    private val WORD = Regex("\\p{L}+")
     private const val MOST_LONGER = 3
     private const val SOME_LETTERS = 20
 }

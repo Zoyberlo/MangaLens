@@ -151,6 +151,7 @@ class PageTranslationBinder(
         val where = describePlace()
         val savedPage = savedPage
         val series = page()?.chapter?.chapter?.mangaId?.toString()
+        val title = activity().viewModel.manga?.title
         val isCropped = view.isCropped
         // Always: the reader's save button may want it later
         val recorder = TraceRecorder(key, where)
@@ -195,6 +196,7 @@ class PageTranslationBinder(
                         trace = recorder,
                         bubbles = true,
                         series = series,
+                        title = title,
                         onShown = onShown,
                     )
                 }
