@@ -8,7 +8,7 @@
   "imageWidth": 900,
   "imageHeight": 16000,
   "selection": [0,13115,900,15125],
-  "readingsVersion": 23,
+  "readingsVersion": 24,
   "lines": [
     {"box":[375,13040,555,13108],"mlKit":"SAINT","paddle":"SAINT","confidence":0.99934196,"read":"SAINT"},
     {"box":[370,13126,565,13210],"mlKit":"ABEL","paddle":"ABEL","confidence":0.7235684,"second":"ABEL","read":"ABEL"},
