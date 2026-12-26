@@ -2,10 +2,13 @@ package mihon.feature.translate
 
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
- * The letters right before and after a level line that the recognizer's box leaves out whole: the "A" of "A FEW",
- * the "I" of "I SHOULD". They are read, for a line is cut out with room, but would stay beside the translation.
+ * The letters and dots right before and after a level line that the recognizer's box leaves out whole: the "A" of
+ * "A FEW", the "I" of "I SHOULD", the "..." of "...REALLY?". They are read, for a line is cut out with room, but would
+ * stay beside the translation.
  * Pure; covered by `EndLettersTest`.
  */
 internal object EndLetters {
@@ -52,6 +55,56 @@ internal object EndLetters {
         return found
     }
 
+    /**
+     * Of [pieces] the dots before and after the [lines], whose letters are [lettering] tall: two or more alike on a
+     * line's foot, each close to the line or to the one before. Small ones run together into one piece. [isDotted]:
+     * where a line is known to have them; elsewhere only [areSure] ones count, or a screen's dots would.
+     */
+    fun dotsOf(
+        pieces: List<TextBox>,
+        lines: List<TextBox>,
+        lettering: Int,
+        isDotted: (line: Int, isBefore: Boolean) -> Boolean = { _, _ -> true },
+    ): Set<Int> {
+        val least = max(2.0, LEAST_DOT * lettering)
+        val most = LARGEST_DOT * lettering + SOFT_EDGES_PX
+        val small = pieces.indices.filter { index ->
+            pieces[index].run { min(width, height) >= least && height <= most && width <= MOST_DOTS * height }
+        }
+        val dots = mutableSetOf<Int>()
+        for ((index, line) in lines.withIndex()) {
+            val foot = line.bottom - (DOT_FOOT * lettering).toInt()..line.bottom + lettering / 4
+            val onFoot = small.filter { pieces[it].bottom in foot }
+            for (isBefore in listOf(true, false)) {
+                val run = mutableListOf<Int>()
+                var end = if (isBefore) line.left else line.right
+                for (dot in onFoot.sortedBy { if (isBefore) -pieces[it].right else pieces[it].left }) {
+                    val box = pieces[dot]
+                    val apart = if (isBefore) end - box.right else box.left - end
+                    val before = run.lastOrNull()?.let { pieces[it].height } ?: box.height
+                    val isAlike = max(box.height, before) <= DOTS_ALIKE * min(box.height, before)
+                    if (apart < 0 || apart > DOT_REACH * lettering || !isAlike) continue
+                    run += dot
+                    end = if (isBefore) box.left else box.right
+                }
+                val count = run.sumOf { (pieces[it].width.toDouble() / pieces[it].height).roundToInt() }
+                if (count >= 2 && (isDotted(index, isBefore) || areSure(run, small, pieces, lettering))) dots += run
+            }
+        }
+        return dots
+    }
+
+    /** Whether the dots of a [run] are no part of a screen: few, and nothing as [small] right over or under them. */
+    private fun areSure(run: List<Int>, small: List<Int>, pieces: List<TextBox>, lettering: Int): Boolean {
+        val whole = run.map(pieces::get).reduce(TextBox::union)
+        val room = max(2, (DOTS_ALONE * lettering).toInt())
+        return run.size <= MOST_IN_ROW && small.none { index ->
+            val piece = pieces[index]
+            index !in run && piece.right > whole.left - room && piece.left < whole.right + room &&
+                piece.bottom > whole.top - room && piece.top < whole.bottom + room
+        }
+    }
+
     /** As tall as a letter of [line], on its foot, and with a letter's ink. */
     fun isLetterOf(line: TextBox, piece: TextBox, count: Int): Boolean {
         val size = line.height
@@ -95,4 +148,15 @@ internal object EndLetters {
     // Its pixels: of the line's height squared, and of its own box
     private const val LEAST_INK = 0.04
     private const val LEAST_FILLED = 0.22
+
+    // Dots, in the letters' heights
+    private const val LEAST_DOT = 0.08
+    private const val LARGEST_DOT = 0.35
+    private const val DOT_FOOT = 0.45
+    private const val DOT_REACH = 0.6
+    private const val DOTS_ALIKE = 1.6
+    private const val SOFT_EDGES_PX = 2
+    private const val MOST_DOTS = 3
+    private const val MOST_IN_ROW = 6
+    private const val DOTS_ALONE = 0.5
 }

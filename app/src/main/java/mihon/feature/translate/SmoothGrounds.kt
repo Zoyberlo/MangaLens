@@ -89,7 +89,7 @@ internal object SmoothGrounds {
             return Ground(null, text, round, meanOf(pixels, isAway), emptyList(), isClean = false)
         }
         val outline = with(box) { listOf(left, top, right, top, right, bottom, left, bottom) }
-        val whole = UnevenGround.patchOf(outline, block.lines, region, near, read) ?: return null
+        val whole = UnevenGround.patchOf(outline, block.lines, region, near, read = read) ?: return null
         val isOther = BooleanArray(pixels.size) { index ->
             val x = box.left + index % box.width
             val y = box.top + index / box.width

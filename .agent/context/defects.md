@@ -49,7 +49,7 @@ to fix, goes to [`pitfalls.md`](./pitfalls.md).
 
 | Since | Who | Task | Files |
 |---|---|---|---|
-| 2026-12-26 | MangaLens side session (5cb5b685) | DEF-51: the outline of see-through bubbles, then rows 3, 4 and 6 of "What to mend first" | `mihon/feature/translate/` and its tests, the docs of the feature |
+| 2026-12-26 | MangaLens side session (5cb5b685) | DEF-51: rows 4 to 8 of "What to mend first" | `mihon/feature/translate/` and its tests, the docs of the feature |
 
 ## Known defects
 
@@ -71,9 +71,9 @@ looked at each beside its original. Finds they were sure of; 24 screens had none
 | 3 | Wrong gender, "ти" and "ви" mixed | 3 | 18 | 54 | as 1: the texts alone don't tell who speaks; on the 254 texts 28 of Google's, 2 of Gemini's |
 | 4 | Text off its place: out of the bubble's middle, lines out of line, over a face or the page's edge | 3 | 11 | 33 | open |
 | 5 | Two texts in one, or one in two | 10 | 3 | 30 | open (*nja04* p7, *mko03* p10, *nzh22* p7) |
-| 6 | A text or a part of it is not there | 10 | 3 | 30 | open: a logo half read, "......" erased and not written, "Arhat" beside "fist!" |
-| 7 | A drawing wiped beside the text | 1 | 14 | 14 | open; the worst: *nja14* p8, a fist, with white holes left in a black sleeve |
-| 8 | Bits of the original's letters | 1 | 9 | 9 | open: dots of "...", tops of letters |
+| 6 | A text or a part of it is not there | 10 | 2 | 20 | was 3; open: a logo half read, "Arhat" beside "fist!". Rows of dots stay since 2026-12-26 (DEF-51) |
+| 7 | A drawing wiped beside the text | 1 | 6 | 6 | was 14; mended 2026-12-26 (DEF-51), awaiting owner review. What is left is the ground round a text: a screen, a swirl, hair |
+| 8 | Bits of the original's letters | 1 | 8 | 8 | was 9; dots beside a box go since 2026-12-26 (DEF-51). Left: tops of letters, a letter before a leaning line, logos |
 | 9 | A box in a bubble or on plain ground | 1 | 7 | 7 | four of them are a translator's notes "Sfx: glance" |
 | 10 | A misread letter that changes the word | 10 | 0.4 of 100 texts | ~7 | half of them in the art; a rule by the dictionary would mend six texts of 7,148 and spoil one |
 | 11 | A drawn sound translated, or a cry left | 1 | 3 | 3 | open |
@@ -936,6 +936,17 @@ translation. The page came from the app's `cache/chapter_cache/images`.
 - **See-through bubbles** (mended 2026-12-26, awaiting owner review): where the art behind one changed at a panel's edge its outline
   was not found (*nzh23* p5, *mko00* p8, *vko10* p23), and the answer kept to the original's lines, smaller than it could be.
   `OutlineRays` finds 32 on 1,071 pages and leaves some 21; which and why is in `decisions.md`.
+- **Drawings wiped in a bubble, dots and letters left** (rows 6, 7 and 8; mended 2026-12-26, awaiting owner review): a fist (*nja14* p8), a
+  wreath's flowers (*nzh22* p7), a dress seen through (*mko00* p10), ice (*mko05* p13), the arrow of a phone's screen (*nja02* p5) stay; so do rows of
+  dots somebody is silent in (*nja07* p9). The dots of "Ah..." beside its box go (*nja09* p7). 392 more of 5,453 bubbles keep what is in them, seen
+  on 247 screens before and after. `decisions.md`, "The second limit".
+- **A little worse for it, each once:** "GULP" now stands on a drawn mark (*cja00* p8), a grey smear at a window (*cja15* p22), the dashed ring of
+  two bubbles is back and the text goes over it (*vko00* p5); the fist of *nja14* p8 stays, and the end of a long answer stands on it.
+- **Left of rows 7 and 8:** the screen or the swirl round a text is wiped in a ragged patch (*mko20* p45, *mko24* p23, *nja02* p8), a grey smear on a banner
+  (*nja00* p26); white patches in hair, and "KY" and "!!" of "KYAAA!!" (*nja06* p4); the top of a breath cloud (*nja14* p5); white rims on
+  hair (*mko26* p4); tops of letters (*nzh25* p30); two dots of a dotted row under a caption (*nja01* p11);
+  "I" before a leaning line (*nja02* p5); "~!" of "PHEW~!" (*nja06* p6); and white rims of letters that stand on two grounds, holes in the
+  darker one (the black sleeve of *nja14* p8, "K-KNIGHTS" of *mko00* p8).
 - **The wrong letters left** (row 10; 2026-12-26, on 1,071 pages, every line of 218 that ML Kit read otherwise and every word no list knows, by eye): "NASI" for "WAS I" (*nja02* p8), "Hs just" for "It's just" (*nzh23* p5),
   "ENOUGH 3" (*nja13* p11), "(Hate)A" (*mko17* p8), "AUTHORI" for "AUTHOR!" (*mko17* p3), "DION'T" (*qja10* p7), "heast" for "heart" (*cja08* p7),
   "OYAJ!" (*zhands* p10), "Ischool" and "fromithat", whose "i" is a drawn line (*zinkya* p17, p10), "CHARAGTIERS" (*cja09* p7), and "s" for

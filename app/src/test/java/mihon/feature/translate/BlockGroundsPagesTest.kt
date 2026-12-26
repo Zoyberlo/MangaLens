@@ -199,7 +199,7 @@ class BlockGroundsPagesTest {
             }}, across ${shares.count { "across" in it.second }}",
         )
         println(shares.sortedBy { it.first }.joinToString { it.second })
-        withClue("shapes with a drawing") { drawn shouldBeInRange 45..55 }
+        withClue("shapes with a drawing") { drawn shouldBeInRange 45..60 }
         // Smaller only for the drawing's sake: over one the text stays where the original's letters were, and is no
         // smaller than they, for alone it is up to 1.8 times as large
         withClue("the smallest text") { shares.minOf { it.first } shouldBeGreaterThanOrEqual 0.56 }

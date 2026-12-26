@@ -998,7 +998,7 @@ black strips, and further off is the white page.
   covers only its text" holds: half a letter is still its text. Not when the wider box
   would reach another line. `MissedInk` doesn't do it: it needs black or white
   letters on a plain light or dark ground, for reading.
-- **Dots at a line's ends on plain ground** (`PlainGrounds.dotsAtEnds`): ML Kit boxes
+- **Dots at a line's ends** (`EndLetters.dotsOf`; on plain ground, and since 2026-12-26 beside a box, `CutLetters`): ML Kit boxes
   "CONTENT." and leaves the other two dots. Two or more alike on the line's foot, each
   within 0.6 of a letter of the last; small ones run together into one piece
   (*Kagurabachi* p1). One alone is a speck of the scan.
@@ -1018,8 +1018,8 @@ black strips, and further off is the white page.
   Nothing that goes on past the line's room: that is the outline, or art. By eye on all 60 places it changes.
   **Tried and dropped:** letters merged with the outline, a bay in the shape ("STUDYING"): two pages of 847, half
   mended, and without a least width it ate every spiky outline.
-**Left as they are:** dots with a rim on a tone or a drawing ("CLATTER..." on *SPY x
-FAMILY* p5): they can't be told from the drawing.
+**On a tone or a drawing** (2026-12-26) dots count when the reading has them on that side as well ("CLATTER..." on *SPY x
+FAMILY* p5), or when nothing like them is right over or under: else a screen's own dots would. 21 of 630 boxes widen for them.
 
 ## Drawings in a bubble stay
 
@@ -1059,9 +1059,20 @@ painted flat. Worse, one shape in eighty is no bubble but the light ground of a 
 sky with its stones, a dog behind a fence, the clouds of a sigh went white. No rule tells those from
 bubbles by their shape alone; this way it does no harm to take one for the other.
 **When:** more than 4% of the shape's pixels, away from its texts, outline and drawings, are over 6 levels
-from its middle colour; or the ground close round a line is over 48 from it, a word on brown earth in a
+from its middle colour, or as many as 0.6 of a letter's height squared; or the ground close round a line is over 48 from it, a word on brown earth in a
 shape that is mostly sky. Of 4,425 shapes on 847 pages 237, and by eye all of them rightly. With 10
 levels it was 189, and pale clouds went.
+**The second limit** is of 2026-12-26: a share alone lets a large bubble lose a face. On 100 new screens eleven of the sixteen
+drawings wiped were in shapes painted over whole: a fist, a wreath's flowers, sleeves seen through. Of 5,453 bubbles 392 more
+keep what is in them; for half of all bubbles the paint takes 0.01 of a letter's height squared, for one in twenty 0.6.
+**What the flat paint had hidden** then came to light, and is seen to: a row of letters nobody read, "?!" under "WHAT", right over a line or
+under it, goes with that line (`unreadRows`); so do a letter and dots beside a line's end that its box leaves out (`withEnds`); and four
+dots and more in a row, somebody's silence, stay as a drawing the translation keeps off (`Drawings.rowsOfDots`), some run together too, and
+right over a line (*mko08* p17). Before, they were painted over. A drawing that stays is no ground either: its colours smeared under the letters.
+**Don't loosen `unreadRows`:** a row needs two marks at least half the line tall, or a wide one that is letters run together, and only the second limit leaves it out
+of the art. Without that the dots of a screen and folds of cloth were rows too: they were painted out, and three drawings went flat again.
+**Tried and dropped:** not to count small dark pieces as art, so as to hide the unread ones: the burst's strokes, the flowers
+and the fist are such pieces too.
 **What is a letter's:** what is over 48 levels from the ground beside the line, but for strokes of the art
 that go on past the line's room (1.2 of its height to the sides, 0.3 above and below); a rim of 0.18 of its
 height; and in a rim twice as wide what is over 16 levels: many letters have a glow. What is a little off by

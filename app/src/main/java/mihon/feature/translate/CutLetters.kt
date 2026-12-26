@@ -14,9 +14,16 @@ internal object CutLetters {
 
     /**
      * The box round a block's level [lines] with the letters its left and right
-     * edges cut. [region]: what of the page [read] can give the pixels of.
+     * edges cut. [region]: what of the page [read] can give the pixels of. [isDotted]: which lines are known to
+     * begin or end with dots.
      */
-    fun takeIn(lines: List<TextBox>, lettering: Int, region: TextBox, read: (TextBox) -> Pixels): TextBox {
+    fun takeIn(
+        lines: List<TextBox>,
+        lettering: Int,
+        region: TextBox,
+        read: (TextBox) -> Pixels,
+        isDotted: (line: Int, isBefore: Boolean) -> Boolean = { _, _ -> false },
+    ): TextBox {
         val text = lines.reduce(TextBox::union)
         val reach = (REACH * lettering).toInt()
         val area = TextBox(
@@ -32,7 +39,16 @@ internal object CutLetters {
         var (left, _, right, _) = text
         // Most lines of a block have the same ground, and with it the same ink
         val known = HashMap<Pair<Int, Boolean>, Pair<List<TextBox>, IntArray>>()
-        for (line in lines) {
+        fun piecesOf(ground: Int, isLight: Boolean) = known.getOrPut(ground to isLight) {
+            val isInk = BooleanArray(levels.size) {
+                abs(levels[it] - ground) >= CONTRAST && (levels[it] > ground) == isLight
+            }
+            val pieces = Masks.pieces(isInk, width, area.height)
+            val inked = IntArray(pieces.boxes.size)
+            pieces.of.forEach { if (it >= 0) inked[it]++ }
+            pieces.boxes to inked
+        }
+        for ((row, line) in lines.withIndex()) {
             val counts = IntArray(256)
             var count = 0
             for (y in max(line.top, area.top) until min(line.bottom, area.bottom)) {
@@ -51,25 +67,31 @@ internal object CutLetters {
             val lighter = (ground + CONTRAST until 256).sumOf { counts[it] }
             val darker = (0..ground - CONTRAST).sumOf { counts[it] }
             val isLight = lighter > darker
-            val (pieces, inked) = known.getOrPut(ground to isLight) {
-                val isInk = BooleanArray(levels.size) {
-                    abs(levels[it] - ground) >= CONTRAST && (levels[it] > ground) == isLight
-                }
-                val pieces = Masks.pieces(isInk, width, area.height)
-                val inked = IntArray(pieces.boxes.size)
-                pieces.of.forEach { if (it >= 0) inked[it]++ }
-                pieces.boxes to inked
-            }
-            // And those it leaves out whole: the "O" of "OR GET LOST"
+            val (pieces, inked) = piecesOf(ground, isLight)
+            // And those it leaves out whole: the "O" of "OR GET LOST", the dots of "...REALLY?"
             val shifted = TextBox(
                 line.left - area.left,
                 line.top - area.top,
                 line.right - area.left,
                 line.bottom - area.top,
             )
-            for (index in EndLetters.of(pieces, inked, listOf(shifted))) {
+            val atEnds = EndLetters.of(pieces, inked, listOf(shifted)) +
+                EndLetters.dotsOf(pieces, listOf(shifted), lettering) { _, isBefore -> isDotted(row, isBefore) }
+            for (index in atEnds) {
                 left = min(left, pieces[index].left + area.left)
                 right = max(right, pieces[index].right + area.left)
+            }
+            // The white round black letters may be more than they are, and is taken for the ink
+            if (isDotted(row, true) || isDotted(row, false)) {
+                val others = piecesOf(ground, !isLight).first
+                for (index in EndLetters.dotsOf(others, listOf(shifted), lettering) { _, side ->
+                    isDotted(row, side)
+                }) {
+                    val isBefore = others[index].right <= shifted.left
+                    if (!isDotted(row, isBefore)) continue
+                    left = min(left, others[index].left + area.left)
+                    right = max(right, others[index].right + area.left)
+                }
             }
             for ((index, piece) in pieces.withIndex()) {
                 val letter = with(piece) {

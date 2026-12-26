@@ -401,7 +401,7 @@ the search to 179 pages of other titles (outside git).
   bubble loses nothing. Letters that stand outside the shape found are painted out the same way
   (`TranslatedBlock.outside`).
 - **What is drawn in a bubble stays** (`Drawings`): a small head, a heart, a
-  button's frame. The text keeps 2 dp off it. Where that makes it much
+  button's frame, the row of dots somebody is silent in. The text keeps 2 dp off it. Where that makes it much
   smaller than the original's letters' own place does, it goes there, and only the
   rows under its lines are painted.
 - **Every translated block is drawn**, however low its place is. One that other

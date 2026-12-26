@@ -9,10 +9,16 @@ class CutLettersTest {
 
     private val letters = DrawnText.letters(150, 90, 6)
 
-    private fun takeIn(line: TextBox, ink: List<TextBox> = letters, colour: Int = WHITE, ground: Int = PINK): TextBox {
+    private fun takeIn(
+        line: TextBox,
+        ink: List<TextBox> = letters,
+        colour: Int = WHITE,
+        ground: Int = PINK,
+        isDotted: Boolean = false,
+    ): TextBox {
         val drawn = DrawnText.page(ink)
-        val pixels = IntArray(400 * 200) { if (drawn.atIndex(it) == 0) colour else ground }
-        return CutLetters.takeIn(listOf(line), 20, TextBox(0, 0, 400, 200), Pixels(pixels, 400, 200)::crop)
+        val pixels = Pixels(IntArray(400 * 200) { if (drawn.atIndex(it) == 0) colour else ground }, 400, 200)
+        return CutLetters.takeIn(listOf(line), 20, TextBox(0, 0, 400, 200), pixels::crop) { _, _ -> isDotted }
     }
 
     @Test
@@ -26,6 +32,20 @@ class CutLettersTest {
     fun `and a letter right beside its end`() {
         // The first letter ends where the box begins
         takeIn(TextBox(163, 90, 242, 110)) shouldBe TextBox(150, 90, 242, 110)
+    }
+
+    @Test
+    fun `and dots at its ends`() {
+        val line = TextBox(150, 90, 242, 110)
+        fun dots(left: Int, count: Int) = List(count) { TextBox(left + it * 8, 106, left + 4 + it * 8, 110) }
+        takeIn(line, letters + dots(126, 3)) shouldBe line.copy(left = 126)
+        takeIn(line, letters + dots(246, 3)) shouldBe line.copy(right = 266)
+        // One may be a speck
+        takeIn(line, letters + dots(246, 1)) shouldBe line
+        // Those of a screen are not of the text, unless it ends with dots
+        val screen = letters + dots(246, 3) + dots(246, 3).map { it.copy(top = it.top - 8, bottom = it.bottom - 8) }
+        takeIn(line, screen) shouldBe line
+        takeIn(line, screen, isDotted = true) shouldBe line.copy(right = 266)
     }
 
     @Test

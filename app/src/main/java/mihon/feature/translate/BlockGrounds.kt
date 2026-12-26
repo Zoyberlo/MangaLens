@@ -77,10 +77,20 @@ internal object BlockGrounds {
                 found.copy(drawings = drawings)
             }
             val region = with(page.luma) { TextBox(left, top, right, bottom) }
-            val lines = held.map { block -> linesOf(block).map(TextItem::box) }
+            val read = held.map { block -> linesOf(block).map(TextItem::box) }
+            // Each unread row goes with the text it is nearest to
+            val rows = if (found.isSeeThrough) {
+                emptyList()
+            } else {
+                UnevenGround.unreadRows(shape, texts.filterNotNull(), region, page::read)
+            }
+            val unread = rows.groupBy { row ->
+                read.indices.minBy { text -> read[text].minOf { it.squaredDistance(row) } }
+            }
+            val lines = read.mapIndexed { text, own -> own + unread[text].orEmpty() }
             // Nor is one painted over whole: what is drawn across its outline is in the shape
             val isUneven = found.isSeeThrough ||
-                UnevenGround.isUneven(shape, lines.flatten(), lettering, region, page::read)
+                UnevenGround.isUneven(shape, read.flatten(), lettering, region, rows, page::read)
             for ((position, block) in held.withIndex()) {
                 val own = layout.blocks[block].members
                 val others = texts.filterIndexed { index, _ -> index !in own }.filterNotNull()
@@ -90,7 +100,14 @@ internal object BlockGrounds {
             held.zip(BubbleParts.split(shape, boxes)).onEachIndexed { position, (block, part) ->
                 if (!isUneven || part == null) return@onEachIndexed
                 val others = lines.filterIndexed { other, _ -> other != position }.flatten()
-                val patch = UnevenGround.patchOf(part.outline, lines[position], region, others, page::read)
+                val patch = UnevenGround.patchOf(
+                    part.outline,
+                    lines[position],
+                    region,
+                    others,
+                    shape.drawings,
+                    page::read,
+                )
                 if (patch != null) patches[block] = patch
             }
         }.flatten().toMap()
@@ -153,8 +170,11 @@ internal object BlockGrounds {
                 !OcrLayout.isVerticalLettering(own.map(lines::get))
             ) {
                 // Not over another text for it
-                CutLetters.takeIn(boxes, block.lettering, region, page::read)
-                    .takeIf { wider -> others.none { it.overlaps(wider) && !it.overlaps(block.box) } }
+                val taken = CutLetters.takeIn(boxes, block.lettering, region, page::read) { line, isBefore ->
+                    val text = lines[own[line]].text.trim()
+                    if (isBefore) text.startsWith("..") else text.endsWith("..")
+                }
+                taken.takeIf { wider -> others.none { it.overlaps(wider) && !it.overlaps(block.box) } }
             } else {
                 null
             }

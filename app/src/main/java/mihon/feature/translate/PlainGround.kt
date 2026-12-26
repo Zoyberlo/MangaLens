@@ -149,7 +149,7 @@ internal object PlainGrounds {
                 whole[piece]++
                 if (zone[index]) inZone[piece]++
             }
-            val atEnds = dotsAtEnds(pieces.boxes) + lettersAtEnds(pieces.boxes, whole, lines)
+            val atEnds = lettersAtEnds(pieces.boxes, whole, lines)
             fun isLetter(piece: Int) = inZone[piece] >= MIN_IN_ZONE * whole[piece] || piece in atEnds
             fun isLetterAt(index: Int) = pieces.of[index].let { it >= 0 && isLetter(it) }
             val letters = Masks.grown(BooleanArray(ground.size, ::isLetterAt), width, height, by = 1)
@@ -231,51 +231,21 @@ internal object PlainGrounds {
         }
 
         /**
-         * Of [pieces], boxes in the window, the dots before and after a level line that
-         * its box leaves out: two or more alike on its foot, each close to the line or to
-         * the one before. Small ones run together into one piece.
+         * Of [pieces] the letters and dots a level line's box leaves out, but for letters in the box of another of the
+         * page's [lines].
          */
-        private fun dotsAtEnds(pieces: List<TextBox>): Set<Int> {
-            if (block.isVertical || block.leaning.isNotEmpty()) return emptySet()
-            val least = max(2.0, LEAST_DOT * size)
-            val most = LARGEST_DOT * size + SOFT_EDGES_PX
-            val small = pieces.indices.filter { index ->
-                pieces[index].run { min(width, height) >= least && height <= most && width <= MOST_DOTS * height }
-            }
-            val dots = mutableSetOf<Int>()
-            for (line in own) {
-                val foot = line.bottom - area.top
-                val onFoot = small.filter { pieces[it].bottom in foot - (DOT_FOOT * size).toInt()..foot + size / 4 }
-                for (isBefore in listOf(true, false)) {
-                    val run = mutableListOf<Int>()
-                    var end = if (isBefore) line.left - area.left else line.right - area.left
-                    for (dot in onFoot.sortedBy { if (isBefore) -pieces[it].right else pieces[it].left }) {
-                        val box = pieces[dot]
-                        val apart = if (isBefore) end - box.right else box.left - end
-                        val isAlike = run.isEmpty() ||
-                            max(box.height, pieces[run.last()].height) <=
-                            DOTS_ALIKE * min(box.height, pieces[run.last()].height)
-                        if (apart < 0 || apart > DOT_REACH * size || !isAlike) continue
-                        run += dot
-                        end = if (isBefore) box.left else box.right
-                    }
-                    if (run.sumOf { (pieces[it].width.toDouble() / pieces[it].height).roundToInt() } >= 2) dots += run
-                }
-            }
-            return dots
-        }
-
-        /** Of [pieces] the letters a level line's box leaves out, but for those in the box of another of the page's [lines]. */
         private fun lettersAtEnds(pieces: List<TextBox>, whole: IntArray, lines: List<TextBox>): Set<Int> {
             if (block.isVertical || block.leaning.isNotEmpty()) return emptySet()
             fun inWindow(box: TextBox) =
                 TextBox(box.left - area.left, box.top - area.top, box.right - area.left, box.bottom - area.top)
             val others = lines.map(::inWindow)
-            return EndLetters.of(pieces, whole, own.map(::inWindow)).filterTo(mutableSetOf()) { index ->
+            val mine = own.map(::inWindow)
+            val letters = EndLetters.of(pieces, whole, mine).filterTo(mutableSetOf()) { index ->
                 val x = pieces[index].run { (left + right) / 2 }
                 val y = pieces[index].run { (top + bottom) / 2 }
                 others.none { x in it.left until it.right && y in it.top until it.bottom }
             }
+            return letters + EndLetters.dotsOf(pieces, mine, size)
         }
 
         /** The room of a leaning line, in the window: its [corners] moved out along the text and across it. */
@@ -372,15 +342,6 @@ internal object PlainGrounds {
     private const val ZONE_ACROSS = 0.2
     private const val MIN_IN_ZONE = 0.8
 
-    // A dot of an ellipsis, in letter heights: its size, and how far over the line's foot and from its end
-    private const val LEAST_DOT = 0.08
-    private const val LARGEST_DOT = 0.35
-    private const val DOT_FOOT = 0.45
-    private const val DOT_REACH = 0.6
-    private const val DOTS_ALIKE = 1.6
-    private const val SOFT_EDGES_PX = 2
-    private const val MOST_DOTS = 3
-
     // The two rings round the letters, in letter heights, and how plain they are
     private const val CLOSE_BY = 0.12
     private const val FURTHER_OFF = 0.45
@@ -402,7 +363,7 @@ internal object PlainGrounds {
 }
 
 /** From the nearest pixel of [other] to the nearest of this box's, squared. */
-private fun TextBox.squaredDistance(other: TextBox): Long {
+internal fun TextBox.squaredDistance(other: TextBox): Long {
     val dx = max(max(left - (other.right - 1), other.left - (right - 1)), 0).toLong()
     val dy = max(max(top - (other.bottom - 1), other.top - (bottom - 1)), 0).toLong()
     return dx * dx + dy * dy

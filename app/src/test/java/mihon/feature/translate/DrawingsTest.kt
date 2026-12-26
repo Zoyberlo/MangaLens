@@ -45,6 +45,22 @@ class DrawingsTest {
     }
 
     @Test
+    fun `a row of dots somebody is silent in stays`() {
+        fun dots(count: Int) = Array(count) { TextBox(300, 50 + 12 * it, 305, 55 + 12 * it) }
+        drawings(*dots(6)).shouldNotBeNull().at(302, 52).shouldBeTrue()
+        // Fewer are specks, and more on all sides a screen
+        drawings(*dots(3)).shouldBeNull()
+        val screen = (0 until 10).flatMap { x -> (0 until 8).map { y -> x to y } }
+            .map { (x, y) -> TextBox(210 + 12 * x, 40 + 12 * y, 215 + 12 * x, 45 + 12 * y) }
+        drawings(*screen.toTypedArray()).shouldBeNull()
+        // Some run together, and right over a line; at its height they are its own
+        fun row(top: Int) = arrayOf(110, 118, 126, 150, 158).map { TextBox(it, top, it + 5, top + 5) } +
+            TextBox(134, top, 147, top + 5)
+        drawings(*row(82).toTypedArray()).shouldNotBeNull().at(152, 84).shouldBeTrue()
+        drawings(*Array(6) { TextBox(196 + 8 * it, 104, 201 + 8 * it, 109) }).shouldBeNull()
+    }
+
+    @Test
     fun `where a line runs over a drawing all is painted, but not further beside it`() {
         // From above the line to below it, at its end
         val doodle = TextBox(194, 40, 260, 160)

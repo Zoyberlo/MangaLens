@@ -44,7 +44,7 @@ class UnevenGroundTest {
         listOf(line),
         lettering = 22,
         page,
-        drawn(letters = true, ground)::crop,
+        read = drawn(letters = true, ground)::crop,
     )
 
     private val gradient: Graphics2D.() -> Unit = {
@@ -106,6 +106,46 @@ class UnevenGroundTest {
             color = Color(230, 230, 235)
             fillRect(40, 170, 320, 90)
         } shouldBe true
+    }
+
+    @Test
+    fun `what is small for the bubble but not for its letters counts as well`() {
+        fun isUnevenFor(size: Int) = isUneven {
+            color = Color.GRAY
+            fillRect(60, 190, size, size)
+        }
+        // A bubble of 320 by 220, letters 22 tall: a face, and a speck
+        isUnevenFor(30) shouldBe true
+        isUnevenFor(6) shouldBe false
+    }
+
+    @Test
+    fun `a row nobody read goes with the text it stands under`() {
+        fun rows(vararg ink: TextBox) = drawn(letters = true) {
+            color = Color.BLACK
+            ink.forEach { fillRect(it.left, it.top, it.width, it.height) }
+        }.let { page -> UnevenGround.unreadRows(BubbleShape(outline, line), listOf(line), this.page, page::crop) }
+        // "?!" under the line's middle
+        rows(TextBox(185, 172, 197, 194), TextBox(203, 172, 209, 194)) shouldBe listOf(TextBox(185, 172, 209, 194))
+        // Run together, with their dots
+        rows(TextBox(180, 172, 212, 187), TextBox(184, 190, 188, 194), TextBox(200, 190, 204, 194)) shouldBe
+            listOf(TextBox(180, 172, 212, 194))
+        // One stroke of a drawing, a line of it, and what is further off are none
+        rows(TextBox(185, 172, 197, 194)) shouldBe emptyList()
+        rows(TextBox(120, 176, 280, 180)) shouldBe emptyList()
+        // Nor are the dots of a screen
+        rows(*Array(9) { TextBox(150 + 10 * it, 178, 154 + 10 * it, 182) }) shouldBe emptyList()
+        rows(TextBox(185, 222, 197, 244), TextBox(203, 222, 209, 244)) shouldBe emptyList()
+    }
+
+    @Test
+    fun `a letter beside the line goes too`() {
+        // As "A CONTRACT" is boxed from its C on
+        val lettered = drawn(letters = true) {}
+        val short = line.copy(left = 142)
+        val patch = UnevenGround.patchOf(outline, listOf(short), page, read = lettered::crop).shouldNotBeNull()
+        val at = (145 - patch.box.top) * patch.box.width + 126 - patch.box.left
+        (patch.pixels[at] and 0xFF) shouldBe 255
     }
 
     @Test

@@ -21,13 +21,14 @@ internal object UnevenGround {
     /**
      * Whether the inside of [shape], in the colours of [read], differs from its middle colour in more than a few
      * places, away from the [lines] in it, their capitals [lettering] pixels tall, and from its drawings, which stay
-     * anyway. [region]: what of the page can be read.
+     * anyway. [region]: what of the page can be read, [unread]: rows of letters there, which are no art.
      */
     fun isUneven(
         shape: BubbleShape,
         lines: List<TextBox>,
         lettering: Int,
         region: TextBox,
+        unread: List<TextBox> = emptyList(),
         read: (TextBox) -> Pixels,
     ): Boolean {
         val box = clip(with(shape.box) { TextBox(left, top, right + 1, bottom + 1) }, region) ?: return false
@@ -62,7 +63,9 @@ internal object UnevenGround {
             isFree[index] = inside[index] &&
                 shape.drawings?.at(box.left + index % width * step, box.top + index / width * step) != true
         }
+        val rows = unread.map { zoneOf(it, AWAY) }
         val seen = IntArray(inside.size)
+        val isArt = BooleanArray(inside.size)
         val beside = Array(lines.size) { mutableListOf<Int>() }
         var count = 0
         var all = 0
@@ -75,14 +78,19 @@ internal object UnevenGround {
                 if (!isFree[index - rim] || !isFree[index + rim]) continue
                 if (!isFree[index - rim * width] || !isFree[index + rim * width]) continue
                 val colour = pixels[y * step * box.width + x * step]
-                if (lineAt[index] > 0) beside[lineAt[index] - 1] += colour else seen[count++] = colour
+                if (lineAt[index] > 0) {
+                    beside[lineAt[index] - 1] += colour
+                } else {
+                    isArt[count] = rows.none { it.has(box.left + x * step, box.top + y * step) }
+                    seen[count++] = colour
+                }
             }
         }
         if (count < MIN_SEEN) return false
         val middle = middleOf(seen, count)
-        var other = 0
-        for (index in 0 until count) if (distance(seen[index], middle) > EVEN_LEVELS) other++
-        if (other > MAX_UNEVEN * all) return true
+        val other = (0 until count).filter { distance(seen[it], middle) > EVEN_LEVELS }
+        if (other.size > MAX_UNEVEN * all) return true
+        if (other.count(isArt::get) * step * step > MOST_ART * lettering * lettering) return true
         // The text may stand on the one part that is another colour
         return beside.any { round ->
             round.size >= MIN_BESIDE && distance(middleOf(round.toIntArray(), round.size), middle) > STRONG_LEVELS
@@ -90,17 +98,64 @@ internal object UnevenGround {
     }
 
     /**
+     * The rows of letters in [shape] that nobody read, right over one of the [lines] or under it: "?!" below "WHAT".
+     * They go with the text, or would stand under its translation. A row of dots that is a drawing stays.
+     */
+    fun unreadRows(
+        shape: BubbleShape,
+        lines: List<TextBox>,
+        region: TextBox,
+        read: (TextBox) -> Pixels,
+    ): List<TextBox> {
+        val box = clip(with(shape.box) { TextBox(left, top, right + 1, bottom + 1) }, region) ?: return emptyList()
+        val pixels = read(box).pixels
+        val inside = Masks.ofPolygon(shape.outline, box.left, box.top, box.width, box.height)
+        val within = IntArray(pixels.size)
+        var count = 0
+        for (index in pixels.indices) if (inside[index]) within[count++] = pixels[index]
+        if (count == 0) return emptyList()
+        val ground = middleOf(within, count)
+        val isInk = BooleanArray(pixels.size) { inside[it] && distance(pixels[it], ground) > STRONG_LEVELS }
+        val marks = Masks.pieces(isInk, box.width, box.height).boxes
+            .map { TextBox(it.left + box.left, it.top + box.top, it.right + box.left, it.bottom + box.top) }
+            .filter { mark ->
+                val (x, y) = (mark.left + mark.right) / 2 to (mark.top + mark.bottom) / 2
+                lines.none { it.has(x, y) } && shape.drawings?.at(x, y) != true
+            }
+        return lines.flatMap { line ->
+            val size = line.height
+            val over = line.top - (UNREAD * size).toInt() until line.top
+            val under = line.bottom until line.bottom + (UNREAD * size).toInt()
+            listOf(over, under).mapNotNull { rows ->
+                val row = marks.filter { mark ->
+                    mark.height <= LARGEST_MARK * size && (mark.top + mark.bottom) / 2 in rows &&
+                        mark.right > line.left - size / 2 && mark.left < line.right + size / 2
+                }
+                val whole = row.reduceOrNull(TextBox::union) ?: return@mapNotNull null
+                // One long piece may be letters run together, or a line; small ones by themselves are a screen
+                val letters = row.filter { it.height >= LEAST_MARK * size }
+                val isRow = letters.size > 1 || letters.any { it.width >= (if (row.size > 1) 1 else 2) * size }
+                val off = abs(whole.left + whole.right - line.left - line.right) / 2
+                whole.takeIf { isRow && it.height <= LARGEST_MARK * size && off <= max(size, line.width / 4) }
+            }
+        }.distinct()
+    }
+
+    /**
      * The ground under the letters of the [lines] of one block in the bubble [outline]; null when there is nothing to
-     * paint out. [read] gives the pixels of a part of [region], where [others] are written too: they are no ground.
+     * paint out. [read] gives the pixels of a part of [region], where [others] are written too and [drawings] stay: they
+     * are no ground.
      */
     fun patchOf(
         outline: List<Int>,
         lines: List<TextBox>,
         region: TextBox,
         others: List<TextBox> = emptyList(),
+        drawings: PixelMask? = null,
         read: (TextBox) -> Pixels,
     ): GroundPatch? {
-        val zones = lines.map { zoneOf(it, LETTERS) }
+        val whole = lines.map { line -> withEnds(line, others, region, read) }
+        val zones = whole.map { zoneOf(it, LETTERS) }
         val round = zones.reduceOrNull { a, b ->
             TextBox(min(a.left, b.left), min(a.top, b.top), max(a.right, b.right), max(a.bottom, b.bottom))
         } ?: return null
@@ -110,7 +165,7 @@ internal object UnevenGround {
         val inside = Masks.ofPolygon(outline, box.left, box.top, width, height)
 
         val letters = BooleanArray(pixels.size)
-        for ((line, zone) in lines.zip(zones)) {
+        for ((line, zone) in whole.zip(zones)) {
             val at = clip(zone, box) ?: continue
             val own = line.grownBy(1)
             val round = IntArray(at.width * at.height)
@@ -148,7 +203,7 @@ internal object UnevenGround {
         for (y in 0 until height) {
             for (x in 0 until width) {
                 val index = y * width + x
-                isGround[index] = !letters[index] && inside[index] &&
+                isGround[index] = !letters[index] && inside[index] && drawings?.at(box.left + x, box.top + y) != true &&
                     (x < EDGE || inside[index - EDGE]) && (x + EDGE >= width || inside[index + EDGE]) &&
                     (y < EDGE || inside[index - EDGE * width]) &&
                     (y + EDGE >= height || inside[index + EDGE * width])
@@ -160,6 +215,29 @@ internal object UnevenGround {
         if (isGround.none { it }) return null
         val filled = filled(pixels, isGround, width, height)
         return GroundPatch(box, IntArray(pixels.size) { if (letters[it]) filled[it] else 0 })
+    }
+
+    /** The [line] with the letters and dots right before and after it that its box leaves out: "A" of "A CONTRACT". */
+    private fun withEnds(line: TextBox, others: List<TextBox>, region: TextBox, read: (TextBox) -> Pixels): TextBox {
+        val at =
+            clip(zoneOf(line, WITH_ENDS), region)?.takeIf { line.height <= MAX_UPRIGHT * line.width } ?: return line
+        val pixels = read(at).pixels
+        val round = IntArray(pixels.size)
+        var count = 0
+        at.forEach { x, y -> if (!line.has(x, y)) round[count++] = pixels[at.index(x, y)] }
+        if (count == 0) return line
+        val ground = middleOf(round, count)
+        val isInk = BooleanArray(pixels.size) { distance(pixels[it], ground) > STRONG_LEVELS }
+        val pieces = Masks.pieces(isInk, at.width, at.height)
+        val inked = IntArray(pieces.boxes.size)
+        pieces.of.forEach { if (it >= 0) inked[it]++ }
+        val own = TextBox(line.left - at.left, line.top - at.top, line.right - at.left, line.bottom - at.top)
+        val atEnds = EndLetters.of(pieces.boxes, inked, listOf(own)) +
+            EndLetters.dotsOf(pieces.boxes, listOf(own), line.height) { _, _ -> false }
+        val ends = atEnds.map { pieces.boxes[it] }
+            .map { TextBox(it.left + at.left, line.top, it.right + at.left, line.bottom) }
+            .filter { end -> others.none { it.has((end.left + end.right) / 2, (end.top + end.bottom) / 2) } }
+        return ends.fold(line, TextBox::union)
     }
 
     /**
@@ -403,6 +481,7 @@ internal object UnevenGround {
     private val AWAY = 0.6f to 0.4f
     private val CLOSE = 0.2f to 0.15f
     private val LETTERS = 1.2f to 0.3f
+    private val WITH_ENDS = 1.7f to 0.3f
     private val WHOLE_LINE = 0.3f to 0.2f
 
     // Letters outside the shape: how far to look for them, how much of a line has to be there, and what of a piece
@@ -420,6 +499,14 @@ internal object UnevenGround {
 
     /** The share of a bubble that may be of another colour. */
     private const val MAX_UNEVEN = 0.04
+
+    /** And so much of it at the most, in the letters' heights squared: in a large bubble a face is a small share. */
+    private const val MOST_ART = 0.6
+
+    // A row of letters nobody read, in the heights of the line beside it: how tall a letter, the row, and how far its middle
+    private const val LEAST_MARK = 0.5
+    private const val LARGEST_MARK = 1.5
+    private const val UNREAD = 1.6
 
     /** This far from the ground beside a line a pixel is not it, and this far it is a letter's. */
     private const val INK_LEVELS = 16
