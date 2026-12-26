@@ -10,9 +10,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
-import mihon.feature.translate.BitmapRegionPageImage
 import mihon.feature.translate.PageTranslationBinder
 import mihon.feature.translate.TextBox
+import mihon.feature.translate.pageImageOf
 import mihon.feature.translate.translationGraph
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
@@ -55,8 +55,7 @@ class PageSaver(private val activity: ReaderActivity, private val scope: Corouti
         val title = holder.describePlace()
         scope.launch(Dispatchers.IO) {
             val image = imageOf(holder, page)
-            val (width, height) = image?.let { BitmapRegionPageImage(it).use { page -> page.width to page.height } }
-                ?: (0 to 0)
+            val (width, height) = image?.let(::sizeOf) ?: (0 to 0)
             if (image == null || width <= 0) return@launch report(false, MR.strings.saved_page_saved)
             val scale = width.toFloat() / sourceWidth
             val frame = TextBox(
@@ -70,6 +69,13 @@ class PageSaver(private val activity: ReaderActivity, private val scope: Corouti
                 MR.strings.saved_page_saved,
             )
         }
+    }
+
+    private fun sizeOf(image: ByteArray): Pair<Int, Int>? = try {
+        pageImageOf(image).use { it.width to it.height }
+    } catch (e: Exception) {
+        logcat(LogPriority.WARN, e) { "The page to save could not be decoded" }
+        null
     }
 
     /** Null as well when the holder shows another page by now. */

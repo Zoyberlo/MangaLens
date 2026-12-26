@@ -333,7 +333,8 @@ class ReaderTranslationController(
             // One surface for every page: what is on it, cut to the pages
             is WebGpuViewer -> webGpu.translate(viewer, null)
             is PagerViewer -> viewer.currentPageHolder()?.let { holder ->
-                holder.translation.translateRegion(RectF(0f, 0f, holder.width.toFloat(), holder.height.toFloat()))
+                val all = RectF(0f, 0f, holder.width.toFloat(), holder.height.toFloat())
+                holder.translation.translateRegion(all, PagesAsked { activity.toast(it) }.ask())
             }
             is WebtoonViewer -> {
                 val container = container()
@@ -351,7 +352,8 @@ class ReaderTranslationController(
         if (viewer is WebGpuViewer) {
             webGpu.translate(viewer, rect)
         } else {
-            forPagesUnder(rect, PageTranslationBinder::translateRegion)
+            val pages = PagesAsked { activity.toast(it) }
+            forPagesUnder(rect) { page, area -> page.translateRegion(area, pages.ask()) }
         }
     }
 

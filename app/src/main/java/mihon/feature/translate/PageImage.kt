@@ -8,6 +8,8 @@ import android.graphics.Canvas
 import android.graphics.ColorSpace
 import android.graphics.Rect
 import com.davemorrissey.labs.subscaleview.decoder.Decoder
+import logcat.LogPriority
+import tachiyomi.core.common.util.system.logcat
 import java.io.Closeable
 import ca.mpreg.imagedecoder.ImageDecoder as NativeImageDecoder
 
@@ -34,11 +36,23 @@ interface PageImage : Closeable {
 }
 
 /**
+ * A page of the classic readers, [bytes] as its holder processed them: through the system's decoder, or, in a format
+ * that one can't cut a region out of (AVIF and JPEG XL, and which of them depends on the Android version), through
+ * the app's own, which is what the readers show such a page with. Throws when neither can read it.
+ */
+internal fun pageImageOf(bytes: ByteArray): PageImage {
+    val system = BitmapRegionPageImage(bytes)
+    if (system.isReadable()) return system
+    system.close()
+    return GpuDecoderPageImage(bytes)
+}
+
+/**
  * The classic readers' decoder: `BitmapFactory` for the size and
  * `BitmapRegionDecoder` for the pixels, both on the raw stored image.
- * One region decoder serves every band of a selection.
+ * One region decoder serves every band of a selection. Asked for by [pageImageOf].
  */
-class BitmapRegionPageImage(private val bytes: ByteArray) : PageImage {
+internal class BitmapRegionPageImage(private val bytes: ByteArray) : PageImage {
 
     private val bounds by lazy {
         BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -49,6 +63,14 @@ class BitmapRegionPageImage(private val bytes: ByteArray) : PageImage {
     override val height: Int get() = bounds.outHeight
 
     private var decoder: BitmapRegionDecoder? = null
+
+    /** Whether the system knows this format, its size and its pixels both: some versions tell only the first. */
+    fun isReadable(): Boolean = width > 0 && height > 0 && try {
+        decoderForAll().width > 0
+    } catch (e: Exception) {
+        logcat(LogPriority.INFO) { "The system can't read regions of this page: $e" }
+        false
+    }
 
     override fun decodeRegion(region: Rect): Bitmap? = decoderForAll().decodeRegion(region, BitmapFactory.Options())
 
@@ -108,8 +130,9 @@ internal class HalfPageImage(private val page: PageImage) : PageImage by page {
 /**
  * The WebGPU reader's decoder (`ca.mpreg.imagedecoder`), so OCR reads exactly
  * the image that reader draws: its size, its orientation, and the formats the
- * system decoder lacks (AVIF, JPEG XL). The whole encoded image is in memory,
- * so the decoder is opened complete.
+ * system decoder lacks (AVIF, JPEG XL). For those the classic readers use it as
+ * well ([pageImageOf]). The whole encoded image is in memory, so the decoder is
+ * opened complete.
  */
 class GpuDecoderPageImage(bytes: ByteArray) : PageImage {
 

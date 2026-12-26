@@ -1,6 +1,7 @@
 package mihon.feature.translate
 
 import android.content.Context
+import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.util.system.toast
 import tachiyomi.core.common.i18n.stringResource
@@ -19,7 +20,36 @@ internal fun RegionTranslateResult.describe(): String = when (this) {
         if (fellBack) append(" (").append(requestedEngine.displayName).append(" unavailable)")
     }
     RegionTranslateResult.NoText -> "no text recognized"
+    RegionTranslateResult.Unread -> "the page could not be read"
     RegionTranslateResult.Failed -> "translation failed"
+}
+
+/**
+ * What to tell of a request that took in several pages at once, as a screen of a strip does: a failure on any of
+ * them, but that there is no text only when none of them had any. A picture without words beside one with them is
+ * nothing to tell. Null for a page that had nothing to read yet.
+ */
+internal fun messageOf(results: List<RegionTranslateResult?>): StringResource? = when {
+    RegionTranslateResult.Unread in results -> MR.strings.translate_selection_unread
+    RegionTranslateResult.Failed in results -> MR.strings.translate_selection_failed
+    results.any { it is RegionTranslateResult.Success } -> null
+    RegionTranslateResult.NoText in results -> MR.strings.translate_selection_no_text
+    else -> null
+}
+
+/** The pages of one request, all asked at once: tells how it went when the last of them is done. Main thread only. */
+internal class PagesAsked(private val tell: (StringResource) -> Unit) {
+    private val results = mutableListOf<RegionTranslateResult?>()
+    private var waiting = 0
+
+    /** Call as a page is asked, and what it gives with that page's result. */
+    fun ask(): (RegionTranslateResult?) -> Unit {
+        waiting++
+        return { result ->
+            results += result
+            if (--waiting == 0) messageOf(results)?.let(tell)
+        }
+    }
 }
 
 /**

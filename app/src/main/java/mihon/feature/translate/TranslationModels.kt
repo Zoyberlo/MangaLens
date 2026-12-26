@@ -241,6 +241,9 @@ sealed interface RegionTranslateResult {
         val fellBack: Boolean get() = requestedEngine != usedEngine
     }
     data object NoText : RegionTranslateResult
+
+    /** The page's picture could not be decoded, or the recognizer broke down on it: nobody knows what it says. */
+    data object Unread : RegionTranslateResult
     data object Failed : RegionTranslateResult
 }
 

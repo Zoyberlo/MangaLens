@@ -7,6 +7,7 @@ import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
 import eu.kanade.tachiyomi.util.system.toast
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -73,7 +74,7 @@ class PageTranslationBinder(
 
     /** [bytes] as the page is shown, in whose pixels the view's coordinates are. */
     private fun imageOf(bytes: ByteArray, isCropped: Boolean): PageImage =
-        if (isCropped) CroppedPageImage(view.context, bytes) else BitmapRegionPageImage(bytes)
+        if (isCropped) CroppedPageImage(view.context, bytes) else pageImageOf(bytes)
 
     /** What [image] gave the last time, and for which page. */
     @Volatile
@@ -140,13 +141,14 @@ class PageTranslationBinder(
 
     /**
      * Translates a user-selected area. [viewRect] is in [view]'s coordinate
-     * space, which is what the selection overlay reports.
+     * space, which is what the selection overlay reports. [onDone] gets how it
+     * went, on the main thread; null when there was no page to read.
      */
-    fun translateRegion(viewRect: RectF) {
-        val key = pageKey() ?: return
+    fun translateRegion(viewRect: RectF, onDone: (RegionTranslateResult?) -> Unit) {
+        val key = pageKey() ?: return onDone(null)
         val (sourceRect, sourceWidth) = toSource(viewRect) ?: run {
             logcat(LogPriority.INFO) { "Translate area: page $key is not on screen yet" }
-            return
+            return onDone(null)
         }
         val where = describePlace()
         val savedPage = savedPage
@@ -166,6 +168,7 @@ class PageTranslationBinder(
                 val bytes = image(key)
                 if (bytes == null) {
                     logcat(LogPriority.INFO) { "Translate area: page $key has no image yet" }
+                    withContext(Dispatchers.Main) { onDone(null) }
                     return@launch
                 }
                 page = bytes
@@ -200,9 +203,11 @@ class PageTranslationBinder(
                         onShown = onShown,
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logcat(LogPriority.WARN, e)
-                RegionTranslateResult.Failed
+                RegionTranslateResult.Unread
             }
             logcat(LogPriority.INFO) {
                 val firstBox = firstBoxMs?.let { "first box $it ms, " }.orEmpty()
@@ -210,11 +215,15 @@ class PageTranslationBinder(
                     "$where, selection ${sourceRect.toShortString()} of $sourceWidth px wide"
             }
             val trace = recorder.build()
-            if (trace != null && savedPage != null && result != RegionTranslateResult.Failed) {
+            val isRead = result != RegionTranslateResult.Failed && result != RegionTranslateResult.Unread
+            if (trace != null && savedPage != null && isRead) {
                 savedPages.remember(savedPage, trace)
             }
             if (trace != null && saveFixture) page?.let { FixtureWriter.write(view.context, trace, it) }
-            withContext(Dispatchers.Main) { showRegionResult(key, result, trace.takeIf { debugView }) }
+            withContext(Dispatchers.Main) {
+                showRegionResult(key, result, trace.takeIf { debugView })
+                onDone(result)
+            }
         }
     }
 
@@ -227,19 +236,15 @@ class PageTranslationBinder(
 
     /** [debug]: the debug view's trace, drawn on the page in place of the boxes. */
     private fun showRegionResult(key: String, result: RegionTranslateResult, debug: TranslationTrace? = null) {
-        val activity = activity()
-        when (result) {
-            is RegionTranslateResult.Success -> {
-                activity.toastEngineFallback(result)
-                if (translationPreferences.translateResultDisplay.get() == TranslateResultDisplay.PANEL) {
-                    activity.showTranslationResult(result.translation)
-                } else {
-                    val merged = pageTranslator.storeOverlay(key, result.translation)
-                    if (debug == null) showOn(key, merged)
-                }
+        if (result is RegionTranslateResult.Success) {
+            val activity = activity()
+            activity.toastEngineFallback(result)
+            if (translationPreferences.translateResultDisplay.get() == TranslateResultDisplay.PANEL) {
+                activity.showTranslationResult(result.translation)
+            } else {
+                val merged = pageTranslator.storeOverlay(key, result.translation)
+                if (debug == null) showOn(key, merged)
             }
-            RegionTranslateResult.NoText -> activity.toast(MR.strings.translate_selection_no_text)
-            RegionTranslateResult.Failed -> activity.toast(MR.strings.translate_selection_failed)
         }
         if (debug != null && pageKey() == key) {
             view.setTranslation(PageTranslation(debug.imageWidth, debug.imageHeight, emptyList(), debug))

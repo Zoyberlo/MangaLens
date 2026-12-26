@@ -31,6 +31,12 @@ class SoundWordsTest {
     }
 
     @Test
+    fun `a cry drawn so wide that it is read as two words is a sound`() {
+        areSounds("NAA AAA", "GOO OOOH")
+        areSaid("NAA AAA!", "NAA", "NO OOO", "SEE A", "TOO OLD")
+    }
+
+    @Test
     fun `what is said is none, however long it is drawn out`() {
         areSaid("HEY!", "Heeeey, Senseeeey!", "NOOOO!", "YESSS", "WHYYY", "WHAAAT?!", "MOOOM", "SOOO...")
         areSaid("Me too!", "Phew", "AH!", "OH...", "HA!", "Eh?", "Huh?", "HMMM...", "Aha!", "Uh huh")

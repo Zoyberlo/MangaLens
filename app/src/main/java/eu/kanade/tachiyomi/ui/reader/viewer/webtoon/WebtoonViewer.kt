@@ -78,7 +78,7 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
      */
     fun translateRegionAt(
         rect: android.graphics.RectF,
-        onPage: (PageTranslationBinder, android.graphics.RectF) -> Unit = PageTranslationBinder::translateRegion,
+        onPage: (PageTranslationBinder, android.graphics.RectF) -> Unit,
     ) {
         val inverse = android.graphics.Matrix()
         if (!recycler.matrix.invert(inverse)) return

@@ -184,7 +184,7 @@ class PageTranslator(
         val to = translationPreferences.autoTranslateTargetLanguage.get()
         if (from.langCode == to) return failed("source and target language are both $to")
 
-        if (page.width <= 0 || page.height <= 0) return noText("the page image could not be decoded")
+        if (page.width <= 0 || page.height <= 0) return unread("the page image could not be decoded")
         val image = if (OcrLayout.shrinkOf(page.width, page.height) > 1) HalfPageImage(page) else page
         val imageWidth = image.width
         val imageHeight = image.height
@@ -255,7 +255,7 @@ class PageTranslator(
         if (pixels == null) whole?.recycle()
         if (recognition == null) {
             pixels?.close()
-            return RegionTranslateResult.NoText
+            return unread("recognition failed, see above")
         }
 
         // The recognizer may have fallen back to another script's model; the
@@ -602,6 +602,11 @@ class PageTranslator(
     private fun noText(reason: String): RegionTranslateResult {
         logcat(LogPriority.INFO) { "No text: $reason" }
         return RegionTranslateResult.NoText
+    }
+
+    private fun unread(reason: String): RegionTranslateResult {
+        logcat(LogPriority.WARN) { "The page could not be read: $reason" }
+        return RegionTranslateResult.Unread
     }
 
     private fun failed(reason: String): RegionTranslateResult {

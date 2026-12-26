@@ -912,6 +912,21 @@ translation. The page came from the app's `cache/chapter_cache/images`.
   but on 979 bubbles that rule mends next to nothing.
 - **Status:** open for what is left.
 
+### DEF-53 — AVIF and JPEG XL pages say "no text" (2026-12-26)
+
+- **What:** the readers show such a page, and translating it says "No text recognized in the selected area", whatever is on it.
+- **Evidence:** a screenshot from the owner of a strip in `v1.0.7`: four bubbles of plain lettering, nothing translated, that toast. The same screen
+  on the MI 9 as three JPEGs is translated; as three AVIFs it gives the owner's screen, and the log says "the page image could not be decoded". Which
+  format the owner's source sends is not known yet.
+- **Cause:** the classic readers' OCR reads through Android's `BitmapFactory` and `BitmapRegionDecoder`, which can't cut regions out of these formats,
+  while the readers themselves fall back to the app's own decoder. A failure to decode, and one of the recognizer, were both told as "no text".
+- **Fix** (2026-12-26): `pageImageOf` falls back to the same decoder. The two failures are a result of their own, `Unread`, "This page could not be read".
+- **Beside it:** each picture of a strip on screen told its own result, so one without words said "no text" while its neighbours were being translated.
+  Now one request tells one thing (`PagesAsked`, `PagesAskedTest`).
+- **And:** "SHWAAAA", drawn over the art of that screen, was read as "NAA AAA" and got a box. A drawn-out cry read as two words is now a sound
+  (`SoundWords.isTorn`). Seen where the strip is cut into short pictures; in one long picture it was left alone before too.
+- **Status:** fixed, awaiting owner review.
+
 ### DEF-52 — Leaving the app from the translation settings crashes it (2026-12-26)
 
 - **What:** with Settings → Translation or → Text recognition open, the app crashed when it was left (Home, or the browser that "Where do I get

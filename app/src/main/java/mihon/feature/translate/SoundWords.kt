@@ -22,10 +22,14 @@ class SoundWords(list: () -> Set<String> = { emptySet() }) {
         if (said.isEmpty() || said.any { word -> word.any(Char::isDigit) }) return false
         // One "HA" of many; with a mark, "HA!", it is said
         val hasEnd = SAID_MARK.containsMatchIn(text)
-        if (said.all(HA::matches) && !hasEnd) return true
+        if (!hasEnd && (said.all(HA::matches) || isTorn(said))) return true
         if (isLaughter(text)) return true
         return said.distinct().size <= MAX_WORDS && (said.all(::isSound) || (!hasEnd && areStates(said)))
     }
+
+    /** "NAA AAA", what was left of "SHWAAAA": a cry drawn so wide that it is read as two words. */
+    private fun isTorn(said: List<String>): Boolean =
+        said.size == 2 && DRAWN_OUT.matches(said[1]) && said[0].endsWith(said[1].take(2))
 
     /** "SHY", "puts on", "EXTREMELY CONFUSED". A bare verb before "up" or "away" may be an order, "STEP BACK". */
     private fun areStates(said: List<String>): Boolean {
@@ -105,6 +109,7 @@ class SoundWords(list: () -> Set<String> = { emptySet() }) {
         private val ENDINGS = listOf("ing", "ed", "s")
         private val THRICE = Regex("""(\p{L})\1{2,}""")
         private val REPEATED = Regex("""(\p{L}{3,}?)\1+""")
+        private val DRAWN_OUT = Regex("""([aeiou])\1+h*""")
         private val HUMMED = Regex("hm+")
 
         /**

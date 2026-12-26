@@ -60,8 +60,10 @@ Upstream call-outs are listed in `context/fork-vs-upstream.md`.
    pixels).
 5. **OCR** — `PageTranslator.translateRegion()` pads the region by 35% (min 48px)
    and decodes just that area through a `PageImage`: `BitmapRegionDecoder` on the
-   raw image for the classic readers (the byte-array overload), the WebGPU
-   reader's own decoder for that reader. A region taller than
+   raw image for the classic readers (`pageImageOf`; the app's own decoder where
+   the system can't cut that format, AVIF and JPEG XL), the WebGPU
+   reader's own decoder for that reader. A picture nothing can decode, or one the
+   recognizer breaks down on, is `Unread`, not "no text". A region taller than
    `MAX_OCR_DIMENSION` is **split into overlapping bands** (a page over 3000 px tall is
    first halved, `HalfPageImage`) rather than
    downsampled to fit: downsampling shrinks the lettering, and a small selection
@@ -146,7 +148,7 @@ page (L2R, R2L, vertical) and a two-page spread.
    `PageTranslator.translateRegion(image, region, imageWidth, PANEL)`. Animated
    pages are skipped, as in the classic readers.
 5. **Show** — every page's blocks go into one panel. One page's failure does not
-   hide another's text; "no text" or "failed" is toasted only when nothing was
+   hide another's text; "no text", "could not be read" or "failed" is toasted only when nothing was
    read, the engine-fallback toast at most once. Each page writes the usual
    INFO `Translate area: …` line, with the mode, the GPU image size and the
    decoded size.

@@ -1517,12 +1517,15 @@ list, and a stale `DEEPL` selection silently falls back to `AUTO`.
 **Why:** DeepL has no keyless tier. Selecting it without a key made every
 translation fail while the UI blamed OCR ("no text recognized").
 
-## `NoText` and `Failed` are different results
+## `NoText`, `Unread` and `Failed` are different results
 
-**What:** `RegionTranslateResult` distinguishes "OCR found nothing" from
-"translation failed", with different toasts.
+**What:** `RegionTranslateResult` distinguishes "OCR found nothing" from "the page could not be read" (its picture
+could not be decoded, or the recognizer broke down) and from "translation failed", with different toasts. A request
+on a screen of a strip takes in several pictures; `PagesAsked` tells once how it went, and "no text" only when none
+of them had any.
 **Why:** One shared error message sent debugging in the wrong direction — a broken
-provider looked like an OCR problem.
+provider looked like an OCR problem, and an AVIF page nobody could decode looked like one without words (DEF-53). A
+strip cut into many short pictures nearly always has one without words on screen.
 **Don't:** Collapse them back into a nullable return.
 
 ## A short OkHttp call timeout and per-instance backoff
@@ -1746,7 +1749,8 @@ Part 2. When Part 2 ships, remove the hint in the same change.
 **What:** For the WebGPU reader, `PageTranslator` reads pixels through
 `GpuDecoderPageImage` (`ca.mpreg.imagedecoder`), from the page's raw stream.
 The classic readers keep `BitmapRegionPageImage` (`BitmapRegionDecoder`) on the
-bytes their holders process.
+bytes their holders process, and take the reader's decoder only for what that
+one can't cut regions out of (`pageImageOf`, DEF-53).
 **Why:** The selection is mapped into the image the GPU shows, and only the same
 decoder guarantees the same pixel space: it applies EXIF orientation, which
 `BitmapRegionDecoder` does not, and it reads AVIF and JPEG XL, which the system

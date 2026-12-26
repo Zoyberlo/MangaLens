@@ -19,10 +19,10 @@ import mihon.feature.translate.RegionTranslateResult
 import mihon.feature.translate.TranslateResultDisplay
 import mihon.feature.translate.describe
 import mihon.feature.translate.describePage
+import mihon.feature.translate.messageOf
 import mihon.feature.translate.toastEngineFallback
 import mihon.feature.translate.translationGraph
 import tachiyomi.core.common.util.system.logcat
-import tachiyomi.i18n.MR
 
 /**
  * Translation in the WebGPU reader, which draws every page into one GPU
@@ -111,7 +111,7 @@ internal class WebGpuPanelTranslation(
         val bytes = region.page.page.readBytes()
         if (bytes == null) {
             logcat(LogPriority.WARN) { "WebGPU page ${region.page.page.index + 1} has no stream to read" }
-            RegionTranslateResult.Failed to null
+            RegionTranslateResult.Unread to null
         } else {
             GpuDecoderPageImage(bytes).use { image ->
                 val decoded = "${image.width}x${image.height}"
@@ -130,7 +130,7 @@ internal class WebGpuPanelTranslation(
         }
     } catch (e: Exception) {
         logcat(LogPriority.WARN, e)
-        RegionTranslateResult.Failed to null
+        RegionTranslateResult.Unread to null
     }
 
     private fun ReaderPage.readBytes(): ByteArray? = stream?.invoke()?.use { it.readBytes() }
@@ -142,11 +142,7 @@ internal class WebGpuPanelTranslation(
     private fun show(results: List<RegionTranslateResult>) {
         val successes = results.filterIsInstance<RegionTranslateResult.Success>()
         if (successes.isEmpty()) {
-            when {
-                results.isEmpty() -> Unit
-                RegionTranslateResult.Failed in results -> activity.toast(MR.strings.translate_selection_failed)
-                else -> activity.toast(MR.strings.translate_selection_no_text)
-            }
+            messageOf(results)?.let { activity.toast(it) }
             return
         }
         successes.firstOrNull { it.fellBack }?.let(activity::toastEngineFallback)
