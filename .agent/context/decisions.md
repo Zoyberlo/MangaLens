@@ -1356,6 +1356,8 @@ colours of 847 pages the same to the pixel before and after:
 - **What the mends of the night before had cost, and what came back** (2026-12-26, the MI 9, builds without the debuggable flag and compiled whole, medians of
   two or three rounds by turns, no network). Seven paged pages, the evening before -> after the night -> with these: whole 1,121 -> 1,214 -> 1,176 ms, of it grounds 59 -> 93 -> 65;
   the layout, which comes after, 58 -> 97 -> 63. The most on one page: 242 ms more, now 87. Three strips: 820 -> 836 -> 806.
+  Again with `6da95c344`, the phone on its battery, where a page takes a fifth longer and two runs of one build differ by up to 0.24 s: 42 ms more than that evening in the mean of the seven pages, on six of
+  them under 60. *sja00* p3 has 106 (ten runs each): a row read once more and the search for see-through bubbles.
 - **The border of a region is counted once** for all twelve balls (`Reached.borderOf`): a pixel leaves it when
   the last of the four beside it is taken in, and that is known from the order they were.
 
